@@ -888,7 +888,7 @@ const appName = appNameEl.value.trim();
 </script>
 
 <script>
-    // --- AUTHENTICATION UI LOGIC ---
+    // --- AUTHENTICATION UI & CALLBACK LOGIC ---
     const authToast = document.getElementById("authToast");
 
     function showAuthToast(msg) {
@@ -899,35 +899,60 @@ const appName = appNameEl.value.trim();
 
     function openModal(id) {
         document.getElementById(id).classList.remove('hidden');
-        document.body.style.overflow = 'hidden'; // Prevents background scrolling
+        document.body.style.overflow = 'hidden';
     }
 
     function closeModal(id) {
         document.getElementById(id).classList.add('hidden');
-        document.body.style.overflow = 'auto'; // Restores scrolling
+        document.body.style.overflow = 'auto';
     }
 
-    // Close modals if clicking outside the white card
     window.onclick = function(event) {
         if (event.target.id === 'loginModal') closeModal('loginModal');
         if (event.target.id === 'signupModal') closeModal('signupModal');
     }
 
-    // Google SSO Handler
+    // Google SSO Redirector
     function handleGoogleLogin() {
-        // Replace this URL with your actual AWS Cognito Hosted UI URL
-        const cognitoUrl = "https://your-zappora-domain.auth.us-east-1.amazoncognito.com/login?client_id=YOUR_CLIENT_ID&response_type=token&scope=email+openid+profile&redirect_uri=https://yourwebsite.com/callback";
+        // Put your actual verified Cognito settings here
+        const domain = "https://us-east-1el5po20oj.auth.us-east-1.amazoncognito.com";
+        const clientId = "3lilk0h82hdk28qah8qpb3npad";
+        const callbackUrl = "https://main.d20kfrefzf4l9a.amplifyapp.com/"; // Must match Cognito exactly
+        
+        const encodedCallback = encodeURIComponent(callbackUrl);
+        const cognitoUrl = `${domain}/login?client_id=${clientId}&response_type=token&scope=email+openid+profile&redirect_uri=${encodedCallback}`;
         
         showAuthToast("Redirecting to Google...");
-        
-        // This redirects the user's browser to the Google login page
         window.location.href = cognitoUrl;
     }
 
-    // Submit Handlers
+    // NEW: Check for incoming tokens immediately when the page loads
+    window.addEventListener('DOMContentLoaded', () => {
+        const hash = window.location.hash;
+        if (hash) {
+            const params = new URLSearchParams(hash.substring(1));
+            const accessToken = params.get("access_token");
+            const idToken = params.get("id_token");
+            
+            if (accessToken || idToken) {
+                // Token found! The user successfully authenticated via Google.
+                showAuthToast("Welcome! Successfully logged in with Google.");
+                
+                // Save the token to use for future authorized requests to your generator API
+                localStorage.setItem("zappora_auth_token", accessToken || idToken);
+                
+                // Clean up the URL bar so the messy tokens are hidden from the user
+                window.history.replaceState({}, document.title, window.location.pathname);
+                
+                // OPTIONAL: Modify your UI here (e.g., change "Sign Up" button to "Log Out")
+                console.log("Authentication successful. Token saved.");
+            }
+        }
+    });
+
+    // Manual Form Placeholders
     document.getElementById('signupForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        // TODO: Replace with your AWS backend signup logic
         showAuthToast("Sign up processing...");
         closeModal('signupModal');
         e.target.reset();
@@ -935,7 +960,6 @@ const appName = appNameEl.value.trim();
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        // TODO: Replace with your AWS backend login logic
         showAuthToast("Logging in...");
         closeModal('loginModal');
         e.target.reset();
