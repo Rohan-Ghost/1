@@ -6,18 +6,14 @@
     <title>Zappora — Turn Your Business into a Professional App</title>
     <meta name="description" content="From Prompt to Product — in a Zapp. Zappora lets creators, startups, and solopreneurs generate fully functional mobile & web apps using simple prompts.">
     
-    <!-- Favicon -->
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔮</text></svg>">
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- GSAP Animation Libraries -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
     
@@ -304,7 +300,6 @@
 <body class="bg-off-white">
 <div class="relative overflow-hidden"> 
 
-    <!-- Background Parallax Shapes (Tailwind colors kept for subtle background effect) -->
     <div data-speed="0.8" class="parallax-shape w-96 h-96 bg-purple-400 top-1/4 left-1/4"></div>
     <div data-speed="0.6" class="parallax-shape w-[500px] h-[500px] bg-indigo-400 top-1/2 right-0"></div>
     <div data-speed="0.7" class="parallax-shape w-80 h-80 bg-purple-300 top-[80%] left-0"></div>
@@ -312,54 +307,55 @@
     <div id="smooth-wrapper">
     <div id="smooth-content">
     
-    <!-- Header: Fixed white background and shadow -->
     <header class="fixed top-0 left-0 right-0 z-50 py-4 bg-white shadow-md">
         <div class="container mx-auto max-w-7xl px-6 flex justify-between items-center">
             <a href="#" class="flex items-center space-x-2 anim-reveal" aria-label="Zappora Homepage">
-                <!-- LOGO IMAGE: Uses h-10 w-auto max-w-40 for 780x244 aspect ratio -->
                 <img 
                     src="logo.png" 
                     alt="Zappora Logo" 
                     class="h-10 w-auto max-w-40 object-contain"
                     onerror="this.onerror=null; this.src='https://placehold.co/160x40/8a3293/FFFFFF?text=Zappora'; this.classList.remove('object-contain'); this.classList.add('w-auto', 'h-10')"
                 >
-                <!-- END LOGO IMAGE -->
-            </a>
+                </a>
             <nav class="hidden md:flex items-center space-x-8">
                 <a href="#why" class="link-underline text-muted-black anim-reveal">Why Zappora?</a>
                 <a href="#how" class="link-underline text-muted-black anim-reveal" style="transition-delay: 0.1s;">How It Works</a>
                 <a href="#features" class="link-underline text-muted-black anim-reveal" style="transition-delay: 0.2s;">Features</a>
             </nav>
-            <button
-  onclick="document.getElementById('zappora-generate').scrollIntoView({behavior:'smooth'})"
-  class="btn-primary py-3 px-6 rounded-full text-white font-semibold shadow-lg anim-reveal">
-  Get Early Access
-</button>
+            
+            <div class="flex items-center space-x-3 anim-reveal">
+                <button 
+                    onclick="openModal('loginModal')" 
+                    class="hidden md:block px-5 py-2.5 rounded-full text-muted-black font-medium hover:bg-gray-100 transition-colors">
+                    Log In
+                </button>
+                <button 
+                    onclick="openModal('signupModal')" 
+                    class="btn-primary py-2.5 px-6 rounded-full text-white font-semibold shadow-lg">
+                    Sign Up
+                </button>
+            </div>
+
         </div>
     </header>
 
     <main>
-        <!-- Hero Section: Image Background -->
         <section class="relative h-screen min-h-[700px] pt-[76px] flex items-center justify-center text-center text-white overflow-hidden">
-            <!-- BACKGROUND IMAGE -->
             <img 
                 src="gradient.jpg" 
                 alt="Abstract purple and pink gradient background" 
                 class="hero-background"
                 onerror="this.onerror=null; this.classList.remove('hero-background'); this.classList.add('animated-gradient', 'absolute', 'inset-0'); this.style.opacity = '1';"
             >
-            <!-- Overlay to ensure text readability -->
             <div class="absolute inset-0 bg-black opacity-10"></div>
             <div class="relative z-10 px-6">
-                <!-- Text color changed to white -->
                 <h1 class="text-white text-4xl md:text-6xl lg:text-7xl font-bold leading-tight max-w-4xl mx-auto split-text" style="--line-height: 1.2;">
                     Dream Prompt Deploy
                 </h1>
                 <p class="text-lg md:text-xl max-w-2xl mx-auto mt-6 opacity-90 anim-reveal">
                     Turn your Business into a Professional App
                 </p>
-               <!-- ZAPPORA GENERATE (REAL) -->
-<div id="zappora-generate"
+                <div id="zappora-generate"
      class="mt-10 w-full max-w-2xl mx-auto px-4 anim-reveal">
 
   <div class="bg-white rounded-2xl shadow-2xl p-8 text-left
@@ -391,7 +387,6 @@
       🚀 Generate App
     </button>
 
-    <!-- Loading -->
     <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
       ⏳ Creating your app…<br/>
       <span class="text-sm text-gray-500">
@@ -402,7 +397,6 @@
   </div>
 </div>
 
-<!-- PREVIEW CONTAINER -->
 <div id="zappora-preview" class="hidden mt-12 max-w-5xl mx-auto anim-reveal">
   <div class="rounded-xl overflow-hidden shadow-2xl border">
   <iframe
@@ -417,19 +411,17 @@
 
   <div class="text-center mt-6">
     <button
-  onclick="window.location.href='/Early-access.html'"
+  onclick="openModal('signupModal')"
   class="btn-primary px-8 py-3 rounded-full text-white font-semibold">
   Make This Live →
 </button>
   </div>
 </div>
-<!-- Glassmorphism card example -->
-                <div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;">
+<div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;">
                    
             </div>
         </section>
 
-        <!-- Why Zappora? -->
         <section id="why" class="py-20 md:py-32 bg-white relative">
             <div class="container mx-auto max-w-7xl px-6">
                 <div class="text-center max-w-3xl mx-auto">
@@ -439,7 +431,6 @@
                     </p>
                 </div>
                 <div class="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    <!-- Feature Card 1 -->
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
                              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
@@ -447,7 +438,6 @@
                         <h3 class="text-2xl font-semibold mt-6">AI App Generation</h3>
                         <p class="mt-2 text-muted-black">Turn your ideas into fully working apps with just a prompt.</p>
                     </div>
-                    <!-- Feature Card 2 -->
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal" style="transition-delay: 0.1s;">
                          <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
@@ -455,7 +445,6 @@
                         <h3 class="text-2xl font-semibold mt-6">Cross-Platform Export</h3>
                         <p class="mt-2 text-muted-black">Instantly publish on iOS, Android, and the Web.</p>
                     </div>
-                    <!-- Feature Card 3 -->
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal" style="transition-delay: 0.2s;">
                          <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
                              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7" /></svg>
@@ -467,7 +456,6 @@
             </div>
         </section>
 
-        <!-- How it works -->
         <section id="how" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-7xl px-6">
                 <div class="text-center max-w-3xl mx-auto">
@@ -475,26 +463,22 @@
                     <p class="mt-4 text-lg md:text-xl anim-reveal">A seamless three-step process from concept to creation.</p>
                 </div>
                 <div class="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 text-center relative">
-                    <!-- Dashed line connector -->
                     <div class="hidden md:block absolute top-1/2 left-0 w-full h-px -translate-y-1/2 ">
                         <svg width="100%" height="2">
                             <line x1="0" y1="1" x2="100%" y2="1" stroke="black" stroke-width="1" stroke-dasharray="8 8"/>
                         </svg>
                     </div>
 
-                    <!-- Step 1 -->
                     <div class="relative z-10 anim-reveal">
                         <div class="w-16 h-16 rounded-full flex items-center justify-center bg-white shadow-md mx-auto animated-gradient text-white text-2xl font-bold">1</div>
                         <h3 class="text-xl font-semibold mt-6">Type your idea</h3>
                         <p class="mt-2 text-muted-black">Describe your dream app in a simple, natural language prompt.</p>
                     </div>
-                    <!-- Step 2 -->
                     <div class="relative z-10 anim-reveal" style="transition-delay: 0.1s;">
                         <div class="w-16 h-16 rounded-full flex items-center justify-center bg-white shadow-md mx-auto animated-gradient text-white text-2xl font-bold">2</div>
                         <h3 class="text-xl font-semibold mt-6">Generate your app</h3>
                         <p class="mt-2 text-muted-black">Zappora generates your app, database, and backend logic in seconds.</p>
                     </div>
-                    <!-- Step 3 -->
                     <div class="relative z-10 anim-reveal" style="transition-delay: 0.2s;">
                         <div class="w-16 h-16 rounded-full flex items-center justify-center bg-white shadow-md mx-auto animated-gradient text-white text-2xl font-bold">3</div>
                         <h3 class="text-xl font-semibold mt-6">Customize & Publish</h3>
@@ -504,14 +488,12 @@
             </div>
         </section>
         
-        <!-- Features Section -->
         <section id="features" class="py-20 md:py-32 bg-white">
              <div class="container mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 <div class="anim-reveal">
                     <h2 class="text-3xl md:text-4xl font-bold">Everything you need. <br/> Nothing you don't.</h2>
                      <p class="mt-4 text-lg text-muted-black">Zappora is packed with powerful features to bring your vision to life.</p>
                      <ul class="mt-8 space-y-4">
-                        <!-- Checkmarks use light background and dark text for contrast -->
                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.1s;">
                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">GenAI-Powered App Generation:</strong> The core of Zappora's magic.</div>
@@ -537,7 +519,6 @@
                  <div class="anim-reveal">
                      <div class="p-4 rounded-3xl animated-gradient shadow-2xl">
                          <div class="bg-black/80 backdrop-blur-sm rounded-2xl p-6 text-white font-mono text-sm leading-loose">
-                            <!-- Terminal text color to match the accent aesthetic -->
                             <span style="color: #c592cb;">zappora</span><span class="text-gray-400">></span> create app <span class="text-gray-500">--name</span> "My Fitness App"<br/>
                             <span class="text-gray-400">...</span><br/>
                             <span class="text-green-400">[INFO]</span> Prompt received. Analyzing requirements...<br/>
@@ -550,7 +531,6 @@
              </div>
         </section>
 
-        <!-- === NEWLY ADDED FITNESS APP PREVIEW SECTION === -->
         <section class="preview-section anim-reveal">
             <div class="gradient-overlay"></div>
 
@@ -559,13 +539,11 @@
 
             <div class="carousel-wrapper">
                 <div class="carousel-track">
-                <!-- Original Set -->
                 <div class="carousel-item"><img src="home.jpg" alt="Home Preview" onerror="this.onerror=null; this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
                 <div class="carousel-item"><img src="profile.jpg" alt="Profile Preview" onerror="this.onerror=null; this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
                 <div class="carousel-item"><img src="progress.jpg" alt="Progress Preview" onerror="this.onerror=null; this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
                 <div class="carousel-item"><img src="meal.jpg" alt="Meal Preview" onerror="this.onerror=null; this.src='httpsD://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
                 <div class="carousel-item"><img src="workout.jpg" alt="Workout Preview" onerror="this.onerror=null; this.src='https.placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
-                <!-- Duplicate for seamless looping -->
                 <div class="carousel-item"><img src="home.jpg" alt="Home Preview" onerror="this.onerror=null; this.src='https.placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
                 <div class="carousel-item"><img src="profile.jpg" alt="Profile Preview" onerror="this.onerror=null; this.src='https.placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
                 <div class="carousel-item"><img src="progress.jpg" alt="Progress Preview" onerror="this.onerror=null; this.src='https.placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
@@ -574,23 +552,16 @@
                 </div>
             </div>
         </section>
-        <!-- === END OF NEWLY ADDED SECTION === -->
-
-        <!-- Audience Section -->
         <section id="audience" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-7xl px-6 text-center">
                 <h2 class="text-3xl md:text-4xl font-bold anim-reveal">Built for Creators Like You</h2>
                 <p class="mt-4 text-lg md:text-xl max-w-3xl mx-auto anim-reveal">
                      Whether you’re a beauty founder, fitness coach, interior designer, consultant, app developer, freelancer, founder or community leader — Zappora builds your dream app in seconds.
                 </p>
-                <!-- Client Logos / Use Cases could go here -->
-            </div>
+                </div>
         </section>
 
-        <!-- Powered By AWS -->
-        <section class="py-16 bg-white"> <!-- Changed background to white -->
-            <div class="container mx-auto max-w-7xl px-6 flex flex-col justify-center items-center text-center space-y-6">
-                <!-- Use the requested image path -->
+        <section class="py-16 bg-white"> <div class="container mx-auto max-w-7xl px-6 flex flex-col justify-center items-center text-center space-y-6">
                 <img 
                     src="AWS.png" 
                     alt="Powered by AWS" 
@@ -601,13 +572,10 @@
             </div>
         </section>
 
-        <!-- Demo Section -->
         <section id="demo" class="py-20 md:py-32 bg-white relative overflow-hidden">
-             <!-- The background here still uses the animated gradient for a subtle effect, but the color palette is the same -->
              <div class="absolute inset-0 z-0 animated-gradient opacity-20 blur-3xl"></div>
              <div class="container mx-auto max-w-7xl px-6 text-center relative z-10">
                 <h2 class="text-3xl md:text-4xl font-bold anim-reveal">Zappora in Action</h2>
-                <!-- UPDATED VIDEO EMBED -->
                 <div class="mt-12 aspect-video bg-white/50 rounded-2xl shadow-2xl p-2 anim-reveal">
                     <iframe 
                         class="w-full h-full rounded-lg" 
@@ -620,15 +588,12 @@
                         loading="lazy">
                     </iframe>
                 </div>
-                <!-- END OF UPDATE -->
-            </div>
+                </div>
         </section>
         
-        <!-- Founder Section -->
         <section id="founder" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-3xl px-6 text-center">
                 <div class="glass-card bg-white/50 p-8 md:p-12 anim-reveal">
-                     <!-- Image placeholder color uses the new accent -->
                      <img src="https://placehold.co/100x100/8a3293/FFFFFF?text=Z" alt="Founder Zeeshan" class="w-24 h-24 rounded-full mx-auto shadow-lg border-4 border-white">
                      <blockquote class="mt-6 text-2xl md:text-3xl font-medium text-black">
                          “Zappora was built to help dreamers create — fast, easy, and with no limits in a Zapp.”
@@ -640,14 +605,11 @@
         </section>
     </main>
 
-    <!-- === REDESIGNED FOOTER === -->
     <footer class="bg-black text-gray-300 py-16">
         <div class="container mx-auto max-w-7xl px-6">
             
-            <!-- Footer top grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 anim-reveal">
                 
-                <!-- Column 1: Brand -->
                 <div class="md:col-span-2 lg:col-span-1">
                     <h3 class="text-2xl font-bold text-white mb-2">Zappora</h3>
                     <p class="text-gray-400 text-sm max-w-xs">
@@ -655,7 +617,6 @@
                     </p>
                 </div>
 
-                <!-- Column 2: Product -->
                 <div>
                     <h4 class="font-semibold text-white mb-4 uppercase tracking-wider text-sm">Product</h4>
                     <ul class="space-y-3">
@@ -666,34 +627,30 @@
                     </ul>
                 </div>
 
-                <!-- Column 3: Community -->
                 <div>
                     <h4 class="font-semibold text-white mb-4 uppercase tracking-wider text-sm">Community</h4>
                     <ul class="space-y-3">
                         <li><a href="#" class="text-gray-300 hover:text-white transition-colors">Join our newsletter</a></li>
                         <li><a href="#" class="text-gray-300 hover:text-white transition-colors">Creator community (soon)</a></li>
-                        <li><a href="/Early-access.html" class="text-gray-300 hover:text-white transition-colors">
-                            Get Early Access
-                        </a>
-</li>
+                        <li>
+                            <button onclick="openModal('signupModal')" class="text-gray-300 hover:text-white transition-colors bg-transparent border-none p-0 cursor-pointer text-left">
+                                Sign Up
+                            </button>
+                        </li>
 
                     </ul>
                 </div>
 
-                <!-- Column 4: Social -->
                 <div>
                     <h4 class="font-semibold text-white mb-4 uppercase tracking-wider text-sm">Follow Us</h4>
                     <div class="flex items-center space-x-4" aria-label="Social media links">
                         <a href="https://www.instagram.com/zappora.ai?igsh=cXpqbG50ZnBvcmxl" target="_blank" rel="noopener noreferrer" aria-label="Follow us on Instagram" class="transition-opacity hover:opacity-80">
-                            <!-- IMPORTANT: Using the exact src as requested -->
                             <img src="instagram.png" alt="Instagram" class="w-6 h-6" onerror="this.onerror=null; this.src='https://placehold.co/24x24/ffffff/000000?text=IG'; this.classList.add('rounded-md');">
                         </a>
                         <a href="https://www.linkedin.com/company/zappora/" target="_blank" rel="noopener noreferrer" aria-label="Follow us on LinkedIn" class="transition-opacity hover:opacity-80">
-                            <!-- IMPORTANT: Using the exact src as requested -->
                             <img src="linkedin.png" alt="LinkedIn" class="w-6 h-6" onerror="this.onerror=null; this.src='https.placehold.co/24x24/ffffff/000000?text=LI'; this.classList.add('rounded-md');">
                         </a>
                         <a href="https://youtube.com/@zappora?si=Dy1lX3Y6LbLXoQyK" target="_blank" rel="noopener noreferrer" aria-label="Follow us on YouTube" class="transition-opacity hover:opacity-80">
-                            <!-- IMPORTANT: Using the exact src as requested -->
                             <img src="youtube.png" alt="YouTube" class="w-6 h-6" onerror="this.onerror=null; this.src='https://placehold.co/24x24/ffffff/000000?text=YT'; this.classList.add('rounded-md');">
                         </a>
                     </div>
@@ -701,17 +658,58 @@
 
             </div>
 
-            <!-- Footer bottom -->
             <div class="mt-16 pt-8 border-t border-gray-800 text-center text-gray-500 text-sm anim-reveal">
                 <p>© 2026 Zappora. Built on AWS. All rights reserved.</p>
             </div>
 
         </div>
     </footer>
-    <!-- === END OF REDESIGNED FOOTER === -->
+    </div>
+    </div>
+</div>
 
+<div id="loginModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/60 backdrop-blur-md transition-opacity">
+    <div class="bg-white border border-gray-100 w-full max-w-md mx-4 rounded-2xl shadow-2xl p-8 relative">
+        <button onclick="closeModal('loginModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 text-2xl">&times;</button>
+        <h2 class="text-2xl font-bold mb-6 text-gray-900 text-center">Welcome Back</h2>
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input id="loginEmail" type="email" class="w-full border rounded-lg p-3 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                <input id="loginPassword" type="password" class="w-full border rounded-lg p-3 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+            </div>
+            <button type="submit" class="w-full btn-primary py-3 mt-4 rounded-lg text-white font-semibold shadow-md">Log In</button>
+        </form>
     </div>
+</div>
+
+<div id="signupModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/60 backdrop-blur-md transition-opacity">
+    <div class="bg-white border border-gray-100 w-full max-w-md mx-4 rounded-2xl shadow-2xl p-8 relative">
+        <button onclick="closeModal('signupModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 text-2xl">&times;</button>
+        <h2 class="text-2xl font-bold mb-6 text-gray-900 text-center">Create your Account</h2>
+        <form id="signupForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                <input id="signupName" type="text" class="w-full border rounded-lg p-3 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input id="signupEmail" type="email" class="w-full border rounded-lg p-3 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                <input id="signupPassword" type="password" class="w-full border rounded-lg p-3 text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+            </div>
+            <button type="submit" class="w-full btn-primary py-3 mt-4 rounded-lg text-white font-semibold shadow-md">Start Building</button>
+        </form>
     </div>
+</div>
+
+<div id="authToast" class="fixed right-4 bottom-4 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[110]">
+    Success!
 </div>
 
     <script>
@@ -789,7 +787,8 @@
             }
         });
     </script>
-   <script>
+
+<script>
 async function zapporaGenerate() {
   const prompt = document.getElementById("zp-prompt").value.trim();
   const appNameEl = document.getElementById("zp-appname");
@@ -809,12 +808,16 @@ const appName = appNameEl.value.trim();
   document.getElementById("zp-loading").classList.remove("hidden");
   document.getElementById("zappora-preview").classList.add("hidden");
 
+  // NOTE: style and color elements are missing in HTML, but kept here for your API structure
+  const styleEl = document.getElementById("zp-style");
+  const colorEl = document.getElementById("zp-color");
+
   const payload = {
   blueprintId: "126e0414-3e61-4a1d-b936-46c47668316f",
   prompt,
   appName,
-  style: document.getElementById("zp-style").value,
-  color: document.getElementById("zp-color").value
+  style: styleEl ? styleEl.value : "default",
+  color: colorEl ? colorEl.value : "default"
 };
 
   try {
@@ -851,6 +854,50 @@ const appName = appNameEl.value.trim();
   }
 }
 </script>
+
+<script>
+    // --- AUTHENTICATION UI LOGIC ---
+    const authToast = document.getElementById("authToast");
+
+    function showAuthToast(msg) {
+        authToast.textContent = msg;
+        authToast.classList.remove("translate-y-20", "opacity-0");
+        setTimeout(() => authToast.classList.add("translate-y-20", "opacity-0"), 3000);
+    }
+
+    function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+        document.body.style.overflow = 'hidden'; // Prevents background scrolling
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+        document.body.style.overflow = 'auto'; // Restores scrolling
+    }
+
+    // Close modals if clicking outside the white card
+    window.onclick = function(event) {
+        if (event.target.id === 'loginModal') closeModal('loginModal');
+        if (event.target.id === 'signupModal') closeModal('signupModal');
+    }
+
+    // Submit Handlers
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        // TODO: Replace with your AWS backend signup logic
+        showAuthToast("Sign up processing...");
+        closeModal('signupModal');
+        e.target.reset();
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        // TODO: Replace with your AWS backend login logic
+        showAuthToast("Logging in...");
+        closeModal('loginModal');
+        e.target.reset();
+    });
+</script>
+
 </body>
 </html>
-
