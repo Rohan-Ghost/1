@@ -3,11 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Zappora — Quick Intake</title>
+  <title>Zappora — Welcome</title>
 
-  <!-- Tailwind & GSAP -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
   <style>
     :root {
@@ -24,6 +22,7 @@
       animation: bgShift 12s ease infinite;
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 2rem;
@@ -45,11 +44,10 @@
       backdrop-filter: blur(16px) saturate(120%);
       box-shadow: 0 10px 30px rgba(12, 8, 30, 0.45);
       padding: 2.25rem;
-      color: #fff;
       position: relative;
     }
 
-    .field, select {
+    .field {
       width: 100%;
       padding: 0.75rem 1rem;
       border-radius: 12px;
@@ -61,12 +59,11 @@
 
     .field::placeholder { color: rgba(255,255,255,0.55); }
 
-    .field:focus, select:focus {
+    .field:focus {
       outline: none;
       border-color: rgba(203,165,255,0.95);
       background: rgba(255,255,255,0.05);
       box-shadow: 0 6px 18px rgba(72,43,130,0.25);
-      transform: translateY(-1px);
     }
 
     label { font-size: .9rem; display: block; margin-bottom: .35rem; color: rgba(255,255,255,0.95); }
@@ -80,130 +77,152 @@
       font-weight: 600;
       border: none;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
-      box-shadow: 0 8px 24px rgba(110,47,178,0.28);
+      cursor: pointer;
     }
 
     .cta:hover { transform: scale(1.03); }
+
+    .nav-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .nav-btn:hover { background: rgba(255,255,255,0.2); }
 
     .toast {
       position: fixed;
       right: 1rem;
       bottom: 1rem;
-      background: rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.15);
       color: white;
       padding: 0.75rem 1rem;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.1);
-      backdrop-filter: blur(8px);
-      box-shadow: 0 8px 26px rgba(4,4,20,0.6);
-      transform: translateY(12px);
+      border: 1px solid rgba(255,255,255,0.2);
+      backdrop-filter: blur(12px);
+      transform: translateY(20px);
       opacity: 0;
       transition: 0.3s ease;
+      z-index: 100;
     }
 
     .toast.show {
       opacity: 1;
       transform: translateY(0);
     }
-
-    .link-inline {
-      background: transparent;
-      border: 1px solid rgba(255,255,255,0.1);
-      color: rgba(255,255,255,0.9);
-      padding: 0.5rem 0.7rem;
-      border-radius: 10px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    img.logo {
-      width: 42px;
-      height: 42px;
-      object-fit: contain;
-      border-radius: 8px;
-    }
   </style>
 </head>
 <body>
-  <main class="card" role="main" aria-labelledby="formTitle">
-    <header class="mb-5">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <!-- ✅ Replaced with logo -->
-          <img src="zappora.png" alt="Zappora Logo" class="logo" />
-          <div>
-            <h1 id="formTitle" class="text-lg font-semibold tracking-tight">Quick Intake</h1>
-            <p class="text-xs text-gray-300">Short. Simple.</p>
-          </div>
+
+  <div class="absolute top-6 right-6 flex gap-3 z-10">
+    <button onclick="openModal('loginModal')" class="nav-btn">Log In</button>
+    <button onclick="openModal('signupModal')" class="nav-btn bg-white text-purple-900 border-none hover:bg-gray-200">Sign Up</button>
+  </div>
+
+  <main class="card text-center">
+    <img src="zappora.png" alt="Zappora Logo" class="w-16 h-16 mx-auto mb-4 rounded-xl object-contain" onerror="this.style.display='none'" />
+    <h1 class="text-2xl font-bold mb-2">Welcome to Zappora</h1>
+    <p class="text-gray-300 mb-6">Your SaaS journey starts here. Please sign up or log in to continue.</p>
+  </main>
+
+  <div id="loginModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-sm transition-opacity">
+    <div class="card w-full max-w-md mx-4">
+      <button onclick="closeModal('loginModal')" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">&times;</button>
+      <h2 class="text-xl font-bold mb-4">Log In</h2>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" class="field" required />
         </div>
-      </div>
-    </header>
+        <div>
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" class="field" required />
+        </div>
+        <button type="submit" class="cta mt-2">Log In</button>
+      </form>
+    </div>
+  </div>
 
-    <p class="text-sm text-gray-300 mb-4">Let’s get to know you — this helps tailor your Zappora experience.</p>
+  <div id="signupModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-sm transition-opacity">
+    <div class="card w-full max-w-md mx-4">
+      <button onclick="closeModal('signupModal')" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">&times;</button>
+      <h2 class="text-xl font-bold mb-4">Create an Account</h2>
+      <form id="signupForm" class="space-y-4">
+        <div>
+          <label for="signupName">Full Name</label>
+          <input id="signupName" type="text" class="field" required />
+        </div>
+        <div>
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" class="field" required />
+        </div>
+        <div>
+          <label for="signupPassword">Password</label>
+          <input id="signupPassword" type="password" class="field" required />
+        </div>
+        <button type="submit" class="cta mt-2">Sign Up</button>
+      </form>
+    </div>
+  </div>
 
-    <form id="intake" class="space-y-4" novalidate>
-      <div>
-        <label for="fullName">Full name</label>
-        <input id="fullName" name="fullName" class="field" type="text" placeholder="e.g. Aisha Khan" required />
-      </div>
-
-      <div>
-        <label for="email">Email address</label>
-        <input id="email" name="email" class="field" type="email" placeholder="you@company.com" required />
-      </div>
-
-     
-<button type="submit" class="cta mt-2">Get Notified →</button>
-</form>
-</main>
-
-  <div id="toast" class="toast">Saved successfully!</div>
+  <div id="toast" class="toast">Success!</div>
 
   <script>
-  const form = document.getElementById("intake");
-  const toast = document.getElementById("toast");
-const API_URL = "https://fad4jz22n4.execute-api.us-east-1.amazonaws.com/dev/signup";
+    const toast = document.getElementById("toast");
 
-
-  const showToast = (msg) => {
-    toast.textContent = msg;
-    toast.classList.add("show");
-    setTimeout(() => toast.classList.remove("show"), 2400);
-  };
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-
-    const payload = {
-      fullName: form.fullName.value.trim(),
-      email: form.email.value.trim(),
-    };
-
-    if (!payload.fullName || !payload.email) {
-      showToast("Please fill all fields.");
-      return;
+    // UI Functions
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 3000);
     }
 
-    try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (res.ok && (data.success || data.alreadyExists)) {
-        showToast("Saved — we’ll reach out soon.");
-        form.reset();
-      } else {
-        showToast("Something went wrong.");
-      }
-    } catch (err) {
-      showToast("Network error. Try again.");
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
     }
-  });
-</script>
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // Close modals if clicking outside the card
+    window.onclick = function(event) {
+      if (event.target.id === 'loginModal') closeModal('loginModal');
+      if (event.target.id === 'signupModal') closeModal('signupModal');
+    }
+
+    // Auth Submit Handlers
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('signupName').value;
+      const email = document.getElementById('signupEmail').value;
+      const password = document.getElementById('signupPassword').value;
+
+      // TODO: Send to your backend API
+      console.log("Signup Request:", { name, email, password });
+      
+      showToast("Sign up requested (Check console)");
+      closeModal('signupModal');
+      e.target.reset();
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      // TODO: Send to your backend API
+      console.log("Login Request:", { email, password });
+      
+      showToast("Log in requested (Check console)");
+      closeModal('loginModal');
+      e.target.reset();
+    });
+  </script>
 
 </body>
 </html>
