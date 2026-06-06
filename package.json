@@ -1,0 +1,33 @@
+{
+  "name": "zappora-new-landing-page-main",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rohan-Ghost/zappora-saas.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Rohan-Ghost/zappora-saas.git/issues"
+  },
+  "homepage": "https://github.com/Rohan-Ghost/zappora-saas.git#readme",
+  "devDependencies": {
+    "@aws-amplify/backend-cli": "1.8.2",
+    "aws-cdk-lib": "2.234.1",
+    "constructs": "10.3.0",
+    "esbuild": "0.28.0",
+    "tsx": "4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@aws-amplify/backend": "^1.22.0",
+    "aws-amplify": "^5.3.33"
+  }
+}

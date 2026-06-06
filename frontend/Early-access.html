@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Zappora — Quick Intake</title>
+
+  <!-- Tailwind & GSAP -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    :root {
+      --p1: #8a3293;
+      --p2: #473091;
+      --glass-bg: rgba(255,255,255,0.08);
+      --glass-border: rgba(255,255,255,0.12);
+    }
+
+    body {
+      font-family: 'Inter', 'Poppins', system-ui, sans-serif;
+      background: linear-gradient(120deg, var(--p1), var(--p2));
+      background-size: 300% 300%;
+      animation: bgShift 12s ease infinite;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      color: #fff;
+    }
+
+    @keyframes bgShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      border-radius: 20px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px) saturate(120%);
+      box-shadow: 0 10px 30px rgba(12, 8, 30, 0.45);
+      padding: 2.25rem;
+      color: #fff;
+      position: relative;
+    }
+
+    .field, select {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.18);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: #fff;
+      transition: 0.3s ease;
+    }
+
+    .field::placeholder { color: rgba(255,255,255,0.55); }
+
+    .field:focus, select:focus {
+      outline: none;
+      border-color: rgba(203,165,255,0.95);
+      background: rgba(255,255,255,0.05);
+      box-shadow: 0 6px 18px rgba(72,43,130,0.25);
+      transform: translateY(-1px);
+    }
+
+    label { font-size: .9rem; display: block; margin-bottom: .35rem; color: rgba(255,255,255,0.95); }
+
+    .cta {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #b042d6 0%, #6e2fb2 100%);
+      color: white;
+      font-weight: 600;
+      border: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 8px 24px rgba(110,47,178,0.28);
+    }
+
+    .cta:hover { transform: scale(1.03); }
+
+    .toast {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      background: rgba(255,255,255,0.08);
+      color: white;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 26px rgba(4,4,20,0.6);
+      transform: translateY(12px);
+      opacity: 0;
+      transition: 0.3s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .link-inline {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.9);
+      padding: 0.5rem 0.7rem;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    img.logo {
+      width: 42px;
+      height: 42px;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="formTitle">
+    <header class="mb-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <!-- ✅ Replaced with logo -->
+          <img src="zappora.png" alt="Zappora Logo" class="logo" />
+          <div>
+            <h1 id="formTitle" class="text-lg font-semibold tracking-tight">Quick Intake</h1>
+            <p class="text-xs text-gray-300">Short. Simple.</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <p class="text-sm text-gray-300 mb-4">Let’s get to know you — this helps tailor your Zappora experience.</p>
+
+    <form id="intake" class="space-y-4" novalidate>
+      <div>
+        <label for="fullName">Full name</label>
+        <input id="fullName" name="fullName" class="field" type="text" placeholder="e.g. Aisha Khan" required />
+      </div>
+
+      <div>
+        <label for="email">Email address</label>
+        <input id="email" name="email" class="field" type="email" placeholder="you@company.com" required />
+      </div>
+
+     
+<button type="submit" class="cta mt-2">Get Notified →</button>
+</form>
+</main>
+
+  <div id="toast" class="toast">Saved successfully!</div>
+
+  <script>
+  const form = document.getElementById("intake");
+  const toast = document.getElementById("toast");
+const API_URL = "https://fad4jz22n4.execute-api.us-east-1.amazonaws.com/dev/signup";
+
+
+  const showToast = (msg) => {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 2400);
+  };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const payload = {
+      fullName: form.fullName.value.trim(),
+      email: form.email.value.trim(),
+    };
+
+    if (!payload.fullName || !payload.email) {
+      showToast("Please fill all fields.");
+      return;
+    }
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && (data.success || data.alreadyExists)) {
+        showToast("Saved — we’ll reach out soon.");
+        form.reset();
+      } else {
+        showToast("Something went wrong.");
+      }
+    } catch (err) {
+      showToast("Network error. Try again.");
+    }
+  });
+</script>
+
+</body>
+</html>
