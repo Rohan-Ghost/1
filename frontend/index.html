@@ -191,11 +191,17 @@
     <h2 class="text-2xl font-bold mb-1 text-center text-gray-900">From Prompt to Product ⚡</h2>
 
     <textarea id="zp-prompt"
+         <label class="block text-sm font-medium text-gray-700 mb-2">
+    Your Prompt
+  </label>
 class="w-full border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
 rows="4"
 placeholder="Describe your app. Zappora will build it now...."></textarea>
 
 <input id="zp-appname"
+     <label class="block text-sm font-medium text-gray-700 mb-2">
+    Your App Name
+  </label>
 type="text"
 class="w-full h-12 border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
 placeholder="Your App name" />
@@ -206,33 +212,46 @@ placeholder="Your App name" />
   </label>
 
   <div class="flex items-center gap-3">
-    <input
-      id="zp-color"
-      type="color"
-      value="#8a3293"
-      class="w-14 h-12 border rounded-lg cursor-pointer"
-    />
 
-    <input
-      id="zp-color-text"
-      type="text"
-      value="#8a3293"
-      class="flex-1 h-12 border rounded-lg px-3 text-gray-900"
-      readonly
-    />
+    <!-- Dropdown Left -->
+    <select
+      id="zp-color"
+      class="flex-1 h-12 border rounded-lg px-3 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+    >
+      <option value="#8a3293">Purple</option>
+      <option value="#2563eb">Blue</option>
+      <option value="#16a34a">Green</option>
+      <option value="#dc2626">Red</option>
+      <option value="#f59e0b">Gold</option>
+      <option value="#111827">Black</option>
+    </select>
+
+    <!-- Color Preview Right -->
+    <div
+      id="color-preview"
+      class="w-12 h-12 rounded-lg border-2 border-gray-300"
+      style="background:#8a3293;"
+    ></div>
+
   </div>
 </div>
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-  const picker = document.getElementById("zp-color");
-  const text = document.getElementById("zp-color-text");
 
-  if (picker && text) {
-    picker.addEventListener("input", () => {
-      text.value = picker.value;
-    });
-  }
+  const colorSelect =
+    document.getElementById("zp-color");
+
+  const colorPreview =
+    document.getElementById("color-preview");
+
+  colorSelect.addEventListener("change", () => {
+
+    colorPreview.style.background =
+      colorSelect.value;
+
+  });
+
 });
 </script>
     <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
