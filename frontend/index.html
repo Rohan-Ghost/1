@@ -638,7 +638,7 @@ const payload = {
 
   try {
     const res = await fetch(
-  "https://dzul4znf94.execute-api.us-east-1.amazonaws.com/prod/generate",
+  "https://wbmel6hfp6.execute-api.us-east-1.amazonaws.com/prod/generate",
   {
     method: "POST",
     headers: {
@@ -648,13 +648,9 @@ const payload = {
   }
 );
 
-if (!res.ok) {
-  throw new Error("Generation failed");
-}
-
 const data = await res.json();
 
-console.log("Pipeline Started", data);
+console.log(data);
 
 localStorage.setItem(
   "zappora_job_id",
