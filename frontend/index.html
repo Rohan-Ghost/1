@@ -650,24 +650,34 @@ console.log(
   JSON.stringify(data, null, 2)
 );
 
-if (!data.MessageId) {
-  throw new Error("No MessageId returned from AWS.");
+const actualData =
+  data.body && typeof data.body === "string"
+    ? JSON.parse(data.body)
+    : data;
+
+const jobId =
+  actualData.messageId ||
+  actualData.MessageId ||
+  actualData.jobId;
+
+if (!jobId) {
+  console.error("AWS Response:", actualData);
+  throw new Error("No jobId returned from AWS.");
 }
 
-    // API Gateway / SQS often returns the ID as MessageId
-    // If it's wrapped in a body string, we parse it safely
-    let actualData = data;
-    if(data.body && typeof data.body === 'string') {
-        actualData = JSON.parse(data.body);
-    }
+console.log("JOB QUEUED:", jobId);
 
-    const jobId = actualData.MessageId || actualData.jobId;
-    if (!jobId) { throw new Error("No MessageId returned from AWS."); }
+localStorage.setItem(
+  "zappora_job_id",
+  jobId
+);
 
-    localStorage.setItem("zappora_job_id", jobId);
-
-    // === 5. START POLLING ===
-    pollForCompletion(jobId, iframe, loadingEl);
+// Start polling Step Function result
+pollForCompletion(
+  jobId,
+  iframe,
+  loadingEl
+);
 
   } catch (err) {
     console.error("Submission Error:", err);
