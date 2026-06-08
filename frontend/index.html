@@ -641,8 +641,18 @@ async function zapporaGenerate() {
         body: JSON.stringify(payload)
     });
 
+    
+    
     const data = await res.json();
-    console.log("SQS Receipt Received:", data);
+
+console.log(
+  "FULL AWS RESPONSE:",
+  JSON.stringify(data, null, 2)
+);
+
+if (!data.MessageId) {
+  throw new Error("No MessageId returned from AWS.");
+}
 
     // API Gateway / SQS often returns the ID as MessageId
     // If it's wrapped in a body string, we parse it safely
