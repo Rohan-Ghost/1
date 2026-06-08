@@ -599,84 +599,132 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script>
 async function zapporaGenerate() {
-  // === NEW AUTHENTICATION CHECK ===
+  // === 1. AUTHENTICATION CHECK ===
   const token = localStorage.getItem("zappora_auth_token");
   if (!token) {
     openModal('signupModal');
     showAuthToast("Please log in or sign up to generate an app.");
     return;
   }
-  // ================================
 
+  // === 2. VALIDATE INPUTS ===
   const prompt = document.getElementById("zp-prompt").value.trim();
   const appNameEl = document.getElementById("zp-appname");
-
   if (!appNameEl) { alert("App name input missing in HTML"); return; }
   const appName = appNameEl.value.trim();
-
   if (!prompt || !appName) { alert("Prompt and App name are required."); return; }
 
-  // === SAFE IFRAME DECLARATION ===
   const iframe = document.getElementById("zp-preview-frame");
   if (!iframe) { 
       console.error("Critical Error: iframe element not found on the page."); 
       return; 
   }
 
-  document.getElementById("zp-loading").classList.remove("hidden");
+  // === 3. SET INITIAL LOADING STATE ===
+  const loadingEl = document.getElementById("zp-loading");
+  loadingEl.classList.remove("hidden");
+  loadingEl.innerHTML = `⏳ Submitting to AWS Queue...<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
   document.getElementById("zappora-preview").classList.add("hidden");
 
   const colorEl = document.getElementById("zp-color");
-
   const payload = {
     prompt,
     appName,
     color: colorEl ? colorEl.value : "#8a3293"
   };
 
+  // === 4. SUBMIT TO SQS ===
   try {
-    const res = await fetch(
-      "https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/generate",
-      {
+    const res = await fetch("https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/generate", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
-      }
-    );
+    });
 
     const data = await res.json();
-    console.log("Backend Response:", data);
+    console.log("SQS Receipt Received:", data);
 
-    // Some APIs nest the data in a 'body' property if not fully integrated
+    // API Gateway / SQS often returns the ID as MessageId
+    // If it's wrapped in a body string, we parse it safely
     let actualData = data;
     if(data.body && typeof data.body === 'string') {
         actualData = JSON.parse(data.body);
     }
 
-    localStorage.setItem(
-      "zappora_job_id",
-      actualData.jobId || actualData.executionArn || "unknown_job"
-    );
+    const jobId = actualData.MessageId || actualData.jobId;
+    if (!jobId) { throw new Error("No MessageId returned from AWS."); }
 
-    if (!actualData.previewUrl) {
-         throw new Error("previewUrl missing from backend response.");
-    }
+    localStorage.setItem("zappora_job_id", jobId);
 
-    iframe.src = actualData.previewUrl + "?t=" + Date.now();
-
-    iframe.onload = () => {
-      document.getElementById("zp-loading").classList.add("hidden");
-      document.getElementById("zappora-preview").classList.remove("hidden");
-      document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
-    };
+    // === 5. START POLLING ===
+    pollForCompletion(jobId, iframe, loadingEl);
 
   } catch (err) {
-    console.error("Generation Process Error:", err);
-    alert("Generation failed. Check backend.");
-    document.getElementById("zp-loading").classList.add("hidden");
+    console.error("Submission Error:", err);
+    alert("Failed to submit request to AWS queue.");
+    loadingEl.classList.add("hidden");
   }
+}
+
+// === 6. THE POLLING ENGINE ===
+function pollForCompletion(jobId, iframe, loadingEl) {
+    // NOTE: You will need to build this GET endpoint in API Gateway!
+    const statusApiUrl = `https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status?jobId=${jobId}`;
+    
+    const maxAttempts = 60; // 60 attempts * 5 seconds = 5 minutes max wait
+    let attempts = 0;
+
+    loadingEl.innerHTML = `⏳ AI is writing code...<br/><span class="text-sm text-gray-500">This usually takes 1-3 minutes. Please wait.</span>`;
+
+    const pollInterval = setInterval(async () => {
+        attempts++;
+        console.log(`Polling attempt ${attempts} for Job ID: ${jobId}`);
+
+        try {
+            const response = await fetch(statusApiUrl);
+            
+            // If the record isn't in DynamoDB yet, or it's pending, just skip to the next cycle
+            if (!response.ok) { return; } 
+
+            const data = await response.json();
+            let actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
+            
+            const status = actualData.status || "PENDING";
+
+            if (status === "COMPLETED" && actualData.previewUrl) {
+                // SUCCESS! Stop polling and load the iframe
+                clearInterval(pollInterval);
+                console.log("Job completed! Loading UI...", actualData.previewUrl);
+                
+                iframe.src = actualData.previewUrl + "?t=" + Date.now();
+                iframe.onload = () => {
+                    loadingEl.classList.add("hidden");
+                    document.getElementById("zappora-preview").classList.remove("hidden");
+                    document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
+                };
+            } else if (status === "FAILED" || status === "ERROR") {
+                // FAILED! Stop polling
+                clearInterval(pollInterval);
+                alert("App generation failed during background processing.");
+                loadingEl.classList.add("hidden");
+            } else {
+                // STILL PENDING: Update the UI with a cool loading animation
+                const dots = ".".repeat((attempts % 3) + 1);
+                loadingEl.innerHTML = `⏳ Compiling Architecture${dots}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${maxAttempts}</span>`;
+            }
+
+        } catch (err) {
+            console.error("Polling fetch error (safe to ignore if temporary):", err);
+        }
+
+        // Timeout fallback
+        if (attempts >= maxAttempts) {
+            clearInterval(pollInterval);
+            alert("App generation timed out. Your app is likely still building, please refresh the page later.");
+            loadingEl.classList.add("hidden");
+        }
+
+    }, 5000); // 5000ms = 5 seconds
 }
 </script>
 
