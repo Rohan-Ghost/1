@@ -162,31 +162,36 @@
             background-color: #0284c7; /* Tailwind blue-600 */
         }
         
-        /* Resizable container logic */
+        /* CRITICAL: Resizable container logic */
         .preview-container {
             resize: horizontal;
             overflow: hidden;
             min-width: 320px;
             max-width: 100%;
+            height: 800px; /* Fixed height for the container */
             margin: 0 auto;
             background-color: #121212;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
         }
         
-        /* Custom scrollbar for iframe container */
-        .iframe-wrapper::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
+        /* CRITICAL: The wrapper that forces the iframe to fit */
+        .iframe-wrapper {
+            flex: 1; /* Takes up remaining height after header */
+            position: relative;
+            width: 100%;
+            overflow: hidden; /* Stops horizontal breakout */
         }
-        .iframe-wrapper::-webkit-scrollbar-track {
-            background: #1e1e1e; 
-        }
-        .iframe-wrapper::-webkit-scrollbar-thumb {
-            background: #404040; 
-            border-radius: 4px;
-        }
-        .iframe-wrapper::-webkit-scrollbar-thumb:hover {
-            background: #555; 
+        
+        /* CRITICAL: The iframe strict sizing */
+        .iframe-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
         }
     </style>
 </head>
@@ -295,11 +300,11 @@ placeholder="Your App name" />
   </div>
 </div>
 
-<div id="zappora-preview" class="hidden mt-12 w-full mx-auto anim-reveal" style="max-width: 1200px;">
+<div id="zappora-preview" class="hidden mt-12 w-full mx-auto anim-reveal" style="max-width: 1200px; padding: 0 1rem;">
     
-    <div class="preview-container flex flex-col rounded-xl border border-[#333] relative">
+    <div class="preview-container rounded-xl border border-[#333]">
         
-        <div class="ide-header px-4 py-3 flex items-center justify-between rounded-t-xl select-none">
+        <div class="ide-header px-4 py-3 flex items-center justify-between rounded-t-xl select-none shrink-0">
             <div class="flex items-center gap-3">
                 <span class="text-sm font-semibold tracking-wide text-gray-300">App Preview</span>
                 <div class="flex items-center gap-1">
@@ -335,8 +340,7 @@ placeholder="Your App name" />
             </div>
         </div>
 
-        <div class="iframe-wrapper w-full h-[720px] bg-[#121212] overflow-auto relative">
-            
+        <div class="iframe-wrapper bg-[#121212]">
             <div id="iframe-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#121212] text-gray-400 hidden">
                 <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                 <span class="font-mono text-sm">Rendering output...</span>
@@ -344,14 +348,13 @@ placeholder="Your App name" />
 
             <iframe
                 id="zp-preview-frame"
-                class="w-full h-full min-h-[720px] border-none bg-white transition-opacity duration-300"
                 src=""
                 loading="eager"
                 title="Zappora App Preview">
             </iframe>
         </div>
         
-        <div class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-1 pointer-events-none opacity-50">
+        <div class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-1 pointer-events-none opacity-50 z-20">
             <svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8H0L8 0V8Z" fill="#a3a3a3"/></svg>
         </div>
     </div>
