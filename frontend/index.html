@@ -144,6 +144,9 @@
             color: #a3a3a3;
             border: 1px solid #404040;
             transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         
         .ide-button:hover {
@@ -153,16 +156,16 @@
         }
         
         .ide-button.primary {
-            background-color: #0ea5e9; /* Tailwind blue-500 */
+            background-color: #0ea5e9;
             color: #fff;
             border-color: #0ea5e9;
         }
         
         .ide-button.primary:hover {
-            background-color: #0284c7; /* Tailwind blue-600 */
+            background-color: #0284c7;
         }
         
-        /* REPAIRED: Resizable container logic */
+        /* CRITICAL: Resizable container logic (Fix 2) */
         .preview-container {
             width: 100%;
             max-width: 1400px;
@@ -174,22 +177,19 @@
             min-width: 420px;
             background: #111827;
             border-radius: 16px;
-            display: flex; /* Critical for inner elements to scale */
-            flex-direction: column; /* Critical for inner elements to scale */
             transition: width .25s ease, height .25s ease;
         }
-        
-        /* REPAIRED: The wrapper that forces the iframe to fit */
+
+        /* CRITICAL: The wrapper that forces the iframe to fit */
         .iframe-wrapper {
-            flex: 1; /* Takes up all remaining space below the header */
+            flex: 1; /* Takes up remaining height after header */
             position: relative;
             width: 100%;
-            height: 100%; /* Ensures it fills the flex space */
-            overflow: hidden;
-            background: #111827;
+            height: calc(100% - 56px); /* Account for header height */
+            overflow: hidden; /* Stops horizontal breakout */
         }
         
-        /* REPAIRED: The iframe strict sizing */
+        /* CRITICAL: The iframe strict sizing */
         .iframe-wrapper iframe {
             position: absolute;
             top: 0;
@@ -198,12 +198,6 @@
             height: 100%;
             border: none;
         }
-        
-        /* Custom scrollbar for iframe container */
-        .iframe-wrapper::-webkit-scrollbar { width: 8px; height: 8px; }
-        .iframe-wrapper::-webkit-scrollbar-track { background: #1e1e1e; }
-        .iframe-wrapper::-webkit-scrollbar-thumb { background: #404040; border-radius: 4px; }
-        .iframe-wrapper::-webkit-scrollbar-thumb:hover { background: #555; }
     </style>
 </head>
 <body class="bg-off-white">
@@ -259,145 +253,115 @@
                     Turn your Business into a Professional App
                 </p>
                 <div id="zappora-generate" class="mt-10 w-full max-w-2xl mx-auto px-4 anim-reveal">
+                    <div class="bg-white rounded-2xl shadow-2xl p-8 text-left text-gray-900 leading-normal">
+                        <h2 class="text-2xl font-bold mb-1 text-center text-gray-900">From Prompt to Product ⚡</h2>
 
-  <div class="bg-white rounded-2xl shadow-2xl p-8 text-left text-gray-900 leading-normal">
-    <h2 class="text-2xl font-bold mb-1 text-center text-gray-900">From Prompt to Product ⚡</h2>
+                        <textarea id="zp-prompt"
+                        class="w-full border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        rows="4"
+                        placeholder="Describe your app. Zappora will build it now...."></textarea>
 
-    <textarea id="zp-prompt"
-class="w-full border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-rows="4"
-placeholder="Describe your app. Zappora will build it now...."></textarea>
+                        <input id="zp-appname"
+                        type="text"
+                        class="w-full h-12 border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        placeholder="Your App name" />
 
-<input id="zp-appname"
-type="text"
-class="w-full h-12 border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-placeholder="Your App name" />
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Brand Color</label>
+                            <div class="flex items-center gap-3">
+                                <select id="zp-color-select" class="flex-1 h-12 border rounded-lg px-3 text-gray-900 bg-white">
+                                    <option value="#8a3293">Purple</option>
+                                    <option value="#2563eb">Blue</option>
+                                    <option value="#16a34a">Green</option>
+                                    <option value="#dc2626">Red</option>
+                                    <option value="#f59e0b">Gold</option>
+                                    <option value="#111827">Black</option>
+                                </select>
+                                <input type="color" id="zp-color" value="#8a3293" class="w-14 h-12 cursor-pointer border rounded-lg" />
+                            </div>
+                        </div>
 
-<div class="mb-4">
-  <label class="block text-sm font-medium text-gray-700 mb-2">
-    Brand Color
-  </label>
+                        <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
 
-  <div class="flex items-center gap-3">
-
-    <select
-      id="zp-color-select"
-      class="flex-1 h-12 border rounded-lg px-3 text-gray-900 bg-white"
-    >
-      <option value="#8a3293">Purple</option>
-      <option value="#2563eb">Blue</option>
-      <option value="#16a34a">Green</option>
-      <option value="#dc2626">Red</option>
-      <option value="#f59e0b">Gold</option>
-      <option value="#111827">Black</option>
-    </select>
-
-    <input
-      type="color"
-      id="zp-color"
-      value="#8a3293"
-      class="w-14 h-12 cursor-pointer border rounded-lg"
-    />
-
-  </div>
-</div>
-
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  const select = document.getElementById("zp-color-select");
-  const picker = document.getElementById("zp-color");
-
-  select.addEventListener("change", () => {
-    picker.value = select.value;
-  });
-
-  picker.addEventListener("input", () => {
-    select.value = picker.value;
-  });
-});
-</script>
-    <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
-
-    <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
-      ⏳ Creating your app…<br/>
-      <span class="text-sm text-gray-500">Generating UI · Deploying preview · Securing backend</span>
-    </div>
-  </div>
-</div>
-
-<div id="zappora-preview" class="hidden mt-12 w-full mx-auto anim-reveal" style="padding:0 20px;">
-
-    <div class="preview-container rounded-xl border border-[#333]">
-        
-        <div class="ide-header px-4 py-3 flex items-center justify-between rounded-t-xl select-none shrink-0">
-            <div class="flex items-center gap-3">
-                <span class="text-sm font-semibold tracking-wide text-gray-300">App Preview</span>
-                <div class="flex items-center gap-1">
-                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                    <span class="text-xs text-gray-500 font-mono" id="preview-status-text">LIVE</span>
+                        <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
+                            ⏳ Creating your app…<br/>
+                            <span class="text-sm text-gray-500">Generating UI · Deploying preview · Securing backend</span>
+                        </div>
+                    </div>
                 </div>
             </div>
+            <div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;"></div>
+        </section>
 
-            <div class="hidden md:flex flex-1 mx-4 bg-[#1f2937] rounded px-3 py-1 text-xs text-gray-400 overflow-hidden">
-                <span id="preview-url">No Preview Loaded</span>
+        <section id="ide-preview-wrapper" class="relative bg-off-white py-12 px-4 z-20">
+            <div class="container mx-auto max-w-7xl">
+                <div id="zappora-preview" class="hidden w-full anim-reveal" style="padding:0;">
+                    <div class="preview-container border border-[#333] shadow-2xl">
+                        
+                        <div class="ide-header px-4 py-3 flex items-center gap-3 rounded-t-xl">
+                            <span class="text-sm font-semibold text-gray-300 whitespace-nowrap">
+                                App Preview
+                            </span>
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                                <span id="preview-status-text" class="text-xs text-gray-500 font-mono">
+                                    LIVE
+                                </span>
+                            </div>
+
+                            <div class="flex-1 mx-3 bg-[#1f2937] rounded px-3 py-1 text-xs text-gray-400 overflow-hidden whitespace-nowrap text-ellipsis flex items-center min-w-0">
+                                <span id="preview-url" class="truncate">
+                                    No Preview Loaded
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-2 ml-auto shrink-0">
+                                <button onclick="setPreviewWidth('mobile')" class="ide-button px-3 h-8 rounded text-xs" title="Mobile View">
+                                    📱
+                                </button>
+                                <button onclick="setPreviewWidth('tablet')" class="ide-button px-3 h-8 rounded text-xs" title="Tablet View">
+                                    📲
+                                </button>
+                                <button onclick="setPreviewWidth('desktop')" class="ide-button px-3 h-8 rounded text-xs" title="Desktop View">
+                                    🖥️
+                                </button>
+                                <button onclick="fullscreenPreview()" class="ide-button w-8 h-8 rounded" title="Fullscreen">
+                                    ⛶
+                                </button>
+                                <button onclick="openPreviewNewTab()" class="ide-button w-8 h-8 rounded" title="Open in new tab">
+                                    ↗
+                                </button>
+                                <button onclick="refreshPreview()" class="ide-button w-8 h-8 rounded" title="Refresh">
+                                    ↻
+                                </button>
+                                <button onclick="sharePreview()" class="ide-button px-3 h-8 rounded">
+                                    Share
+                                </button>
+                                <button onclick="openModal('signupModal')" class="ide-button primary px-4 h-8 rounded">
+                                    Deploy
+                                </button>
+                                <div class="w-px h-4 bg-[#404040] mx-1"></div>
+                                <button onclick="closePreview()" class="ide-button w-8 h-8 rounded hover:bg-red-500 hover:text-white hover:border-red-500" title="Close Preview">
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="iframe-wrapper bg-[#121212]">
+                            <div id="iframe-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#121212] text-gray-400 hidden">
+                                <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                <span class="font-mono text-sm">Rendering output...</span>
+                            </div>
+                            <iframe id="zp-preview-frame" src="" loading="eager" title="Zappora App Preview"></iframe>
+                        </div>
+                        
+                        <div class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-1 pointer-events-none opacity-50 z-20">
+                            <svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8H0L8 0V8Z" fill="#a3a3a3"/></svg>
+                        </div>
+                    </div>
+                </div>
             </div>
-
-            <div class="flex items-center gap-2">
-
-                <button onclick="setPreviewWidth('mobile')" class="ide-button px-3 h-8 rounded text-xs hidden md:block" title="Mobile View">📱</button>
-                <button onclick="setPreviewWidth('tablet')" class="ide-button px-3 h-8 rounded text-xs hidden md:block" title="Tablet View">📲</button>
-                <button onclick="setPreviewWidth('desktop')" class="ide-button px-3 h-8 rounded text-xs hidden md:block" title="Desktop View">🖥️</button>
-
-                <button onclick="fullscreenPreview()" class="ide-button w-8 h-8 rounded flex items-center justify-center hidden md:flex" title="Fullscreen">⛶</button>
-
-                <button onclick="openPreviewNewTab()" class="ide-button w-8 h-8 rounded flex items-center justify-center" title="Open in new tab">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                </button>
-                
-                <button onclick="refreshPreview()" class="ide-button w-8 h-8 rounded flex items-center justify-center" title="Refresh">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
-                </button>
-
-                <button onclick="sharePreview()" class="ide-button px-3 h-8 rounded flex items-center gap-2 text-xs font-medium" title="Share App">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
-                    <span class="hidden sm:inline">Share</span>
-                </button>
-
-                <button onclick="openModal('signupModal')" class="ide-button primary px-4 h-8 rounded flex items-center gap-2 text-xs font-semibold shadow-sm" title="Deploy App">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
-                    <span class="hidden sm:inline">Deploy</span>
-                </button>
-
-                <div class="h-4 w-px bg-[#404040] mx-1"></div>
-
-                <button onclick="closePreview()" class="ide-button w-8 h-8 rounded flex items-center justify-center hover:bg-red-500 hover:text-white hover:border-red-500" title="Close Preview">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
-
-            </div>
-        </div>
-
-        <div class="iframe-wrapper bg-[#121212]">
-            <div id="iframe-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#121212] text-gray-400 hidden">
-                <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                <span class="font-mono text-sm">Rendering output...</span>
-            </div>
-
-            <iframe
-                id="zp-preview-frame"
-                src=""
-                loading="eager"
-                title="Zappora App Preview">
-            </iframe>
-        </div>
-        
-        <div class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-1 pointer-events-none opacity-50 z-20">
-            <svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8H0L8 0V8Z" fill="#a3a3a3"/></svg>
-        </div>
-    </div>
-
-</div>
-<div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;"></div>
         </section>
 
         <section id="why" class="py-20 md:py-32 bg-white relative">
@@ -409,21 +373,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal">
                         <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
-                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
                         </div>
                         <h3 class="text-2xl font-semibold mt-6">AI App Generation</h3>
                         <p class="mt-2 text-muted-black">Turn your ideas into fully working apps with just a prompt.</p>
                     </div>
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal" style="transition-delay: 0.1s;">
-                         <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                         </div>
                         <h3 class="text-2xl font-semibold mt-6">Cross-Platform Export</h3>
                         <p class="mt-2 text-muted-black">Instantly publish on iOS, Android, and the Web.</p>
                     </div>
                     <div class="bg-off-white p-8 rounded-2xl shadow-lg border border-gray-100 anim-reveal" style="transition-delay: 0.2s;">
-                         <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
-                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7" /></svg>
+                        <div class="w-12 h-12 rounded-full flex items-center justify-center animated-gradient text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7" /></svg>
                         </div>
                         <h3 class="text-2xl font-semibold mt-6">Backend Automation</h3>
                         <p class="mt-2 text-muted-black">Secure user auth, payments, and data handled by AIOps.</p>
@@ -463,46 +427,46 @@ document.addEventListener("DOMContentLoaded", () => {
         </section>
         
         <section id="features" class="py-20 md:py-32 bg-white">
-             <div class="container mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <div class="container mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 <div class="anim-reveal">
                     <h2 class="text-3xl md:text-4xl font-bold">Everything you need. <br/> Nothing you don't.</h2>
-                     <p class="mt-4 text-lg text-muted-black">Zappora is packed with powerful features to bring your vision to life.</p>
-                     <ul class="mt-8 space-y-4">
+                    <p class="mt-4 text-lg text-muted-black">Zappora is packed with powerful features to bring your vision to life.</p>
+                    <ul class="mt-8 space-y-4">
                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.1s;">
                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">GenAI-Powered App Generation:</strong> The core of Zappora's magic.</div>
                         </li>
                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.2s;">
-                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
+                            <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">Android + iOS App Export:</strong> Native performance, one-click export.</div>
                         </li>
-                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.3s;">
-                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
+                        <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.3s;">
+                            <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">Backend Automation with AIOps:</strong> We handle the complex stuff so you don't have to.</div>
                         </li>
                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.4s;">
-                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
+                            <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">Business-Specific Templates:</strong> Get a head start with templates for Beauty, Health, etc.</div>
                         </li>
-                         <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.5s;">
+                        <li class="flex items-start space-x-4 anim-reveal" style="transition-delay: 0.5s;">
                             <div class="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-1" style="background-color: var(--accent-light); color: var(--accent-dark);">✓</div>
                             <div><strong class="text-black">Secure User Authentication & Payments:</strong> Industry-standard security, out of the box.</div>
                         </li>
                     </ul>
                 </div>
-                 <div class="anim-reveal">
-                     <div class="p-4 rounded-3xl animated-gradient shadow-2xl">
-                         <div class="bg-black/80 backdrop-blur-sm rounded-2xl p-6 text-white font-mono text-sm leading-loose">
+                <div class="anim-reveal">
+                    <div class="p-4 rounded-3xl animated-gradient shadow-2xl">
+                        <div class="bg-black/80 backdrop-blur-sm rounded-2xl p-6 text-white font-mono text-sm leading-loose">
                             <span style="color: #c592cb;">zappora</span><span class="text-gray-400">></span> create app <span class="text-gray-500">--name</span> "My Fitness App"<br/>
                             <span class="text-gray-400">...</span><br/>
                             <span class="text-green-400">[INFO]</span> Prompt received. Analyzing requirements...<br/>
                             <span class="text-green-400">[INFO]</span> Generating UI components for iOS & Android...<br/>
                             <span class="text-green-400">[INFO]</span> Provisioning secure backend on AWS...<br/>
                             <span style="color: #c592cb;">[SUCCESS]</span> Your app "My Fitness App" is ready!
-                         </div>
-                     </div>
+                        </div>
+                    </div>
                 </div>
-             </div>
+            </div>
         </section>
 
         <section class="preview-section anim-reveal">
@@ -528,20 +492,21 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="container mx-auto max-w-7xl px-6 text-center">
                 <h2 class="text-3xl md:text-4xl font-bold anim-reveal">Built for Creators Like You</h2>
                 <p class="mt-4 text-lg md:text-xl max-w-3xl mx-auto anim-reveal">
-                     Whether you’re a beauty founder, fitness coach, interior designer, consultant, app developer, freelancer, founder or community leader — Zappora builds your dream app in seconds.
+                    Whether you’re a beauty founder, fitness coach, interior designer, consultant, app developer, freelancer, founder or community leader — Zappora builds your dream app in seconds.
                 </p>
             </div>
         </section>
 
-        <section class="py-16 bg-white"> <div class="container mx-auto max-w-7xl px-6 flex flex-col justify-center items-center text-center space-y-6">
+        <section class="py-16 bg-white"> 
+            <div class="container mx-auto max-w-7xl px-6 flex flex-col justify-center items-center text-center space-y-6">
                 <img src="AWS.png" alt="Powered by AWS" class="h-16 w-auto object-contain anim-reveal" onerror="this.onerror=null; this.src='https://placehold.co/200x64/f0f0f0/999999?text=Powered+by+AWS'; this.classList.remove('object-contain');">
                 <p class="text-lg text-muted-black opacity-80 anim-reveal" style="transition-delay: 0.1s;">Secure. Scalable. Reliable. Backed by AWS Amplify + GenAI.</p>
             </div>
         </section>
 
         <section id="demo" class="py-20 md:py-32 bg-white relative overflow-hidden">
-             <div class="absolute inset-0 z-0 animated-gradient opacity-20 blur-3xl"></div>
-             <div class="container mx-auto max-w-7xl px-6 text-center relative z-10">
+            <div class="absolute inset-0 z-0 animated-gradient opacity-20 blur-3xl"></div>
+            <div class="container mx-auto max-w-7xl px-6 text-center relative z-10">
                 <h2 class="text-3xl md:text-4xl font-bold anim-reveal">Zappora in Action</h2>
                 <div class="mt-12 aspect-video bg-white/50 rounded-2xl shadow-2xl p-2 anim-reveal">
                     <iframe class="w-full h-full rounded-lg" src="https://www.youtube.com/embed/SUkKQR1C0ec" title="Zappora Demo Video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
@@ -552,12 +517,12 @@ document.addEventListener("DOMContentLoaded", () => {
         <section id="founder" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-3xl px-6 text-center">
                 <div class="glass-card bg-white/50 p-8 md:p-12 anim-reveal">
-                     <img src="https://placehold.co/100x100/8a3293/FFFFFF?text=Z" alt="Founder Zeeshan" class="w-24 h-24 rounded-full mx-auto shadow-lg border-4 border-white">
-                     <blockquote class="mt-6 text-2xl md:text-3xl font-medium text-black">
-                         “Zappora was built to help dreamers create — fast, easy, and with no limits in a Zapp.”
-                     </blockquote>
-                     <p class="mt-8 text-lg text-muted-black italic">‘Delaying is the base of all mess’</p>
-                     <p class="mt-2 text-black font-semibold">– Zeeshan, Founder</p>
+                    <img src="https://placehold.co/100x100/8a3293/FFFFFF?text=Z" alt="Founder Zeeshan" class="w-24 h-24 rounded-full mx-auto shadow-lg border-4 border-white">
+                    <blockquote class="mt-6 text-2xl md:text-3xl font-medium text-black">
+                        “Zappora was built to help dreamers create — fast, easy, and with no limits in a Zapp.”
+                    </blockquote>
+                    <p class="mt-8 text-lg text-muted-black italic">‘Delaying is the base of all mess’</p>
+                    <p class="mt-2 text-black font-semibold">– Zeeshan, Founder</p>
                 </div>
             </div>
         </section>
@@ -736,13 +701,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const primaryCTA = document.querySelector('.btn-primary');
             if(primaryCTA) { setTimeout(() => { primaryCTA.classList.add('shimmer-animate'); }, 1500); }
         } else {
-             gsap.set(".anim-reveal, .split-word > span", { opacity: 1, y: 0, yPercent: 0 });
+            gsap.set(".anim-reveal, .split-word > span", { opacity: 1, y: 0, yPercent: 0 });
         }
     });
 </script>
 
 <script>
-    // Helper functions for the new IDE Preview controls
     function openPreviewNewTab() {
         const iframe = document.getElementById("zp-preview-frame");
         if(iframe && iframe.src) {
@@ -760,7 +724,6 @@ document.addEventListener("DOMContentLoaded", () => {
             loader.classList.remove('hidden');
             iframe.style.opacity = '0.3';
             
-            // Force reload by updating the cache-busting parameter
             const currentSrc = new URL(iframe.src);
             currentSrc.searchParams.set('t', Date.now());
             iframe.src = currentSrc.toString();
@@ -785,30 +748,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function closePreview() {
         document.getElementById("zappora-preview").classList.add("hidden");
-        document.getElementById("zappora-generate").scrollIntoView({ behavior: "smooth" });
+        document.getElementById("zappora-generate").scrollIntoView({
+            behavior: "smooth"
+        });
     }
 
+    // FIX 3: Updated Resizer function to manage both height and width
     function setPreviewWidth(type) {
         const container = document.querySelector(".preview-container");
         if (!container) return;
 
-        if (type === "mobile") {
-            container.style.width = "430px";
+        switch(type) {
+            case "mobile":
+                container.style.width = "430px";
+                container.style.height = "850px";
+                break;
+            case "tablet":
+                container.style.width = "768px";
+                container.style.height = "850px";
+                break;
+            case "desktop":
+                container.style.width = "100%";
+                container.style.height = "850px";
+                break;
         }
-
-        if (type === "tablet") {
-            container.style.width = "768px";
-        }
-
-        if (type === "desktop") {
-            container.style.width = "100%";
-        }
+        container.style.margin = "0 auto";
     }
 
     function fullscreenPreview() {
         const preview = document.querySelector(".preview-container");
         if (!preview) return;
-
         if (preview.requestFullscreen) {
             preview.requestFullscreen();
         }
@@ -817,152 +786,119 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script>
 async function zapporaGenerate() {
-  // === 1. AUTHENTICATION CHECK ===
-  const token = localStorage.getItem("zappora_auth_token");
-  if (!token) {
-    openModal('signupModal');
-    showAuthToast("Please log in or sign up to generate an app.");
-    return;
-  }
-
-  // === 2. VALIDATE INPUTS ===
-  const prompt = document.getElementById("zp-prompt").value.trim();
-  const appNameEl = document.getElementById("zp-appname");
-  if (!appNameEl) { alert("App name input missing in HTML"); return; }
-  const appName = appNameEl.value.trim();
-  if (!prompt || !appName) { alert("Prompt and App name are required."); return; }
-
-  const iframe = document.getElementById("zp-preview-frame");
-  if (!iframe) { 
-      console.error("Critical Error: iframe element not found on the page."); 
-      return; 
-  }
-
-  // === 3. SET INITIAL LOADING STATE ===
-  const loadingEl = document.getElementById("zp-loading");
-  loadingEl.classList.remove("hidden");
-  loadingEl.innerHTML = `⏳ Submitting to AWS Queue...<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
-  document.getElementById("zappora-preview").classList.add("hidden");
-
-  const colorEl = document.getElementById("zp-color");
-  const payload = {
-    prompt,
-    appName,
-    color: colorEl ? colorEl.value : "#8a3293"
-  };
-
-  // === 4. SUBMIT TO SQS ===
-  try {
-    const res = await fetch("https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-    });
-
-    const data = await res.json();
-
-    console.log("FULL AWS RESPONSE:", JSON.stringify(data, null, 2));
-
-    const actualData = data.body && typeof data.body === "string" ? JSON.parse(data.body) : data;
-
-    const jobId = actualData.messageId || actualData.MessageId || actualData.jobId;
-
-    if (!jobId) {
-      console.error("AWS Response:", actualData);
-      throw new Error("No jobId returned from AWS.");
+    const token = localStorage.getItem("zappora_auth_token");
+    if (!token) {
+        openModal('signupModal');
+        showAuthToast("Please log in or sign up to generate an app.");
+        return;
     }
 
-    console.log("JOB QUEUED:", jobId);
+    const prompt = document.getElementById("zp-prompt").value.trim();
+    const appNameEl = document.getElementById("zp-appname");
+    if (!appNameEl) { alert("App name input missing in HTML"); return; }
+    const appName = appNameEl.value.trim();
+    if (!prompt || !appName) { alert("Prompt and App name are required."); return; }
 
-    localStorage.setItem("zappora_job_id", jobId);
+    const iframe = document.getElementById("zp-preview-frame");
+    if (!iframe) { 
+        console.error("Critical Error: iframe element not found on the page."); 
+        return; 
+    }
 
-    // Start polling Step Function result
-    pollForCompletion(jobId, iframe, loadingEl);
+    const loadingEl = document.getElementById("zp-loading");
+    loadingEl.classList.remove("hidden");
+    loadingEl.innerHTML = `⏳ Submitting to AWS Queue...<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
+    document.getElementById("zappora-preview").classList.add("hidden");
 
-  } catch (err) {
-    console.error("Submission Error:", err);
-    alert("Failed to submit request to AWS queue.");
-    loadingEl.classList.add("hidden");
-  }
+    const colorEl = document.getElementById("zp-color");
+    const payload = {
+        prompt,
+        appName,
+        color: colorEl ? colorEl.value : "#8a3293"
+    };
+
+    try {
+        const res = await fetch("https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        const actualData = data.body && typeof data.body === "string" ? JSON.parse(data.body) : data;
+        const jobId = actualData.messageId || actualData.MessageId || actualData.jobId;
+
+        if (!jobId) {
+            throw new Error("No jobId returned from AWS.");
+        }
+
+        localStorage.setItem("zappora_job_id", jobId);
+        pollForCompletion(jobId, iframe, loadingEl);
+
+    } catch (err) {
+        console.error("Submission Error:", err);
+        alert("Failed to submit request to AWS queue.");
+        loadingEl.classList.add("hidden");
+    }
 }
 
-// === 6. THE POLLING ENGINE ===
 function pollForCompletion(jobId, iframe, loadingEl) {
-    // NOTE: You will need to build this GET endpoint in API Gateway!
     const statusApiUrl = `https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status?jobId=${jobId}`;
-    
-    const maxAttempts = 60; // 60 attempts * 5 seconds = 5 minutes max wait
+    const maxAttempts = 60; 
     let attempts = 0;
 
     loadingEl.innerHTML = `⏳ AI is writing code...<br/><span class="text-sm text-gray-500">This usually takes 1-3 minutes. Please wait.</span>`;
 
     const pollInterval = setInterval(async () => {
         attempts++;
-        console.log(`Polling attempt ${attempts} for Job ID: ${jobId}`);
 
         try {
             const response = await fetch(statusApiUrl);
-            
-            // If the record isn't in DynamoDB yet, or it's pending, just skip to the next cycle
             if (!response.ok) { return; } 
 
             const data = await response.json();
-
             let actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
-
-            console.log("STATUS RESPONSE:", actualData);
-            console.log("STATUS:", actualData.status);
-            console.log("PREVIEW URL:", actualData.previewUrl);
 
             const status = (actualData.status || "pending").toLowerCase();
 
             if (status === "completed" && actualData.previewUrl) {
-                // SUCCESS! Stop polling and load the iframe
                 clearInterval(pollInterval);
-                console.log("Job completed! Loading UI...", actualData.previewUrl);
+                
+                // FIX 4: Apply the preview URL directly to the text span
+                document.getElementById("preview-url").textContent = actualData.previewUrl;
                 
                 iframe.src = actualData.previewUrl + "?t=" + Date.now();
-                document.getElementById("preview-url").textContent = actualData.previewUrl;
-               
+                
                 iframe.onload = () => {
-                    console.log("IFRAME LOADED");
                     loadingEl.classList.add("hidden");
                     document.getElementById("zappora-preview").classList.remove("hidden");
                     document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
                 };
 
-                iframe.onerror = () => {
-                    console.error("IFRAME FAILED TO LOAD");
-                };
-
             } else if (status === "failed" || status === "error") {
-                // FAILED! Stop polling
                 clearInterval(pollInterval);
                 alert("App generation failed during background processing.");
                 loadingEl.classList.add("hidden");
             } else {
-                // STILL PENDING: Update the UI with a cool loading animation
                 const dots = ".".repeat((attempts % 3) + 1);
                 loadingEl.innerHTML = `⏳ Compiling Architecture${dots}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${maxAttempts}</span>`;
             }
 
         } catch (err) {
-            console.error("Polling fetch error (safe to ignore if temporary):", err);
+            console.error("Polling fetch error:", err);
         }
 
-        // Timeout fallback
         if (attempts >= maxAttempts) {
             clearInterval(pollInterval);
             alert("App generation timed out. Your app is likely still building, please refresh the page later.");
             loadingEl.classList.add("hidden");
         }
 
-    }, 5000); // 5000ms = 5 seconds
+    }, 5000); 
 }
 </script>
 
 <script>
-    // --- AUTHENTICATION UI & CALLBACK LOGIC ---
     const authToast = document.getElementById("authToast");
 
     function showAuthToast(msg) {
@@ -981,7 +917,6 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         document.body.style.overflow = 'auto';
     }
 
-    // Google SSO Redirector
     function handleGoogleLogin() {
         const domain = "https://us-east-1xdvmk9lbo.auth.us-east-1.amazoncognito.com";
         const clientId = "5vok0mjjmscsri1nt8bdnrop1d";
@@ -994,7 +929,6 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         window.location.href = cognitoUrl;
     }
 
-    // Update UI based on Login State
     function updateUIForAuthState() {
         const token = localStorage.getItem("zappora_auth_token");
         const loggedOutState = document.getElementById('loggedOutState');
@@ -1005,9 +939,8 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         if (token) {
             loggedOutState.classList.add('hidden');
             loggedInState.classList.remove('hidden');
-            loggedInState.classList.add('flex'); // Apply flexbox to align correctly
+            loggedInState.classList.add('flex'); 
 
-            // Attempt to decode the JWT to get the user's initial and email
             try {
                 const base64Url = token.split('.')[1];
                 const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
@@ -1021,7 +954,6 @@ function pollForCompletion(jobId, iframe, loadingEl) {
                 userMenuBtn.textContent = email.charAt(0).toUpperCase();
                 if(userEmailDisplay) userEmailDisplay.textContent = email;
             } catch (e) {
-                console.log("Could not parse token, using generic avatar.");
                 userMenuBtn.textContent = 'U';
             }
         } else {
@@ -1031,7 +963,6 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         }
     }
 
-    // Handle User Logout
     function logout() {
         localStorage.removeItem("zappora_auth_token");
         updateUIForAuthState();
@@ -1039,12 +970,10 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         showAuthToast("Logged out successfully.");
     }
 
-    // Page Load & Token Capture
     window.addEventListener('DOMContentLoaded', () => {
         const hash = window.location.hash;
         if (hash) {
             const params = new URLSearchParams(hash.substring(1));
-            // Prioritize id_token if available (holds email data), otherwise use access_token
             const idToken = params.get("id_token");
             const accessToken = params.get("access_token");
             const tokenToSave = idToken || accessToken;
@@ -1056,10 +985,8 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             }
         }
 
-        // Initialize UI 
         updateUIForAuthState();
 
-        // Setup Avatar Dropdown toggling
         const userMenuBtn = document.getElementById('userMenuBtn');
         if (userMenuBtn) {
             userMenuBtn.addEventListener('click', (e) => {
@@ -1069,7 +996,6 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         }
     });
 
-    // Close Dropdowns & Modals when clicking outside
     document.addEventListener('click', (e) => {
         const loggedInState = document.getElementById('loggedInState');
         if (loggedInState && !loggedInState.contains(e.target)) {
@@ -1079,12 +1005,10 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             }
         }
         
-        // Modal clicking logic
         if (e.target.id === 'loginModal') closeModal('loginModal');
         if (e.target.id === 'signupModal') closeModal('signupModal');
     });
 
-    // Manual Form Listeners
     document.getElementById('signupForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         showAuthToast("Sign up processing...");
