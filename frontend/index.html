@@ -131,6 +131,63 @@
         @keyframes glow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
         @media (max-width: 768px) { .carousel-item { width: 160px; height: 320px; border-radius: 18px; } }
+        
+        /* --- IDE PREVIEW STYLES --- */
+        .ide-header {
+            background-color: #1e1e1e;
+            border-bottom: 1px solid #333;
+            color: #a3a3a3;
+        }
+        
+        .ide-button {
+            background-color: transparent;
+            color: #a3a3a3;
+            border: 1px solid #404040;
+            transition: all 0.2s ease;
+        }
+        
+        .ide-button:hover {
+            background-color: #333;
+            color: #fff;
+            border-color: #555;
+        }
+        
+        .ide-button.primary {
+            background-color: #0ea5e9; /* Tailwind blue-500 */
+            color: #fff;
+            border-color: #0ea5e9;
+        }
+        
+        .ide-button.primary:hover {
+            background-color: #0284c7; /* Tailwind blue-600 */
+        }
+        
+        /* Resizable container logic */
+        .preview-container {
+            resize: horizontal;
+            overflow: hidden;
+            min-width: 320px;
+            max-width: 100%;
+            margin: 0 auto;
+            background-color: #121212;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Custom scrollbar for iframe container */
+        .iframe-wrapper::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .iframe-wrapper::-webkit-scrollbar-track {
+            background: #1e1e1e; 
+        }
+        .iframe-wrapper::-webkit-scrollbar-thumb {
+            background: #404040; 
+            border-radius: 4px;
+        }
+        .iframe-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #555; 
+        }
     </style>
 </head>
 <body class="bg-off-white">
@@ -178,7 +235,7 @@
         <section class="relative h-screen min-h-[700px] pt-[76px] flex items-center justify-center text-center text-white overflow-hidden">
             <img src="gradient.jpg" alt="Abstract purple and pink gradient background" class="hero-background" onerror="this.onerror=null; this.classList.remove('hero-background'); this.classList.add('animated-gradient', 'absolute', 'inset-0'); this.style.opacity = '1';">
             <div class="absolute inset-0 bg-black opacity-10"></div>
-            <div class="relative z-10 px-6">
+            <div class="relative z-10 px-6 w-full">
                 <h1 class="text-white text-4xl md:text-6xl lg:text-7xl font-bold leading-tight max-w-4xl mx-auto split-text" style="--line-height: 1.2;">
                     Dream Prompt Deploy
                 </h1>
@@ -252,20 +309,115 @@ document.addEventListener("DOMContentLoaded", () => {
   </div>
 </div>
 
-<div id="zappora-preview" class="hidden mt-12 max-w-5xl mx-auto anim-reveal">
-  <div class="rounded-xl overflow-hidden shadow-2xl border">
-  <iframe
- id="zp-preview-frame"
- class="w-full h-[720px]"
- src=""
- loading="eager">
-</iframe>
-  </div>
+<div id="zappora-preview" class="hidden mt-12 w-full mx-auto anim-reveal" style="max-width: 1200px;">
+    
+    <div class="preview-container flex flex-col rounded-xl border border-[#333] relative">
+        
+        <div class="ide-header px-4 py-3 flex items-center justify-between rounded-t-xl select-none">
+            <div class="flex items-center gap-3">
+                <span class="text-sm font-semibold tracking-wide text-gray-300">App Preview</span>
+                <div class="flex items-center gap-1">
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-xs text-gray-500 font-mono" id="preview-status-text">LIVE</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="openPreviewNewTab()" class="ide-button w-8 h-8 rounded flex items-center justify-center" title="Open in new tab">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                </button>
+                
+                <button onclick="refreshPreview()" class="ide-button w-8 h-8 rounded flex items-center justify-center" title="Refresh">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                </button>
 
-  <div class="text-center mt-6">
-    <button onclick="openModal('signupModal')" class="btn-primary px-8 py-3 rounded-full text-white font-semibold">Make This Live →</button>
-  </div>
+                <button onclick="sharePreview()" class="ide-button px-3 h-8 rounded flex items-center gap-2 text-xs font-medium" title="Share App">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+                    Share
+                </button>
+
+                <button onclick="openModal('signupModal')" class="ide-button primary px-4 h-8 rounded flex items-center gap-2 text-xs font-semibold shadow-sm" title="Deploy App">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>
+                    Deploy
+                </button>
+
+                <div class="h-4 w-px bg-[#404040] mx-1"></div>
+
+                <button onclick="closePreview()" class="ide-button w-8 h-8 rounded flex items-center justify-center hover:bg-red-500 hover:text-white hover:border-red-500" title="Close Preview">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="iframe-wrapper w-full h-[720px] bg-[#121212] overflow-auto relative">
+            
+            <div id="iframe-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#121212] text-gray-400 hidden">
+                <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                <span class="font-mono text-sm">Rendering output...</span>
+            </div>
+
+            <iframe
+                id="zp-preview-frame"
+                class="w-full h-full min-h-[720px] border-none bg-white transition-opacity duration-300"
+                src=""
+                loading="eager"
+                title="Zappora App Preview">
+            </iframe>
+        </div>
+        
+        <div class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-1 pointer-events-none opacity-50">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8H0L8 0V8Z" fill="#a3a3a3"/></svg>
+        </div>
+    </div>
 </div>
+
+<script>
+    // Helper functions for the new IDE Preview controls
+    function openPreviewNewTab() {
+        const iframe = document.getElementById("zp-preview-frame");
+        if(iframe && iframe.src) {
+            window.open(iframe.src, '_blank');
+        } else {
+            showAuthToast("No preview available yet.");
+        }
+    }
+
+    function refreshPreview() {
+        const iframe = document.getElementById("zp-preview-frame");
+        const loader = document.getElementById("iframe-loader");
+        
+        if(iframe && iframe.src) {
+            loader.classList.remove('hidden');
+            iframe.style.opacity = '0.3';
+            
+            // Force reload by updating the cache-busting parameter
+            const currentSrc = new URL(iframe.src);
+            currentSrc.searchParams.set('t', Date.now());
+            iframe.src = currentSrc.toString();
+            
+            iframe.onload = () => {
+                loader.classList.add('hidden');
+                iframe.style.opacity = '1';
+            };
+        }
+    }
+
+    function sharePreview() {
+        const iframe = document.getElementById("zp-preview-frame");
+        if(iframe && iframe.src) {
+            navigator.clipboard.writeText(iframe.src).then(() => {
+                showAuthToast("Preview link copied to clipboard!");
+            }).catch(err => {
+                console.error("Failed to copy:", err);
+            });
+        }
+    }
+
+    function closePreview() {
+        document.getElementById("zappora-preview").classList.add("hidden");
+        document.getElementById("zappora-generate").scrollIntoView({ behavior: "smooth" });
+    }
+</script>
 <div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;"></div>
         </section>
 
