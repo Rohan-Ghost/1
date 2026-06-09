@@ -286,20 +286,6 @@ placeholder="Your App name" />
   </div>
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  const select = document.getElementById("zp-color-select");
-  const picker = document.getElementById("zp-color");
-
-  select.addEventListener("change", () => {
-    picker.value = select.value;
-  });
-
-  picker.addEventListener("input", () => {
-    select.value = picker.value;
-  });
-});
-</script>
     <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
 
     <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
@@ -370,54 +356,6 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
     </div>
 </div>
-
-<script>
-    // Helper functions for the new IDE Preview controls
-    function openPreviewNewTab() {
-        const iframe = document.getElementById("zp-preview-frame");
-        if(iframe && iframe.src) {
-            window.open(iframe.src, '_blank');
-        } else {
-            showAuthToast("No preview available yet.");
-        }
-    }
-
-    function refreshPreview() {
-        const iframe = document.getElementById("zp-preview-frame");
-        const loader = document.getElementById("iframe-loader");
-        
-        if(iframe && iframe.src) {
-            loader.classList.remove('hidden');
-            iframe.style.opacity = '0.3';
-            
-            // Force reload by updating the cache-busting parameter
-            const currentSrc = new URL(iframe.src);
-            currentSrc.searchParams.set('t', Date.now());
-            iframe.src = currentSrc.toString();
-            
-            iframe.onload = () => {
-                loader.classList.add('hidden');
-                iframe.style.opacity = '1';
-            };
-        }
-    }
-
-    function sharePreview() {
-        const iframe = document.getElementById("zp-preview-frame");
-        if(iframe && iframe.src) {
-            navigator.clipboard.writeText(iframe.src).then(() => {
-                showAuthToast("Preview link copied to clipboard!");
-            }).catch(err => {
-                console.error("Failed to copy:", err);
-            });
-        }
-    }
-
-    function closePreview() {
-        document.getElementById("zappora-preview").classList.add("hidden");
-        document.getElementById("zappora-generate").scrollIntoView({ behavior: "smooth" });
-    }
-</script>
 <div class="hidden lg:block absolute bottom-12 right-12 glass-card p-4 text-left w-64 anim-reveal" style="transition-delay: 0.5s;"></div>
         </section>
 
@@ -715,6 +653,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById("zp-color").addEventListener("input", function(e) {
+            document.getElementById("zp-color-select").value = e.target.value;
+        });
+        
+        document.getElementById("zp-color-select").addEventListener("change", function(e) {
+            document.getElementById("zp-color").value = e.target.value;
+        });
+        
         gsap.registerPlugin(ScrollTrigger);
         const isReducedMotion = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;
 
@@ -752,6 +698,54 @@ document.addEventListener("DOMContentLoaded", () => {
              gsap.set(".anim-reveal, .split-word > span", { opacity: 1, y: 0, yPercent: 0 });
         }
     });
+</script>
+
+<script>
+    // Helper functions for the new IDE Preview controls
+    function openPreviewNewTab() {
+        const iframe = document.getElementById("zp-preview-frame");
+        if(iframe && iframe.src) {
+            window.open(iframe.src, '_blank');
+        } else {
+            showAuthToast("No preview available yet.");
+        }
+    }
+
+    function refreshPreview() {
+        const iframe = document.getElementById("zp-preview-frame");
+        const loader = document.getElementById("iframe-loader");
+        
+        if(iframe && iframe.src) {
+            loader.classList.remove('hidden');
+            iframe.style.opacity = '0.3';
+            
+            // Force reload by updating the cache-busting parameter
+            const currentSrc = new URL(iframe.src);
+            currentSrc.searchParams.set('t', Date.now());
+            iframe.src = currentSrc.toString();
+            
+            iframe.onload = () => {
+                loader.classList.add('hidden');
+                iframe.style.opacity = '1';
+            };
+        }
+    }
+
+    function sharePreview() {
+        const iframe = document.getElementById("zp-preview-frame");
+        if(iframe && iframe.src) {
+            navigator.clipboard.writeText(iframe.src).then(() => {
+                showAuthToast("Preview link copied to clipboard!");
+            }).catch(err => {
+                console.error("Failed to copy:", err);
+            });
+        }
+    }
+
+    function closePreview() {
+        document.getElementById("zappora-preview").classList.add("hidden");
+        document.getElementById("zappora-generate").scrollIntoView({ behavior: "smooth" });
+    }
 </script>
 
 <script>
@@ -798,43 +792,25 @@ async function zapporaGenerate() {
         body: JSON.stringify(payload)
     });
 
-    
-    
     const data = await res.json();
 
-console.log(
-  "FULL AWS RESPONSE:",
-  JSON.stringify(data, null, 2)
-);
+    console.log("FULL AWS RESPONSE:", JSON.stringify(data, null, 2));
 
-const actualData =
-  data.body && typeof data.body === "string"
-    ? JSON.parse(data.body)
-    : data;
+    const actualData = data.body && typeof data.body === "string" ? JSON.parse(data.body) : data;
 
-const jobId =
-  actualData.messageId ||
-  actualData.MessageId ||
-  actualData.jobId;
+    const jobId = actualData.messageId || actualData.MessageId || actualData.jobId;
 
-if (!jobId) {
-  console.error("AWS Response:", actualData);
-  throw new Error("No jobId returned from AWS.");
-}
+    if (!jobId) {
+      console.error("AWS Response:", actualData);
+      throw new Error("No jobId returned from AWS.");
+    }
 
-console.log("JOB QUEUED:", jobId);
+    console.log("JOB QUEUED:", jobId);
 
-localStorage.setItem(
-  "zappora_job_id",
-  jobId
-);
+    localStorage.setItem("zappora_job_id", jobId);
 
-// Start polling Step Function result
-pollForCompletion(
-  jobId,
-  iframe,
-  loadingEl
-);
+    // Start polling Step Function result
+    pollForCompletion(jobId, iframe, loadingEl);
 
   } catch (err) {
     console.error("Submission Error:", err);
@@ -863,76 +839,35 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             // If the record isn't in DynamoDB yet, or it's pending, just skip to the next cycle
             if (!response.ok) { return; } 
 
-           
-           
             const data = await response.json();
 
-         let actualData =
-         data.body && typeof data.body === 'string'
-         ? JSON.parse(data.body)
-         : data;
+            let actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
 
-         console.log(
-         "STATUS RESPONSE:",
-         actualData
-         );
+            console.log("STATUS RESPONSE:", actualData);
+            console.log("STATUS:", actualData.status);
+            console.log("PREVIEW URL:", actualData.previewUrl);
 
-         console.log(
-         "STATUS:",
-         actualData.status
-         );
+            const status = (actualData.status || "pending").toLowerCase();
 
-         console.log(
-         "PREVIEW URL:",
-         actualData.previewUrl
-         );
-
-         const status =
-         (actualData.status || "pending")
-         .toLowerCase();
-
-
-
-             if (
-             status === "completed" &&
-             actualData.previewUrl
-            ) {
+            if (status === "completed" && actualData.previewUrl) {
                 // SUCCESS! Stop polling and load the iframe
                 clearInterval(pollInterval);
                 console.log("Job completed! Loading UI...", actualData.previewUrl);
                 
                 iframe.src = actualData.previewUrl + "?t=" + Date.now();
                
-               
                 iframe.onload = () => {
-                console.log("IFRAME LOADED");
+                    console.log("IFRAME LOADED");
+                    loadingEl.classList.add("hidden");
+                    document.getElementById("zappora-preview").classList.remove("hidden");
+                    document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
+                };
 
-                loadingEl.classList.add("hidden");
+                iframe.onerror = () => {
+                    console.error("IFRAME FAILED TO LOAD");
+                };
 
-                document
-               .getElementById("zappora-preview")
-               .classList.remove("hidden");
-
-               document
-              .getElementById("zappora-preview")
-              .scrollIntoView({
-              behavior: "smooth"
-              });
-              };
-
-iframe.onerror = () => {
-    console.error(
-      "IFRAME FAILED TO LOAD"
-    );
-};
-              
-
-
-
-                } else if (
-                status === "failed" ||
-                status === "error"
-                ) {
+            } else if (status === "failed" || status === "error") {
                 // FAILED! Stop polling
                 clearInterval(pollInterval);
                 alert("App generation failed during background processing.");
