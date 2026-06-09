@@ -166,23 +166,30 @@
 
             /* CRITICAL: Resizable container logic */
             .preview-container {
-    resize: both;
-    overflow: hidden;
 
     width: 100%;
-    min-width: 400px;
 
-    height: 850px;
-    min-height: 500px;
+    max-width: 1400px;
 
     margin: 0 auto;
 
-    background:#111827;
+    resize: both;
 
-    border-radius:16px;
+    overflow: hidden;
 
-    box-shadow:
-      0 20px 40px rgba(0,0,0,.35);
+    height: 850px;
+
+    min-height: 600px;
+
+    min-width: 420px;
+
+    background: #111827;
+
+    border-radius: 16px;
+
+    transition:
+        width .25s ease,
+        height .25s ease;
 }
            
 
@@ -1010,7 +1017,7 @@ function fullscreenPreview() {
                     console.log("Job completed! Loading UI...", actualData.previewUrl);
                     
 
-                    
+
                     iframe.src =
     actualData.previewUrl +
     "?t=" +
