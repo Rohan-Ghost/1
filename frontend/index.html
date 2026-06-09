@@ -254,7 +254,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <div id="zappora-preview" class="hidden mt-12 max-w-5xl mx-auto anim-reveal">
   <div class="rounded-xl overflow-hidden shadow-2xl border">
-  <iframe id="zp-preview-frame" class="w-full h-[720px]" src="" sandbox="allow-scripts allow-same-origin" loading="eager"></iframe>
+  <iframe
+ id="zp-preview-frame"
+ class="w-full h-[720px]"
+ src=""
+ loading="eager">
+</iframe>
   </div>
 
   <div class="text-center mt-6">
@@ -706,23 +711,76 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             // If the record isn't in DynamoDB yet, or it's pending, just skip to the next cycle
             if (!response.ok) { return; } 
 
+           
+           
             const data = await response.json();
-            let actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
-            
-            const status = actualData.status || "PENDING";
 
-            if (status === "COMPLETED" && actualData.previewUrl) {
+         let actualData =
+         data.body && typeof data.body === 'string'
+         ? JSON.parse(data.body)
+         : data;
+
+         console.log(
+         "STATUS RESPONSE:",
+         actualData
+         );
+
+         console.log(
+         "STATUS:",
+         actualData.status
+         );
+
+         console.log(
+         "PREVIEW URL:",
+         actualData.previewUrl
+         );
+
+         const status =
+         (actualData.status || "pending")
+         .toLowerCase();
+
+
+
+             if (
+             status === "completed" &&
+             actualData.previewUrl
+            ) {
                 // SUCCESS! Stop polling and load the iframe
                 clearInterval(pollInterval);
                 console.log("Job completed! Loading UI...", actualData.previewUrl);
                 
                 iframe.src = actualData.previewUrl + "?t=" + Date.now();
+               
+               
                 iframe.onload = () => {
-                    loadingEl.classList.add("hidden");
-                    document.getElementById("zappora-preview").classList.remove("hidden");
-                    document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
-                };
-            } else if (status === "FAILED" || status === "ERROR") {
+                console.log("IFRAME LOADED");
+
+                loadingEl.classList.add("hidden");
+
+                document
+               .getElementById("zappora-preview")
+               .classList.remove("hidden");
+
+               document
+              .getElementById("zappora-preview")
+              .scrollIntoView({
+              behavior: "smooth"
+              });
+              };
+
+iframe.onerror = () => {
+    console.error(
+      "IFRAME FAILED TO LOAD"
+    );
+};
+              
+
+
+
+                } else if (
+                status === "failed" ||
+                status === "error"
+                ) {
                 // FAILED! Stop polling
                 clearInterval(pollInterval);
                 alert("App generation failed during background processing.");
