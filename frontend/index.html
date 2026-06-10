@@ -785,8 +785,8 @@ function setPreviewWidth(type) {
     // Add smooth transition
     container.style.transition = "width .35s ease";
 
-    const widths = { mobile: '430px', tablet: '768px', desktop: '85%' };
-    container.style.width = widths[type] || '85%';
+    const widths = { mobile: '430px', tablet: '768px', desktop: '80%' };
+    container.style.width = widths[type] || '80%';
 
     ['mobile', 'tablet', 'desktop'].forEach(d => {
         document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
