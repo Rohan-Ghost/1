@@ -13,7 +13,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FIX #1 (performance): defer prevents GSAP from blocking HTML parsing -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
     
@@ -78,8 +77,6 @@
         }
         .link-underline:hover::after { width: 100%; }
 
-        /* FIX #2 (performance): removed filter:blur(100px) — GPU-intensive on large elements
-           replaced with softer opacity-only approach that achieves the same ambient glow */
         .parallax-shape {
             position: absolute; border-radius: 50%; opacity: 0.12; z-index: -1; will-change: transform;
         }
@@ -150,6 +147,8 @@
         .ide-dots { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
         .ide-dot { width: 12px; height: 12px; border-radius: 50%; transition: filter 0.2s ease; }
         .ide-dot-red   { background: #ff5f57; }
+        .ide-dot-amber { background: #febc2e; }
+        .ide-dot-green { background: #28c840; }
         .ide-header:hover .ide-dot { filter: brightness(1.15); }
 
         .ide-title { font-size: 12px; font-weight: 600; color: #8b949e; letter-spacing: 0.04em; text-transform: uppercase; flex-shrink: 0; }
@@ -215,9 +214,10 @@
 
         #iframe-loader {
             position: absolute; inset: 0; z-index: 10;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
             background: #0d1117; color: #6e7681;
         }
+        #iframe-loader.is-visible { display: flex; }
 
         .resize-grip {
             position: absolute; bottom: 4px; right: 4px;
@@ -240,7 +240,6 @@
     <div id="smooth-wrapper">
     <div id="smooth-content">
 
-    <!-- ── HEADER ── -->
     <header class="fixed top-0 left-0 right-0 z-50 py-4 bg-white shadow-md">
         <div class="container mx-auto max-w-7xl px-6 flex justify-between items-center">
             <a href="#" class="flex items-center space-x-2 anim-reveal" aria-label="Zappora Homepage">
@@ -268,139 +267,145 @@
         </div>
     </header>
 
-    <!-- ── HERO ── -->
     <main>
-        <section class="relative h-screen min-h-[700px] pt-[76px] flex items-center justify-center text-center text-white overflow-hidden">
+        <section class="relative min-h-[900px] pt-[76px] flex flex-col items-center justify-center text-center text-white overflow-hidden pb-12">
             <img src="gradient.jpg" alt="Abstract purple gradient background" class="hero-background"
                  onerror="this.onerror=null; this.classList.remove('hero-background'); this.classList.add('animated-gradient','absolute','inset-0'); this.style.opacity='1';">
             <div class="absolute inset-0 bg-black opacity-10"></div>
 
-            <div class="relative z-10 px-6 w-full">
-                <h1 class="text-white text-4xl md:text-6xl lg:text-7xl font-bold leading-tight max-w-4xl mx-auto split-text" style="--line-height:1.2;">
+            <div class="relative z-10 px-6 w-full flex flex-col items-center">
+                <h1 class="text-white text-4xl md:text-6xl lg:text-7xl font-bold leading-tight max-w-4xl mx-auto split-text mt-12" style="--line-height:1.2;">
                     Dream Prompt Deploy
                 </h1>
                 <p class="text-lg md:text-xl max-w-2xl mx-auto mt-6 opacity-90 anim-reveal">Turn your Business into a Professional App</p>
 
-                <!-- ── GENERATE FORM ── -->
-                <div id="zappora-generate" class="mt-10 w-full max-w-2xl mx-auto px-4 anim-reveal">
-                    <div class="bg-white rounded-2xl shadow-2xl p-8 text-left text-gray-900 leading-normal">
-                        <h2 class="text-2xl font-bold mb-4 text-center text-gray-900">From Prompt to Product ⚡</h2>
+                <div class="flex flex-col lg:flex-row w-full max-w-[1400px] mx-auto mt-12 gap-8 items-start px-4">
+                    
+                    <div id="zappora-generate" class="w-full lg:w-[450px] flex-shrink-0 anim-reveal mx-auto">
+                        <div class="bg-white rounded-2xl shadow-2xl p-8 text-left text-gray-900 leading-normal">
+                            <h2 class="text-2xl font-bold mb-4 text-center text-gray-900">From Prompt to Product ⚡</h2>
 
-                        <textarea id="zp-prompt"
-                            class="w-full border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                            rows="4"
-                            placeholder="Describe your app. Zappora will build it now...."></textarea>
+                            <textarea id="zp-prompt"
+                                class="w-full border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                rows="4"
+                                placeholder="Describe your app. Zappora will build it now...."></textarea>
 
-                        <input id="zp-appname" type="text"
-                            class="w-full h-12 border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                            placeholder="Your App name" />
+                            <input id="zp-appname" type="text"
+                                class="w-full h-12 border rounded-lg p-3 mb-4 text-gray-900 placeholder-gray-400 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                placeholder="Your App name" />
 
-                        <div class="mb-4">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Brand Color</label>
-                            <div class="flex items-center gap-3">
-                                <select id="zp-color-select" class="flex-1 h-12 border rounded-lg px-3 text-gray-900 bg-white">
-                                    <option value="#8a3293">Purple</option>
-                                    <option value="#2563eb">Blue</option>
-                                    <option value="#16a34a">Green</option>
-                                    <option value="#dc2626">Red</option>
-                                    <option value="#f59e0b">Gold</option>
-                                    <option value="#111827">Black</option>
-                                </select>
-                                <input type="color" id="zp-color" value="#8a3293" class="w-14 h-12 cursor-pointer border rounded-lg" />
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Brand Color</label>
+                                <div class="flex items-center gap-3">
+                                    <select id="zp-color-select" class="flex-1 h-12 border rounded-lg px-3 text-gray-900 bg-white">
+                                        <option value="#8a3293">Purple</option>
+                                        <option value="#2563eb">Blue</option>
+                                        <option value="#16a34a">Green</option>
+                                        <option value="#dc2626">Red</option>
+                                        <option value="#f59e0b">Gold</option>
+                                        <option value="#111827">Black</option>
+                                    </select>
+                                    <input type="color" id="zp-color" value="#8a3293" class="w-14 h-12 cursor-pointer border rounded-lg" />
+                                </div>
                             </div>
-                        </div>
 
-                        <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
+                            <button onclick="zapporaGenerate()" class="w-full btn-primary py-3 rounded-lg text-white font-semibold">🚀 Generate App</button>
 
-                        <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
-                            ⏳ Creating your app…<br/>
-                            <span class="text-sm text-gray-500">Generating UI · Deploying preview · Securing backend</span>
+                            <div id="zp-loading" class="hidden mt-6 text-center text-purple-700 font-medium">
+                                ⏳ Creating your app…<br/>
+                                <span class="text-sm text-gray-500">Generating UI · Deploying preview · Securing backend</span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- ── IDE-STYLE APP PREVIEW PANEL ── -->
-                <div id="zappora-preview" class="hidden mt-12 w-full anim-reveal">
-                    <div class="preview-container" id="preview-container">
+                    <div id="zappora-preview" class="hidden w-full flex-1 lg:flex justify-center anim-reveal lg:sticky lg:top-24">
+                        <div class="preview-container" id="preview-container">
 
-                        <!-- ── TOP BAR ── -->
-                        <div class="ide-header">
-                            <div class="ide-dots">
-                                <div class="ide-dot ide-dot-red" title="Close" onclick="closePreview()" style="cursor:pointer"></div>
-                            </div>
-                            <div class="ide-sep"></div>
-                            <span class="ide-title">App Preview</span>
-                            <div class="ide-live-pill">
-                                <span class="ide-live-dot"></span>
-                                <span class="ide-live-text">LIVE</span>
-                            </div>
-                            <div class="ide-url-bar" id="preview-url">No preview loaded</div>
-                            <div class="ide-device-group">
-                                <button class="ide-device-btn" id="dev-mobile"  onclick="setPreviewWidth('mobile')"  title="Mobile (430 px)">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                            <div class="ide-header">
+                                <div class="ide-dots">
+                                    <div class="ide-dot ide-dot-red"   title="Close"      onclick="closePreview()"      style="cursor:pointer"></div>
+                                    <div class="ide-dot ide-dot-amber" title="Minimise"></div>
+                                    <div class="ide-dot ide-dot-green" title="Fullscreen" onclick="fullscreenPreview()" style="cursor:pointer"></div>
+                                </div>
+                                <div class="ide-sep"></div>
+                                <span class="ide-title">App Preview</span>
+                                <div class="ide-live-pill">
+                                    <span class="ide-live-dot"></span>
+                                    <span id="preview-status" class="ide-live-text">LIVE</span>
+                                </div>
+                                <div class="ide-url-bar" id="preview-url">No preview loaded</div>
+                                <div id="preview-updated" class="text-[10px] text-gray-500 hidden sm:block">Ready</div>
+                                <div class="ide-device-group">
+                                    <button class="ide-device-btn" id="dev-mobile"  onclick="setPreviewWidth('mobile')"  title="Mobile (430 px)">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                                    </button>
+                                    <button class="ide-device-btn" id="dev-tablet"  onclick="setPreviewWidth('tablet')"  title="Tablet (768 px)">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                                    </button>
+                                    <button class="ide-device-btn active" id="dev-desktop" onclick="setPreviewWidth('desktop')" title="Full width">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
+                                    </button>
+                                </div>
+                                <div class="ide-sep"></div>
+                                <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                                 </button>
-                                <button class="ide-device-btn" id="dev-tablet"  onclick="setPreviewWidth('tablet')"  title="Tablet (768 px)">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                                <button class="ide-action-btn" onclick="refreshPreview()" title="Refresh preview">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                                 </button>
-                                <button class="ide-device-btn active" id="dev-desktop" onclick="setPreviewWidth('desktop')" title="Full width">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
+                                <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                </button>
+                                <div class="ide-sep"></div>
+                                <button class="ide-action-label-btn" onclick="sharePreview()" title="Copy preview link">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                                    Share
+                                </button>
+                                <button class="ide-deploy-btn" onclick="openModal('signupModal')" title="Deploy app">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                                    Deploy
+                                </button>
+                                <div class="ide-sep"></div>
+                                <button class="ide-action-btn danger" onclick="closePreview()" title="Close preview">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                                 </button>
                             </div>
-                            <div class="ide-sep"></div>
-                            <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                            </button>
-                            <button class="ide-action-btn" onclick="refreshPreview()" title="Refresh preview">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                            </button>
-                            <div class="ide-sep"></div>
-                            <button class="ide-action-label-btn" onclick="sharePreview()" title="Copy preview link">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                                Share
-                            </button>
-                            <button class="ide-deploy-btn" onclick="openModal('signupModal')" title="Deploy app">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-                                Deploy
-                            </button>
-                            <div class="ide-sep"></div>
-                            <button class="ide-action-btn danger" onclick="closePreview()" title="Close preview">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                            </button>
+
+                            <div class="iframe-wrapper relative">
+                                <div id="iframe-loader" class="hidden absolute inset-0 bg-[#0d1117] z-10 flex-col items-center justify-center">
+                                    <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+                                    </svg>
+                                    <span class="font-mono text-sm">Rendering output…</span>
+                                </div>
+
+                                <div id="iframe-error" class="hidden absolute inset-0 z-20 flex-col items-center justify-center bg-[#0d1117] text-white">
+                                    <h3 class="text-xl font-bold mb-4 text-red-400">Build Failed</h3>
+                                    <button onclick="zapporaGenerate()" class="px-6 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors">Retry</button>
+                                </div>
+
+                                <iframe
+                                    id="zp-preview-frame"
+                                    src=""
+                                    loading="eager"
+                                    sandbox="allow-scripts allow-forms"
+                                    title="Zappora App Preview">
+                                </iframe>
+                            </div>
+
+                            <svg class="resize-grip" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="12" r="1.5" fill="#6e7681"/>
+                                <circle cx="7"  cy="12" r="1.5" fill="#6e7681"/>
+                                <circle cx="12" cy="7"  r="1.5" fill="#6e7681"/>
+                            </svg>
                         </div>
-
-                        <!-- ── IFRAME AREA ── -->
-                        <div class="iframe-wrapper">
-                            <div id="iframe-loader" class="hidden">
-                                <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-                                </svg>
-                                <span class="font-mono text-sm">Rendering output…</span>
-                            </div>
-
-                            <!-- FIX #3 (security): sandbox restricts iframe to scripts/forms only —
-                                 prevents the generated app from accessing parent cookies or localStorage -->
-                            <iframe
-                                id="zp-preview-frame"
-                                src=""
-                                loading="eager"
-                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                                title="Zappora App Preview">
-                            </iframe>
-                        </div>
-
-                        <svg class="resize-grip" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <circle cx="12" cy="12" r="1.5" fill="#6e7681"/>
-                            <circle cx="7"  cy="12" r="1.5" fill="#6e7681"/>
-                            <circle cx="12" cy="7"  r="1.5" fill="#6e7681"/>
-                        </svg>
                     </div>
-                </div>
 
+                </div>
             </div>
         </section>
 
-        <!-- ── WHY ZAPPORA ── -->
         <section id="why" class="py-20 md:py-32 bg-white relative">
             <div class="container mx-auto max-w-7xl px-6">
                 <div class="text-center max-w-3xl mx-auto">
@@ -433,7 +438,6 @@
             </div>
         </section>
 
-        <!-- ── HOW IT WORKS ── -->
         <section id="how" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-7xl px-6">
                 <div class="text-center max-w-3xl mx-auto">
@@ -463,7 +467,6 @@
             </div>
         </section>
 
-        <!-- ── FEATURES ── -->
         <section id="features" class="py-20 md:py-32 bg-white">
             <div class="container mx-auto max-w-7xl px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 <div class="anim-reveal">
@@ -507,20 +510,17 @@
             </div>
         </section>
 
-        <!-- ── FITNESS CAROUSEL ── -->
         <section class="preview-section anim-reveal">
             <div class="gradient-overlay"></div>
             <h2>Fitness App Preview</h2>
             <p>Elegant, responsive, and crafted for perfection</p>
             <div class="carousel-wrapper">
                 <div class="carousel-track">
-                    <!-- FIX #4 (performance): explicit width/height prevents layout shift (CLS) -->
                     <div class="carousel-item"><img src="home.jpg"     width="220" height="440" alt="Home Screen"     onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
                     <div class="carousel-item"><img src="profile.jpg"  width="220" height="440" alt="Profile Screen"  onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
                     <div class="carousel-item"><img src="progress.jpg" width="220" height="440" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
                     <div class="carousel-item"><img src="meal.jpg"     width="220" height="440" alt="Meal Plan"       onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
                     <div class="carousel-item"><img src="workout.jpg"  width="220" height="440" alt="Workout Plan"    onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
-                    <!-- Duplicate set for seamless loop -->
                     <div class="carousel-item"><img src="home.jpg"     width="220" height="440" alt="Home Screen"     onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
                     <div class="carousel-item"><img src="profile.jpg"  width="220" height="440" alt="Profile Screen"  onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
                     <div class="carousel-item"><img src="progress.jpg" width="220" height="440" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
@@ -530,7 +530,6 @@
             </div>
         </section>
 
-        <!-- ── AUDIENCE ── -->
         <section id="audience" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-7xl px-6 text-center">
                 <h2 class="text-3xl md:text-4xl font-bold anim-reveal">Built for Creators Like You</h2>
@@ -538,7 +537,6 @@
             </div>
         </section>
 
-        <!-- ── AWS BADGE ── -->
         <section class="py-16 bg-white">
             <div class="container mx-auto max-w-7xl px-6 flex flex-col justify-center items-center text-center space-y-6">
                 <img src="AWS.png" alt="Powered by AWS" class="h-16 w-auto object-contain anim-reveal"
@@ -547,7 +545,6 @@
             </div>
         </section>
 
-        <!-- ── DEMO VIDEO ── -->
         <section id="demo" class="py-20 md:py-32 bg-white relative overflow-hidden">
             <div class="absolute inset-0 z-0 animated-gradient opacity-20 blur-3xl"></div>
             <div class="container mx-auto max-w-7xl px-6 text-center relative z-10">
@@ -561,7 +558,6 @@
             </div>
         </section>
 
-        <!-- ── FOUNDER QUOTE ── -->
         <section id="founder" class="py-20 md:py-32 bg-off-white">
             <div class="container mx-auto max-w-3xl px-6 text-center">
                 <div class="glass-card bg-white/50 p-8 md:p-12 anim-reveal">
@@ -576,7 +572,6 @@
         </section>
     </main>
 
-    <!-- ── FOOTER ── -->
     <footer class="bg-black text-gray-300 py-16">
         <div class="container mx-auto max-w-7xl px-6">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 anim-reveal">
@@ -622,11 +617,8 @@
         </div>
     </footer>
 
-    </div><!-- #smooth-content -->
-    </div><!-- #smooth-wrapper -->
-</div>
+    </div></div></div>
 
-<!-- ── LOGIN MODAL ── -->
 <div id="loginModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/60 backdrop-blur-md">
     <div class="bg-white border border-gray-100 w-full max-w-md mx-4 rounded-2xl shadow-2xl p-8 relative">
         <button onclick="closeModal('loginModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 text-2xl">&times;</button>
@@ -644,7 +636,6 @@
     </div>
 </div>
 
-<!-- ── SIGN-UP MODAL ── -->
 <div id="signupModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/60 backdrop-blur-md">
     <div class="bg-white border border-gray-100 w-full max-w-md mx-4 rounded-2xl shadow-2xl p-8 relative h-[90vh] overflow-y-auto">
         <button onclick="closeModal('signupModal')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 text-2xl">&times;</button>
@@ -663,38 +654,19 @@
     </div>
 </div>
 
-<!-- ── TOAST ── -->
 <div id="authToast" class="fixed right-4 bottom-4 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[110]">Success!</div>
 
-
-<!-- ════════════════════════════════════════
-     JAVASCRIPT
-     FIX #5: Consolidated from 4 scattered blocks into one.
-     All config, utilities, and init are in a single DOMContentLoaded handler.
-════════════════════════════════════════ -->
 <script>
-
-/* ── Config ─────────────────────────────────────────────────────────────────
-   FIX #6 (style): API endpoints and auth credentials grouped here.
-   Update in one place instead of hunting through the file.
-   ───────────────────────────────────────────────────────────────────────── */
 const CONFIG = {
     apiBase:          'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
     cognitoDomain:    'https://us-east-1xdvmk9lbo.auth.us-east-1.amazoncognito.com',
     cognitoClientId:  '5vok0mjjmscsri1nt8bdnrop1d',
 };
 
-/* ── Named constants ────────────────────────────────────────────────────────
-   FIX #7 (style): no more magic numbers inline.
-   ───────────────────────────────────────────────────────────────────────── */
 const POLL_INTERVAL_MS  = 5000;
-const MAX_POLL_ATTEMPTS = 60;    // 5-minute total timeout
+const MAX_POLL_ATTEMPTS = 60;    
 const TOAST_DURATION_MS = 3000;
 
-/* ── Utilities ──────────────────────────────────────────────────────────── */
-
-/* FIX #8 (style): extracted JWT decode from an unreadable one-liner into a
-   named, testable function. Returns the payload object, or null on failure. */
 function parseJwt(token) {
     try {
         const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -708,7 +680,6 @@ function parseJwt(token) {
     }
 }
 
-/* ── Toast ──────────────────────────────────────────────────────────────── */
 function showAuthToast(msg) {
     const toast = document.getElementById('authToast');
     toast.textContent = msg;
@@ -716,58 +687,116 @@ function showAuthToast(msg) {
     setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), TOAST_DURATION_MS);
 }
 
-/* ── Modal helpers ──────────────────────────────────────────────────────── */
 function openModal(id)  { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
 function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow = 'auto';   }
 
-/* ── Preview panel controls ─────────────────────────────────────────────── */
+function setIframeLoader(visible) {
+    const loader = document.getElementById('iframe-loader');
+    if (!loader) return;
+    loader.classList.toggle('hidden', !visible);
+    loader.classList.toggle('flex', visible);
+}
+
+function setIframeError(visible) {
+    const err = document.getElementById('iframe-error');
+    if (!err) return;
+    err.classList.toggle('hidden', !visible);
+    err.classList.toggle('flex', visible);
+}
+
+function loadGeneratedPreview(previewUrl, onReady) {
+    const iframe   = document.getElementById('zp-preview-frame');
+    const preview  = document.getElementById('zappora-preview');
+    const urlLabel = document.getElementById('preview-url');
+    if (!iframe || !previewUrl) return;
+
+    preview.classList.remove('hidden');
+    setIframeLoader(true);
+    setIframeError(false);
+    iframe.style.opacity = '0.35';
+    if (urlLabel) urlLabel.textContent = previewUrl;
+
+    const cacheBust = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+
+    iframe.onload = () => {
+        setIframeLoader(false);
+        iframe.style.opacity = '1';
+        localStorage.setItem('zappora_preview_url', previewUrl);
+        
+        // Setup timestamp 
+        const updatedEl = document.getElementById('preview-updated');
+        if(updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
+
+        // Ensure preview panel stays somewhat visible or scrolled to correctly for mobile users
+        if (window.innerWidth < 1024) {
+            preview.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        onReady?.();
+    };
+
+    iframe.onerror = () => {
+        setIframeLoader(false);
+        iframe.style.opacity = '1';
+        showAuthToast('Could not load preview. Try refresh or generate again.');
+    };
+
+    iframe.src = cacheBust;
+}
+
 function openPreviewNewTab() {
     const src = document.getElementById('zp-preview-frame').src;
     src ? window.open(src, '_blank') : showAuthToast('No preview available yet.');
 }
 
 function refreshPreview() {
-    const iframe  = document.getElementById('zp-preview-frame');
-    const loader  = document.getElementById('iframe-loader');
-    if (!iframe.src) return;
-    loader.classList.remove('hidden');
-    iframe.style.opacity = '0.3';
-    const url = new URL(iframe.src);
-    url.searchParams.set('t', Date.now());
-    iframe.src = url.toString();
-    iframe.onload = () => { loader.classList.add('hidden'); iframe.style.opacity = '1'; };
+    const saved = localStorage.getItem('zappora_preview_url');
+    if (!saved) { showAuthToast('No preview to refresh yet.'); return; }
+    loadGeneratedPreview(saved);
 }
 
 function sharePreview() {
-    const src = document.getElementById('zp-preview-frame').src;
-    if (!src) { showAuthToast('No preview to share yet.'); return; }
-    navigator.clipboard.writeText(src)
+    const url = localStorage.getItem('zappora_preview_url') || document.getElementById('zp-preview-frame').src;
+    if (!url) { showAuthToast('No preview to share yet.'); return; }
+    navigator.clipboard.writeText(url)
         .then(() => showAuthToast('Preview link copied!'))
         .catch(() => showAuthToast('Could not copy link.'));
 }
 
 function closePreview() {
     document.getElementById('zappora-preview').classList.add('hidden');
-    document.getElementById('zappora-generate').scrollIntoView({ behavior: 'smooth' });
+    if (window.innerWidth < 1024) {
+        document.getElementById('zappora-generate').scrollIntoView({ behavior: 'smooth' });
+    }
 }
 
+function fullscreenPreview() {
+    const el = document.getElementById('preview-container');
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
 
 function setPreviewWidth(type) {
     const container = document.getElementById('preview-container');
     if (!container) return;
+    
     container.classList.add('width-transition');
     setTimeout(() => container.classList.remove('width-transition'), 400);
+    
+    // Add smooth transition
+    container.style.transition = "width .35s ease";
+
     const widths = { mobile: '430px', tablet: '768px', desktop: '100%' };
     container.style.width = widths[type] || '100%';
+
     ['mobile', 'tablet', 'desktop'].forEach(d => {
         document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
     });
+
+    // Device persistence 
+    localStorage.setItem("preview-device", type);
 }
 
-/* ── App generation & polling ───────────────────────────────────────────── */
-
-/* FIX #9 (correctness): store interval ID so it can be cancelled on page
-   unload and so a new generation cancels any still-running previous poll. */
 let activePollInterval = null;
 
 async function zapporaGenerate() {
@@ -780,16 +809,32 @@ async function zapporaGenerate() {
 
     const iframe    = document.getElementById('zp-preview-frame');
     const loadingEl = document.getElementById('zp-loading');
+    const color     = document.getElementById('zp-color').value;
+    const payload   = parseJwt(token);
+    const userId    = payload?.sub || payload?.email || 'anonymous';
 
+    // UI Updates for generation
     loadingEl.classList.remove('hidden');
     loadingEl.innerHTML = `⏳ Submitting to AWS Queue…<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
-    document.getElementById('zappora-preview').classList.add('hidden');
+    document.getElementById("preview-status").textContent = "BUILDING";
+    document.getElementById('zappora-preview').classList.remove('hidden'); // Show split screen empty state during loading
+    
+    setIframeLoader(false);
+    setIframeError(false);
+    iframe.src = '';
 
-    const payload = { prompt, appName, color: document.getElementById('zp-color').value };
+    localStorage.setItem('zappora_app_name', appName);
+    localStorage.setItem('zappora_app_color', color);
+    localStorage.setItem('zappora_app_prompt', prompt);
 
     try {
-        const res        = await fetch(`${CONFIG.apiBase}/generate`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        const res = await fetch(`${CONFIG.apiBase}/generate`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify({ prompt, appName, color, user_id: userId }),
         });
         const data       = await res.json();
         const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
@@ -798,19 +843,28 @@ async function zapporaGenerate() {
         if (!jobId) throw new Error('No jobId returned from AWS.');
 
         localStorage.setItem('zappora_job_id', jobId);
-        pollForCompletion(jobId, iframe, loadingEl);
+        pollForCompletion(jobId, loadingEl);
     } catch (err) {
         console.error('Submission Error:', err);
-        alert('Failed to submit request to AWS queue.');
+        setIframeError(true);
         loadingEl.classList.add('hidden');
+        document.getElementById("preview-status").textContent = "FAILED";
     }
 }
 
-function pollForCompletion(jobId, iframe, loadingEl) {
+function pollForCompletion(jobId, loadingEl) {
     const statusUrl = `${CONFIG.apiBase}/status?jobId=${jobId}`;
     let attempts = 0;
+    
+    // Rotating polling messages 
+    const messages = [
+        "Generating UI",
+        "Creating Components",
+        "Deploying Preview",
+        "Optimizing Layout",
+        "Finalizing Build"
+    ];
 
-    // Cancel any previous in-flight poll before starting a new one
     if (activePollInterval) clearInterval(activePollInterval);
 
     loadingEl.innerHTML = `⏳ AI is writing code…<br/><span class="text-sm text-gray-500">This usually takes 1–3 minutes. Please wait.</span>`;
@@ -828,24 +882,21 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             if (status === 'completed' && actualData.previewUrl) {
                 clearInterval(activePollInterval);
                 activePollInterval = null;
-
-                iframe.src = actualData.previewUrl + '?t=' + Date.now();
-                document.getElementById('preview-url').textContent = actualData.previewUrl;
-                iframe.onload = () => {
-                    loadingEl.classList.add('hidden');
-                    document.getElementById('zappora-preview').classList.remove('hidden');
-                    document.getElementById('zappora-preview').scrollIntoView({ behavior: 'smooth' });
-                };
+                localStorage.removeItem('zappora_job_id');
+                loadingEl.classList.add('hidden');
+                document.getElementById("preview-status").textContent = "LIVE";
+                loadGeneratedPreview(actualData.previewUrl, () => showAuthToast('Your app preview is ready!'));
 
             } else if (status === 'failed' || status === 'error') {
                 clearInterval(activePollInterval);
                 activePollInterval = null;
-                alert('App generation failed during background processing.');
+                localStorage.removeItem('zappora_job_id');
                 loadingEl.classList.add('hidden');
+                document.getElementById("preview-status").textContent = "FAILED";
+                setIframeError(true);
 
             } else {
-                const dots = '.'.repeat((attempts % 3) + 1);
-                loadingEl.innerHTML = `⏳ Compiling Architecture${dots}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${MAX_POLL_ATTEMPTS}</span>`;
+                loadingEl.innerHTML = `⏳ ${messages[attempts % messages.length]}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${MAX_POLL_ATTEMPTS}</span>`;
             }
         } catch (err) {
             console.error('Polling error (may be temporary):', err);
@@ -854,22 +905,17 @@ function pollForCompletion(jobId, iframe, loadingEl) {
         if (attempts >= MAX_POLL_ATTEMPTS) {
             clearInterval(activePollInterval);
             activePollInterval = null;
-            alert('Generation timed out. Your app may still be building — refresh the page in a minute.');
+            document.getElementById("preview-status").textContent = "FAILED";
+            setIframeError(true);
             loadingEl.classList.add('hidden');
         }
     }, POLL_INTERVAL_MS);
 }
 
-/* FIX #10 (correctness): clear the poll if the user navigates away,
-   preventing silent background requests after the page is gone. */
 window.addEventListener('beforeunload', () => {
     if (activePollInterval) clearInterval(activePollInterval);
 });
 
-/* ── Auth ───────────────────────────────────────────────────────────────── */
-
-/* FIX #11 (correctness): validate token expiry before treating as logged in.
-   Expired tokens are silently removed so the user sees the correct state. */
 function updateUIForAuthState() {
     const token = localStorage.getItem('zappora_auth_token');
 
@@ -902,8 +948,6 @@ function setLoggedOutUI() {
     document.getElementById('loggedInState').classList.remove('flex');
 }
 
-/* FIX #12 (correctness): use window.location.origin instead of a hardcoded
-   Amplify URL so OAuth works on any deployment domain. */
 function handleGoogleLogin() {
     const callbackUrl = window.location.origin + '/';
     const loginUrl = [
@@ -924,10 +968,22 @@ function logout() {
     showAuthToast('Logged out successfully.');
 }
 
-/* ── DOM-ready init ─────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
 
-    /* ── Colour pickers sync ── */
+    // Retrieve saved device config
+    const savedDevice = localStorage.getItem("preview-device") || "desktop";
+    setPreviewWidth(savedDevice);
+
+    // Global Keydown shortcuts
+    document.addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "r") {
+            if (!document.getElementById('zappora-preview').classList.contains('hidden')) {
+                e.preventDefault();
+                refreshPreview();
+            }
+        }
+    });
+
     const colorInput  = document.getElementById('zp-color');
     const colorSelect = document.getElementById('zp-color-select');
     const presetValues = [...colorSelect.options].map(o => o.value.toLowerCase());
@@ -935,9 +991,6 @@ document.addEventListener('DOMContentLoaded', () => {
     colorInput.addEventListener('input', e => {
         const picked = e.target.value.toLowerCase();
         if (presetValues.includes(picked)) {
-            /* FIX #13 (correctness): only update select when the picked hex
-               matches a preset; otherwise add/update a "Custom" option so the
-               select doesn't silently snap back to the first preset. */
             colorSelect.value = picked;
         } else {
             let customOpt = colorSelect.querySelector('option[data-custom]');
@@ -959,7 +1012,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    /* ── GSAP scroll animations ── */
     gsap.registerPlugin(ScrollTrigger);
     const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -997,7 +1049,6 @@ document.addEventListener('DOMContentLoaded', () => {
         gsap.set('.anim-reveal, .split-word > span', { opacity: 1, y: 0, yPercent: 0 });
     }
 
-    /* ── OAuth token ingestion from hash fragment ── */
     const hash = window.location.hash;
     if (hash) {
         const params = new URLSearchParams(hash.substring(1));
@@ -1010,13 +1061,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     updateUIForAuthState();
 
-    /* ── User menu toggle ── */
+    const authToken    = localStorage.getItem('zappora_auth_token');
+    const savedPreview = localStorage.getItem('zappora_preview_url');
+    const savedJobId   = localStorage.getItem('zappora_job_id');
+    const loadingEl    = document.getElementById('zp-loading');
+
+    if (authToken && savedPreview) {
+        loadGeneratedPreview(savedPreview);
+    }
+
+    if (authToken && savedJobId && loadingEl) {
+        document.getElementById('zappora-preview').classList.remove('hidden');
+        document.getElementById("preview-status").textContent = "BUILDING";
+        loadingEl.classList.remove('hidden');
+        loadingEl.innerHTML = `⏳ Resuming app generation…<br/><span class="text-sm text-gray-500">Checking build status...</span>`;
+        pollForCompletion(savedJobId, loadingEl);
+    }
+
     document.getElementById('userMenuBtn')?.addEventListener('click', e => {
         e.stopPropagation();
         document.getElementById('userMenu').classList.toggle('hidden');
     });
 
-    /* ── Global click: close dropdowns and backdrop-click modals ── */
     document.addEventListener('click', e => {
         const loggedInState = document.getElementById('loggedInState');
         if (loggedInState && !loggedInState.contains(e.target)) {
@@ -1026,7 +1092,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target.id === 'signupModal') closeModal('signupModal');
     });
 
-    /* ── Form submit placeholders ── */
     document.getElementById('signupForm').addEventListener('submit', e => {
         e.preventDefault(); showAuthToast('Sign up processing…'); closeModal('signupModal'); e.target.reset();
     });
