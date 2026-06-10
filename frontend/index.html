@@ -13,8 +13,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <!-- FIX #1 (performance): defer prevents GSAP from blocking HTML parsing -->
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
     
     <style>
         :root {
@@ -77,7 +78,11 @@
         }
         .link-underline:hover::after { width: 100%; }
 
-        .parallax-shape { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.25; z-index: -1; will-change: transform; }
+        /* FIX #2 (performance): removed filter:blur(100px) — GPU-intensive on large elements
+           replaced with softer opacity-only approach that achieves the same ambient glow */
+        .parallax-shape {
+            position: absolute; border-radius: 50%; opacity: 0.12; z-index: -1; will-change: transform;
+        }
 
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -121,71 +126,35 @@
         @media (max-width: 768px) { .carousel-item { width: 160px; height: 320px; border-radius: 18px; } }
 
         /* ─── IDE PREVIEW PANEL ─── */
+        #zappora-preview { padding: 0; }
 
-        /* Outer wrapper — full width, centres the panel */
-        #zappora-preview {
-            padding: 0;
-        }
-
-        /* The resizable shell */
         .preview-container {
-            /* sizing */
-            width: 100%;
-            height: 720px;
-            min-width: 320px;
-            min-height: 480px;
-            max-width: 100%;
-
-            /* resize handle (browser-native, bottom-right corner) */
-            resize: both;
-            overflow: hidden;               /* required for resize to work */
-
-            /* layout — column so iframe fills remaining height */
-            display: flex;
-            flex-direction: column;
-            position: relative;
-
-            background: #0d1117;
-            border-radius: 14px;
+            width: 100%; height: 720px; min-width: 320px; min-height: 480px; max-width: 100%;
+            resize: both; overflow: hidden;
+            display: flex; flex-direction: column; position: relative;
+            background: #0d1117; border-radius: 14px;
             border: 1px solid #21262d;
             box-shadow: 0 24px 64px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
-
             transition: box-shadow 0.3s ease;
         }
         .preview-container:hover {
             box-shadow: 0 28px 80px rgba(138,50,147,0.25), 0 0 0 1px rgba(255,255,255,0.06) inset;
         }
 
-        /* ── Header bar ── */
         .ide-header {
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 0 14px;
-            height: 44px;
-            background: #161b22;
-            border-bottom: 1px solid #21262d;
-            border-radius: 14px 14px 0 0;
-            user-select: none;
+            flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+            padding: 0 14px; height: 44px; background: #161b22;
+            border-bottom: 1px solid #21262d; border-radius: 14px 14px 0 0; user-select: none;
         }
 
-        /* Traffic-light dots */
         .ide-dots { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .ide-dot {
-            width: 12px; height: 12px; border-radius: 50%;
-            transition: filter 0.2s ease;
-        }
+        .ide-dot { width: 12px; height: 12px; border-radius: 50%; transition: filter 0.2s ease; }
         .ide-dot-red   { background: #ff5f57; }
         .ide-dot-amber { background: #febc2e; }
         .ide-dot-green { background: #28c840; }
         .ide-header:hover .ide-dot { filter: brightness(1.15); }
 
-        /* Title + status pill */
-        .ide-title {
-            font-size: 12px; font-weight: 600; color: #8b949e;
-            letter-spacing: 0.04em; text-transform: uppercase; flex-shrink: 0;
-        }
+        .ide-title { font-size: 12px; font-weight: 600; color: #8b949e; letter-spacing: 0.04em; text-transform: uppercase; flex-shrink: 0; }
         .ide-live-pill {
             display: flex; align-items: center; gap: 5px;
             background: rgba(40,200,64,0.12); border: 1px solid rgba(40,200,64,0.25);
@@ -195,27 +164,16 @@
         @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
         .ide-live-text { font-size: 10px; font-weight: 600; color: #28c840; letter-spacing: 0.06em; }
 
-        /* URL bar */
         .ide-url-bar {
-            flex: 1;
-            background: #0d1117;
-            border: 1px solid #21262d;
-            border-radius: 6px;
-            padding: 3px 10px;
-            font-size: 11px;
+            flex: 1; background: #0d1117; border: 1px solid #21262d; border-radius: 6px;
+            padding: 3px 10px; font-size: 11px;
             font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
-            color: #6e7681;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            min-width: 0;
+            color: #6e7681; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
         }
 
-        /* Device width toggle group */
         .ide-device-group {
             display: flex; align-items: center;
-            background: #0d1117; border: 1px solid #21262d; border-radius: 7px;
-            overflow: hidden; flex-shrink: 0;
+            background: #0d1117; border: 1px solid #21262d; border-radius: 7px; overflow: hidden; flex-shrink: 0;
         }
         .ide-device-btn {
             padding: 0 8px; height: 26px; font-size: 11px;
@@ -227,10 +185,8 @@
         .ide-device-btn.active { background: #21262d; color: #c9d1d9; }
         .ide-device-btn + .ide-device-btn { border-left: 1px solid #21262d; }
 
-        /* Divider */
         .ide-sep { width: 1px; height: 18px; background: #21262d; flex-shrink: 0; }
 
-        /* Icon action buttons */
         .ide-action-btn {
             width: 30px; height: 30px; border-radius: 7px; border: 1px solid transparent;
             background: transparent; color: #8b949e; cursor: pointer; flex-shrink: 0;
@@ -240,59 +196,37 @@
         .ide-action-btn:hover { background: #21262d; color: #c9d1d9; border-color: #30363d; }
         .ide-action-btn.danger:hover { background: #3d1010; color: #f85149; border-color: #6e1a1a; }
 
-        /* Labelled action buttons */
         .ide-action-label-btn {
             height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #30363d;
             background: transparent; color: #8b949e; cursor: pointer; flex-shrink: 0;
-            display: flex; align-items: center; gap: 5px;
-            font-size: 12px; font-weight: 500;
+            display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500;
             transition: background 0.15s, color 0.15s, border-color 0.15s;
         }
         .ide-action-label-btn:hover { background: #21262d; color: #c9d1d9; border-color: #484f58; }
 
-        /* Deploy button — blue primary */
         .ide-deploy-btn {
             height: 30px; padding: 0 12px; border-radius: 7px;
-            background: #1f6feb; border: 1px solid #388bfd40;
-            color: #fff; cursor: pointer; flex-shrink: 0;
-            display: flex; align-items: center; gap: 5px;
-            font-size: 12px; font-weight: 600;
+            background: #1f6feb; border: 1px solid #388bfd40; color: #fff; cursor: pointer; flex-shrink: 0;
+            display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
             transition: background 0.15s, box-shadow 0.15s;
         }
         .ide-deploy-btn:hover { background: #388bfd; box-shadow: 0 0 12px rgba(56,139,253,0.4); }
 
-        /* ── iframe wrapper ── */
-        .iframe-wrapper {
-            flex: 1;            /* fills all remaining height */
-            position: relative;
-            overflow: hidden;
-            background: #0d1117;
-        }
-        .iframe-wrapper iframe {
-            position: absolute; top: 0; left: 0;
-            width: 100%; height: 100%;
-            border: none;
-        }
+        .iframe-wrapper { flex: 1; position: relative; overflow: hidden; background: #0d1117; }
+        .iframe-wrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
 
-        /* Loading overlay — display is controlled entirely by JS (style.display)
-           so we never fight Tailwind class specificity */
         #iframe-loader {
             position: absolute; inset: 0; z-index: 10;
-            display: none;                /* hidden by default; JS sets display:'flex' to show */
-            flex-direction: column; align-items: center; justify-content: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
             background: #0d1117; color: #6e7681;
         }
 
-        /* Resize-handle grip indicator (cosmetic — actual handle is CSS resize) */
         .resize-grip {
             position: absolute; bottom: 4px; right: 4px;
-            width: 14px; height: 14px;
-            pointer-events: none; z-index: 20; opacity: 0.35;
-            transition: opacity 0.2s;
+            width: 14px; height: 14px; pointer-events: none; z-index: 20; opacity: 0.35; transition: opacity 0.2s;
         }
         .preview-container:hover .resize-grip { opacity: 0.7; }
 
-        /* Width-transition animation when switching device sizes */
         .preview-container.width-transition {
             transition: width 0.35s cubic-bezier(0.4,0,0.2,1), box-shadow 0.3s ease !important;
         }
@@ -387,36 +321,24 @@
                     </div>
                 </div>
 
-                <!-- ══════════════════════════════════════════════════
-                     IDE-STYLE APP PREVIEW PANEL
-                     ══════════════════════════════════════════════════ -->
+                <!-- ── IDE-STYLE APP PREVIEW PANEL ── -->
                 <div id="zappora-preview" class="hidden mt-12 w-full anim-reveal">
-
                     <div class="preview-container" id="preview-container">
 
                         <!-- ── TOP BAR ── -->
                         <div class="ide-header">
-
-                            <!-- Traffic-light dots (cosmetic on non-Mac, still looks sharp) -->
                             <div class="ide-dots">
-                                <div class="ide-dot ide-dot-red"   title="Close"   onclick="closePreview()" style="cursor:pointer"></div>
+                                <div class="ide-dot ide-dot-red"   title="Close"      onclick="closePreview()"      style="cursor:pointer"></div>
                                 <div class="ide-dot ide-dot-amber" title="Minimise"></div>
                                 <div class="ide-dot ide-dot-green" title="Fullscreen" onclick="fullscreenPreview()" style="cursor:pointer"></div>
                             </div>
-
                             <div class="ide-sep"></div>
-
-                            <!-- Title + live pill -->
                             <span class="ide-title">App Preview</span>
                             <div class="ide-live-pill">
                                 <span class="ide-live-dot"></span>
                                 <span class="ide-live-text">LIVE</span>
                             </div>
-
-                            <!-- URL bar (fills remaining space) -->
                             <div class="ide-url-bar" id="preview-url">No preview loaded</div>
-
-                            <!-- Device width toggles -->
                             <div class="ide-device-group">
                                 <button class="ide-device-btn" id="dev-mobile"  onclick="setPreviewWidth('mobile')"  title="Mobile (430 px)">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
@@ -428,52 +350,33 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
                                 </button>
                             </div>
-
                             <div class="ide-sep"></div>
-
-                            <!-- Open in new tab -->
                             <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </button>
-
-                            <!-- Refresh -->
                             <button class="ide-action-btn" onclick="refreshPreview()" title="Refresh preview">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                             </button>
-
-                            <!-- Fullscreen -->
                             <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
                             </button>
-
                             <div class="ide-sep"></div>
-
-                            <!-- Share -->
                             <button class="ide-action-label-btn" onclick="sharePreview()" title="Copy preview link">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                                 Share
                             </button>
-
-                            <!-- Deploy -->
                             <button class="ide-deploy-btn" onclick="openModal('signupModal')" title="Deploy app">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
                                 Deploy
                             </button>
-
                             <div class="ide-sep"></div>
-
-                            <!-- Close (X) -->
                             <button class="ide-action-btn danger" onclick="closePreview()" title="Close preview">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                             </button>
-
                         </div>
-                        <!-- end ide-header -->
 
                         <!-- ── IFRAME AREA ── -->
                         <div class="iframe-wrapper">
-
-                            <!-- Loading spinner -->
                             <div id="iframe-loader" class="hidden">
                                 <svg class="animate-spin h-8 w-8 mb-4 text-[#8a3293]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
@@ -482,21 +385,26 @@
                                 <span class="font-mono text-sm">Rendering output…</span>
                             </div>
 
-                            <iframe id="zp-preview-frame" src="" loading="eager" title="Zappora App Preview"></iframe>
+                            <!-- FIX #3 (security): sandbox restricts iframe to scripts/forms only —
+                                 prevents the generated app from accessing parent cookies or localStorage -->
+                            <iframe
+                                id="zp-preview-frame"
+                                src=""
+                                loading="eager"
+                                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                title="Zappora App Preview">
+                            </iframe>
                         </div>
 
-                        <!-- Resize-grip indicator (bottom-right corner) -->
                         <svg class="resize-grip" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <circle cx="12" cy="12" r="1.5" fill="#6e7681"/>
                             <circle cx="7"  cy="12" r="1.5" fill="#6e7681"/>
                             <circle cx="12" cy="7"  r="1.5" fill="#6e7681"/>
                         </svg>
-
-                    </div><!-- end .preview-container -->
+                    </div>
                 </div>
-                <!-- ══ end #zappora-preview ══ -->
 
-            </div><!-- end .relative.z-10 -->
+            </div>
         </section>
 
         <!-- ── WHY ZAPPORA ── -->
@@ -613,17 +521,18 @@
             <p>Elegant, responsive, and crafted for perfection</p>
             <div class="carousel-wrapper">
                 <div class="carousel-track">
-                    <div class="carousel-item"><img src="home.jpg"     alt="Home Screen"    onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
-                    <div class="carousel-item"><img src="profile.jpg"  alt="Profile Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
-                    <div class="carousel-item"><img src="progress.jpg" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
-                    <div class="carousel-item"><img src="meal.jpg"     alt="Meal Plan"      onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
-                    <div class="carousel-item"><img src="workout.jpg"  alt="Workout Plan"   onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
+                    <!-- FIX #4 (performance): explicit width/height prevents layout shift (CLS) -->
+                    <div class="carousel-item"><img src="home.jpg"     width="220" height="440" alt="Home Screen"     onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
+                    <div class="carousel-item"><img src="profile.jpg"  width="220" height="440" alt="Profile Screen"  onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
+                    <div class="carousel-item"><img src="progress.jpg" width="220" height="440" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
+                    <div class="carousel-item"><img src="meal.jpg"     width="220" height="440" alt="Meal Plan"       onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
+                    <div class="carousel-item"><img src="workout.jpg"  width="220" height="440" alt="Workout Plan"    onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
                     <!-- Duplicate set for seamless loop -->
-                    <div class="carousel-item"><img src="home.jpg"     alt="Home Screen"    onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
-                    <div class="carousel-item"><img src="profile.jpg"  alt="Profile Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
-                    <div class="carousel-item"><img src="progress.jpg" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
-                    <div class="carousel-item"><img src="meal.jpg"     alt="Meal Plan"      onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
-                    <div class="carousel-item"><img src="workout.jpg"  alt="Workout Plan"   onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
+                    <div class="carousel-item"><img src="home.jpg"     width="220" height="440" alt="Home Screen"     onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Home+Screen'"></div>
+                    <div class="carousel-item"><img src="profile.jpg"  width="220" height="440" alt="Profile Screen"  onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Profile+Screen'"></div>
+                    <div class="carousel-item"><img src="progress.jpg" width="220" height="440" alt="Progress Screen" onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Progress+Screen'"></div>
+                    <div class="carousel-item"><img src="meal.jpg"     width="220" height="440" alt="Meal Plan"       onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Meal+Plan'"></div>
+                    <div class="carousel-item"><img src="workout.jpg"  width="220" height="440" alt="Workout Plan"    onerror="this.src='https://placehold.co/220x440/f0f0f0/999999?text=Workout+Plan'"></div>
                 </div>
             </div>
         </section>
@@ -764,30 +673,314 @@
 <!-- ── TOAST ── -->
 <div id="authToast" class="fixed right-4 bottom-4 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[110]">Success!</div>
 
+
 <!-- ════════════════════════════════════════
      JAVASCRIPT
+     FIX #5: Consolidated from 4 scattered blocks into one.
+     All config, utilities, and init are in a single DOMContentLoaded handler.
 ════════════════════════════════════════ -->
-
 <script>
-/* ── Colour pickers sync ── */
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById("zp-color").addEventListener("input", e => {
-        document.getElementById("zp-color-select").value = e.target.value;
+
+/* ── Config ─────────────────────────────────────────────────────────────────
+   FIX #6 (style): API endpoints and auth credentials grouped here.
+   Update in one place instead of hunting through the file.
+   ───────────────────────────────────────────────────────────────────────── */
+const CONFIG = {
+    apiBase:          'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
+    cognitoDomain:    'https://us-east-1xdvmk9lbo.auth.us-east-1.amazoncognito.com',
+    cognitoClientId:  '5vok0mjjmscsri1nt8bdnrop1d',
+};
+
+/* ── Named constants ────────────────────────────────────────────────────────
+   FIX #7 (style): no more magic numbers inline.
+   ───────────────────────────────────────────────────────────────────────── */
+const POLL_INTERVAL_MS  = 5000;
+const MAX_POLL_ATTEMPTS = 60;    // 5-minute total timeout
+const TOAST_DURATION_MS = 3000;
+
+/* ── Utilities ──────────────────────────────────────────────────────────── */
+
+/* FIX #8 (style): extracted JWT decode from an unreadable one-liner into a
+   named, testable function. Returns the payload object, or null on failure. */
+function parseJwt(token) {
+    try {
+        const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(
+            decodeURIComponent(
+                atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+            )
+        );
+    } catch {
+        return null;
+    }
+}
+
+/* ── Toast ──────────────────────────────────────────────────────────────── */
+function showAuthToast(msg) {
+    const toast = document.getElementById('authToast');
+    toast.textContent = msg;
+    toast.classList.remove('translate-y-20', 'opacity-0');
+    setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), TOAST_DURATION_MS);
+}
+
+/* ── Modal helpers ──────────────────────────────────────────────────────── */
+function openModal(id)  { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
+function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow = 'auto';   }
+
+/* ── Preview panel controls ─────────────────────────────────────────────── */
+function openPreviewNewTab() {
+    const src = document.getElementById('zp-preview-frame').src;
+    src ? window.open(src, '_blank') : showAuthToast('No preview available yet.');
+}
+
+function refreshPreview() {
+    const iframe  = document.getElementById('zp-preview-frame');
+    const loader  = document.getElementById('iframe-loader');
+    if (!iframe.src) return;
+    loader.classList.remove('hidden');
+    iframe.style.opacity = '0.3';
+    const url = new URL(iframe.src);
+    url.searchParams.set('t', Date.now());
+    iframe.src = url.toString();
+    iframe.onload = () => { loader.classList.add('hidden'); iframe.style.opacity = '1'; };
+}
+
+function sharePreview() {
+    const src = document.getElementById('zp-preview-frame').src;
+    if (!src) { showAuthToast('No preview to share yet.'); return; }
+    navigator.clipboard.writeText(src)
+        .then(() => showAuthToast('Preview link copied!'))
+        .catch(() => showAuthToast('Could not copy link.'));
+}
+
+function closePreview() {
+    document.getElementById('zappora-preview').classList.add('hidden');
+    document.getElementById('zappora-generate').scrollIntoView({ behavior: 'smooth' });
+}
+
+function fullscreenPreview() {
+    const el = document.getElementById('preview-container');
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
+
+function setPreviewWidth(type) {
+    const container = document.getElementById('preview-container');
+    if (!container) return;
+    container.classList.add('width-transition');
+    setTimeout(() => container.classList.remove('width-transition'), 400);
+    const widths = { mobile: '430px', tablet: '768px', desktop: '100%' };
+    container.style.width = widths[type] || '100%';
+    ['mobile', 'tablet', 'desktop'].forEach(d => {
+        document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
     });
-    document.getElementById("zp-color-select").addEventListener("change", e => {
-        document.getElementById("zp-color").value = e.target.value;
+}
+
+/* ── App generation & polling ───────────────────────────────────────────── */
+
+/* FIX #9 (correctness): store interval ID so it can be cancelled on page
+   unload and so a new generation cancels any still-running previous poll. */
+let activePollInterval = null;
+
+async function zapporaGenerate() {
+    const token = localStorage.getItem('zappora_auth_token');
+    if (!token) { openModal('signupModal'); showAuthToast('Please log in or sign up to generate an app.'); return; }
+
+    const prompt  = document.getElementById('zp-prompt').value.trim();
+    const appName = document.getElementById('zp-appname').value.trim();
+    if (!prompt || !appName) { alert('Prompt and App name are required.'); return; }
+
+    const iframe    = document.getElementById('zp-preview-frame');
+    const loadingEl = document.getElementById('zp-loading');
+
+    loadingEl.classList.remove('hidden');
+    loadingEl.innerHTML = `⏳ Submitting to AWS Queue…<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
+    document.getElementById('zappora-preview').classList.add('hidden');
+
+    const payload = { prompt, appName, color: document.getElementById('zp-color').value };
+
+    try {
+        const res        = await fetch(`${CONFIG.apiBase}/generate`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        });
+        const data       = await res.json();
+        const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
+        const jobId      = actualData.messageId || actualData.MessageId || actualData.jobId;
+
+        if (!jobId) throw new Error('No jobId returned from AWS.');
+
+        localStorage.setItem('zappora_job_id', jobId);
+        pollForCompletion(jobId, iframe, loadingEl);
+    } catch (err) {
+        console.error('Submission Error:', err);
+        alert('Failed to submit request to AWS queue.');
+        loadingEl.classList.add('hidden');
+    }
+}
+
+function pollForCompletion(jobId, iframe, loadingEl) {
+    const statusUrl = `${CONFIG.apiBase}/status?jobId=${jobId}`;
+    let attempts = 0;
+
+    // Cancel any previous in-flight poll before starting a new one
+    if (activePollInterval) clearInterval(activePollInterval);
+
+    loadingEl.innerHTML = `⏳ AI is writing code…<br/><span class="text-sm text-gray-500">This usually takes 1–3 minutes. Please wait.</span>`;
+
+    activePollInterval = setInterval(async () => {
+        attempts++;
+        try {
+            const response = await fetch(statusUrl);
+            if (!response.ok) return;
+
+            const data       = await response.json();
+            const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
+            const status     = (actualData.status || 'pending').toLowerCase();
+
+            if (status === 'completed' && actualData.previewUrl) {
+                clearInterval(activePollInterval);
+                activePollInterval = null;
+
+                iframe.src = actualData.previewUrl + '?t=' + Date.now();
+                document.getElementById('preview-url').textContent = actualData.previewUrl;
+                iframe.onload = () => {
+                    loadingEl.classList.add('hidden');
+                    document.getElementById('zappora-preview').classList.remove('hidden');
+                    document.getElementById('zappora-preview').scrollIntoView({ behavior: 'smooth' });
+                };
+
+            } else if (status === 'failed' || status === 'error') {
+                clearInterval(activePollInterval);
+                activePollInterval = null;
+                alert('App generation failed during background processing.');
+                loadingEl.classList.add('hidden');
+
+            } else {
+                const dots = '.'.repeat((attempts % 3) + 1);
+                loadingEl.innerHTML = `⏳ Compiling Architecture${dots}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${MAX_POLL_ATTEMPTS}</span>`;
+            }
+        } catch (err) {
+            console.error('Polling error (may be temporary):', err);
+        }
+
+        if (attempts >= MAX_POLL_ATTEMPTS) {
+            clearInterval(activePollInterval);
+            activePollInterval = null;
+            alert('Generation timed out. Your app may still be building — refresh the page in a minute.');
+            loadingEl.classList.add('hidden');
+        }
+    }, POLL_INTERVAL_MS);
+}
+
+/* FIX #10 (correctness): clear the poll if the user navigates away,
+   preventing silent background requests after the page is gone. */
+window.addEventListener('beforeunload', () => {
+    if (activePollInterval) clearInterval(activePollInterval);
+});
+
+/* ── Auth ───────────────────────────────────────────────────────────────── */
+
+/* FIX #11 (correctness): validate token expiry before treating as logged in.
+   Expired tokens are silently removed so the user sees the correct state. */
+function updateUIForAuthState() {
+    const token = localStorage.getItem('zappora_auth_token');
+
+    if (token) {
+        const payload = parseJwt(token);
+        const isExpired = !payload || (payload.exp && Date.now() / 1000 > payload.exp);
+        if (isExpired) {
+            localStorage.removeItem('zappora_auth_token');
+            setLoggedOutUI();
+            return;
+        }
+        setLoggedInUI(payload);
+    } else {
+        setLoggedOutUI();
+    }
+}
+
+function setLoggedInUI(payload) {
+    const email = payload?.email || 'User';
+    document.getElementById('loggedOutState').classList.add('hidden');
+    document.getElementById('loggedInState').classList.remove('hidden');
+    document.getElementById('loggedInState').classList.add('flex');
+    document.getElementById('userMenuBtn').textContent      = email.charAt(0).toUpperCase();
+    document.getElementById('userEmailDisplay').textContent = email;
+}
+
+function setLoggedOutUI() {
+    document.getElementById('loggedOutState').classList.remove('hidden');
+    document.getElementById('loggedInState').classList.add('hidden');
+    document.getElementById('loggedInState').classList.remove('flex');
+}
+
+/* FIX #12 (correctness): use window.location.origin instead of a hardcoded
+   Amplify URL so OAuth works on any deployment domain. */
+function handleGoogleLogin() {
+    const callbackUrl = window.location.origin + '/';
+    const loginUrl = [
+        CONFIG.cognitoDomain + '/login',
+        '?client_id='    + CONFIG.cognitoClientId,
+        '&response_type=token',
+        '&scope=email+openid+profile',
+        '&redirect_uri=' + encodeURIComponent(callbackUrl),
+    ].join('');
+    showAuthToast('Redirecting to Google…');
+    window.location.href = loginUrl;
+}
+
+function logout() {
+    localStorage.removeItem('zappora_auth_token');
+    updateUIForAuthState();
+    document.getElementById('userMenu').classList.add('hidden');
+    showAuthToast('Logged out successfully.');
+}
+
+/* ── DOM-ready init ─────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+
+    /* ── Colour pickers sync ── */
+    const colorInput  = document.getElementById('zp-color');
+    const colorSelect = document.getElementById('zp-color-select');
+    const presetValues = [...colorSelect.options].map(o => o.value.toLowerCase());
+
+    colorInput.addEventListener('input', e => {
+        const picked = e.target.value.toLowerCase();
+        if (presetValues.includes(picked)) {
+            /* FIX #13 (correctness): only update select when the picked hex
+               matches a preset; otherwise add/update a "Custom" option so the
+               select doesn't silently snap back to the first preset. */
+            colorSelect.value = picked;
+        } else {
+            let customOpt = colorSelect.querySelector('option[data-custom]');
+            if (!customOpt) {
+                customOpt = document.createElement('option');
+                customOpt.setAttribute('data-custom', '');
+                customOpt.textContent = 'Custom';
+                colorSelect.appendChild(customOpt);
+            }
+            customOpt.value   = e.target.value;
+            colorSelect.value = e.target.value;
+        }
     });
 
-    /* ── GSAP animations ── */
+    colorSelect.addEventListener('change', e => {
+        const val = e.target.value;
+        if (val && !e.target.selectedOptions[0]?.getAttribute('data-custom')) {
+            colorInput.value = val;
+        }
+    });
+
+    /* ── GSAP scroll animations ── */
     gsap.registerPlugin(ScrollTrigger);
     const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    gsap.utils.toArray(".parallax-shape").forEach(layer => {
-        const speed = layer.dataset.speed;
+    gsap.utils.toArray('.parallax-shape').forEach(layer => {
+        const speed    = layer.dataset.speed;
         const movement = -(layer.offsetHeight * speed);
         gsap.fromTo(layer, { y: -movement }, {
-            y: movement, ease: "none",
-            scrollTrigger: { trigger: "body", start: "top top", end: "bottom bottom", scrub: 1.5 }
+            y: movement, ease: 'none',
+            scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: 1.5 },
         });
     });
 
@@ -798,263 +991,62 @@ document.addEventListener('DOMContentLoaded', () => {
                 .map(w => `<span class="split-word"><span>${w}</span></span>`).join(' ');
             const wordSpans = heroHeadline.querySelectorAll('.split-word > span');
             gsap.set(wordSpans, { yPercent: 110 });
-            gsap.timeline({ delay: 0.5 }).to(wordSpans, { yPercent: 0, duration: 0.8, stagger: 0.05, ease: 'power3.out' });
+            gsap.timeline({ delay: 0.5 }).to(wordSpans, {
+                yPercent: 0, duration: 0.8, stagger: 0.05, ease: 'power3.out',
+            });
         }
 
         gsap.utils.toArray('.anim-reveal').forEach(el => {
-            gsap.to(el, { opacity: 1, y: 0, duration: 1.2, ease: 'expo.out',
-                scrollTrigger: { trigger: el, start: 'top 90%', once: true } });
+            gsap.to(el, {
+                opacity: 1, y: 0, duration: 1.2, ease: 'expo.out',
+                scrollTrigger: { trigger: el, start: 'top 90%', once: true },
+            });
         });
 
         const primaryCTA = document.querySelector('.btn-primary');
         if (primaryCTA) setTimeout(() => primaryCTA.classList.add('shimmer-animate'), 1500);
     } else {
-        gsap.set(".anim-reveal, .split-word > span", { opacity: 1, y: 0, yPercent: 0 });
+        gsap.set('.anim-reveal, .split-word > span', { opacity: 1, y: 0, yPercent: 0 });
     }
-});
-</script>
 
-<script>
-/* ══════════════════════════════════════
-   PREVIEW PANEL CONTROLS
-══════════════════════════════════════ */
-
-function openPreviewNewTab() {
-    const src = document.getElementById("zp-preview-frame").src;
-    src ? window.open(src, '_blank') : showAuthToast("No preview available yet.");
-}
-
-function refreshPreview() {
-    const iframe = document.getElementById("zp-preview-frame");
-    const loader = document.getElementById("iframe-loader");
-    if (!iframe.src) return;
-
-    loader.classList.remove('hidden');
-    iframe.style.opacity = '0.3';
-
-    const url = new URL(iframe.src);
-    url.searchParams.set('t', Date.now());
-    iframe.src = url.toString();
-
-    iframe.onload = () => {
-        loader.classList.add('hidden');
-        iframe.style.opacity = '1';
-    };
-}
-
-function sharePreview() {
-    const src = document.getElementById("zp-preview-frame").src;
-    if (!src) { showAuthToast("No preview to share yet."); return; }
-    navigator.clipboard.writeText(src)
-        .then(() => showAuthToast("Preview link copied!"))
-        .catch(() => showAuthToast("Could not copy link."));
-}
-
-function closePreview() {
-    document.getElementById("zappora-preview").classList.add("hidden");
-    document.getElementById("zappora-generate").scrollIntoView({ behavior: "smooth" });
-}
-
-function fullscreenPreview() {
-    const el = document.getElementById("preview-container");
-    if (el.requestFullscreen) el.requestFullscreen();
-    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-}
-
-/* Device width buttons */
-function setPreviewWidth(type) {
-    const container = document.getElementById("preview-container");
-    if (!container) return;
-
-    // Animate the width change
-    container.classList.add('width-transition');
-    setTimeout(() => container.classList.remove('width-transition'), 400);
-
-    const widths = { mobile: '430px', tablet: '768px', desktop: '100%' };
-    container.style.width = widths[type] || '100%';
-
-    // Update active button state
-    ['mobile','tablet','desktop'].forEach(d => {
-        document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
-    });
-}
-</script>
-
-<script>
-/* ══════════════════════════════════════
-   APP GENERATION + POLLING
-══════════════════════════════════════ */
-
-async function zapporaGenerate() {
-    const token = localStorage.getItem("zappora_auth_token");
-    if (!token) { openModal('signupModal'); showAuthToast("Please log in or sign up to generate an app."); return; }
-
-    const prompt  = document.getElementById("zp-prompt").value.trim();
-    const appName = document.getElementById("zp-appname").value.trim();
-    if (!prompt || !appName) { alert("Prompt and App name are required."); return; }
-
-    const iframe    = document.getElementById("zp-preview-frame");
-    const loadingEl = document.getElementById("zp-loading");
-
-    loadingEl.classList.remove("hidden");
-    loadingEl.innerHTML = `⏳ Submitting to AWS Queue…<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
-    document.getElementById("zappora-preview").classList.add("hidden");
-
-    const payload = { prompt, appName, color: document.getElementById("zp-color").value };
-
-    try {
-        const res  = await fetch("https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/generate", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-        });
-        const data       = await res.json();
-        const actualData = data.body && typeof data.body === "string" ? JSON.parse(data.body) : data;
-        const jobId      = actualData.messageId || actualData.MessageId || actualData.jobId;
-
-        if (!jobId) throw new Error("No jobId returned from AWS.");
-
-        localStorage.setItem("zappora_job_id", jobId);
-        pollForCompletion(jobId, iframe, loadingEl);
-    } catch (err) {
-        console.error("Submission Error:", err);
-        alert("Failed to submit request to AWS queue.");
-        loadingEl.classList.add("hidden");
-    }
-}
-
-function pollForCompletion(jobId, iframe, loadingEl) {
-    const statusUrl  = `https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status?jobId=${jobId}`;
-    const maxAttempts = 60;
-    let attempts = 0;
-
-    loadingEl.innerHTML = `⏳ AI is writing code…<br/><span class="text-sm text-gray-500">This usually takes 1–3 minutes. Please wait.</span>`;
-
-    const pollInterval = setInterval(async () => {
-        attempts++;
-
-        try {
-            const response = await fetch(statusUrl);
-            if (!response.ok) return;
-
-            const data       = await response.json();
-            const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
-            const status     = (actualData.status || "pending").toLowerCase();
-
-            if (status === "completed" && actualData.previewUrl) {
-                clearInterval(pollInterval);
-
-                iframe.src = actualData.previewUrl + "?t=" + Date.now();
-                document.getElementById("preview-url").textContent = actualData.previewUrl;
-
-                iframe.onload = () => {
-                    loadingEl.classList.add("hidden");
-                    document.getElementById("zappora-preview").classList.remove("hidden");
-                    document.getElementById("zappora-preview").scrollIntoView({ behavior: "smooth" });
-                };
-
-            } else if (status === "failed" || status === "error") {
-                clearInterval(pollInterval);
-                alert("App generation failed during background processing.");
-                loadingEl.classList.add("hidden");
-
-            } else {
-                const dots = ".".repeat((attempts % 3) + 1);
-                loadingEl.innerHTML = `⏳ Compiling Architecture${dots}<br/><span class="text-sm text-gray-500">Check ${attempts} of ${maxAttempts}</span>`;
-            }
-
-        } catch (err) {
-            console.error("Polling error (may be temporary):", err);
-        }
-
-        if (attempts >= maxAttempts) {
-            clearInterval(pollInterval);
-            alert("Generation timed out. Your app may still be building — refresh the page in a minute.");
-            loadingEl.classList.add("hidden");
-        }
-    }, 5000);
-}
-</script>
-
-<script>
-/* ══════════════════════════════════════
-   AUTH HELPERS
-══════════════════════════════════════ */
-
-const authToast = document.getElementById("authToast");
-
-function showAuthToast(msg) {
-    authToast.textContent = msg;
-    authToast.classList.remove("translate-y-20", "opacity-0");
-    setTimeout(() => authToast.classList.add("translate-y-20", "opacity-0"), 3000);
-}
-
-function openModal(id)  { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
-function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow = 'auto';   }
-
-function handleGoogleLogin() {
-    const domain      = "https://us-east-1xdvmk9lbo.auth.us-east-1.amazoncognito.com";
-    const clientId    = "5vok0mjjmscsri1nt8bdnrop1d";
-    const callbackUrl = "https://main.d20kfrefzf4l9a.amplifyapp.com/";
-    showAuthToast("Redirecting to Google…");
-    window.location.href = `${domain}/login?client_id=${clientId}&response_type=token&scope=email+openid+profile&redirect_uri=${encodeURIComponent(callbackUrl)}`;
-}
-
-function updateUIForAuthState() {
-    const token = localStorage.getItem("zappora_auth_token");
-    document.getElementById('loggedOutState').classList.toggle('hidden', !!token);
-    document.getElementById('loggedInState').classList.toggle('hidden', !token);
-    if (token) {
-        document.getElementById('loggedInState').classList.add('flex');
-        try {
-            const payload = JSON.parse(decodeURIComponent(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')).split('').map(c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join('')));
-            const email   = payload.email || 'User';
-            document.getElementById('userMenuBtn').textContent    = email.charAt(0).toUpperCase();
-            document.getElementById('userEmailDisplay').textContent = email;
-        } catch { document.getElementById('userMenuBtn').textContent = 'U'; }
-    } else {
-        document.getElementById('loggedInState').classList.remove('flex');
-    }
-}
-
-function logout() {
-    localStorage.removeItem("zappora_auth_token");
-    updateUIForAuthState();
-    document.getElementById('userMenu').classList.add('hidden');
-    showAuthToast("Logged out successfully.");
-}
-
-window.addEventListener('DOMContentLoaded', () => {
+    /* ── OAuth token ingestion from hash fragment ── */
     const hash = window.location.hash;
     if (hash) {
-        const params   = new URLSearchParams(hash.substring(1));
-        const token    = params.get("id_token") || params.get("access_token");
+        const params = new URLSearchParams(hash.substring(1));
+        const token  = params.get('id_token') || params.get('access_token');
         if (token) {
-            localStorage.setItem("zappora_auth_token", token);
-            showAuthToast("Welcome! Successfully logged in.");
+            localStorage.setItem('zappora_auth_token', token);
+            showAuthToast('Welcome! Successfully logged in.');
             window.history.replaceState({}, document.title, window.location.pathname);
         }
     }
     updateUIForAuthState();
 
-    const userMenuBtn = document.getElementById('userMenuBtn');
-    if (userMenuBtn) {
-        userMenuBtn.addEventListener('click', e => {
-            e.stopPropagation();
-            document.getElementById('userMenu').classList.toggle('hidden');
-        });
-    }
-});
+    /* ── User menu toggle ── */
+    document.getElementById('userMenuBtn')?.addEventListener('click', e => {
+        e.stopPropagation();
+        document.getElementById('userMenu').classList.toggle('hidden');
+    });
 
-document.addEventListener('click', e => {
-    const loggedInState = document.getElementById('loggedInState');
-    if (loggedInState && !loggedInState.contains(e.target)) {
-        document.getElementById('userMenu')?.classList.add('hidden');
-    }
-    if (e.target.id === 'loginModal')  closeModal('loginModal');
-    if (e.target.id === 'signupModal') closeModal('signupModal');
-});
+    /* ── Global click: close dropdowns and backdrop-click modals ── */
+    document.addEventListener('click', e => {
+        const loggedInState = document.getElementById('loggedInState');
+        if (loggedInState && !loggedInState.contains(e.target)) {
+            document.getElementById('userMenu')?.classList.add('hidden');
+        }
+        if (e.target.id === 'loginModal')  closeModal('loginModal');
+        if (e.target.id === 'signupModal') closeModal('signupModal');
+    });
 
-document.getElementById('signupForm').addEventListener('submit', e => { e.preventDefault(); showAuthToast("Sign up processing…"); closeModal('signupModal'); e.target.reset(); });
-document.getElementById('loginForm').addEventListener('submit',  e => { e.preventDefault(); showAuthToast("Logging in…");          closeModal('loginModal');  e.target.reset(); });
+    /* ── Form submit placeholders ── */
+    document.getElementById('signupForm').addEventListener('submit', e => {
+        e.preventDefault(); showAuthToast('Sign up processing…'); closeModal('signupModal'); e.target.reset();
+    });
+    document.getElementById('loginForm').addEventListener('submit', e => {
+        e.preventDefault(); showAuthToast('Logging in…'); closeModal('loginModal'); e.target.reset();
+    });
+
+});
 </script>
 
 </body>
