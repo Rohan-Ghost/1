@@ -782,32 +782,11 @@ function setPreviewWidth(type) {
     container.classList.add('width-transition');
     setTimeout(() => container.classList.remove('width-transition'), 400);
     
-   // Clear any previous margin shifts
-    container.style.marginLeft = '0';
-    
-    container.classList.add('width-transition');
-    setTimeout(() => container.classList.remove('width-transition'), 400);
-   
     // Add smooth transition
     container.style.transition = "width .35s ease";
-    
+
     const widths = { mobile: '430px', tablet: '768px', desktop: '80%' };
     container.style.width = widths[type] || '80%';
-
-    
-    // If it's desktop, apply the negative margin to shift it left
-    if (type === 'desktop') {
-        container.style.marginLeft = '-5%'; // Adjust this percentage (e.g., -5% to -10%) to shift further left
-    }
-
-    ['mobile', 'tablet', 'desktop'].forEach(d => {
-        document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
-    });
-
-    // Device persistence 
-    localStorage.setItem("preview-device", type);
-}
-
 
     ['mobile', 'tablet', 'desktop'].forEach(d => {
         document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
