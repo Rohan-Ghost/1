@@ -217,9 +217,10 @@
 
         #iframe-loader {
             position: absolute; inset: 0; z-index: 10;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
             background: #0d1117; color: #6e7681;
         }
+        #iframe-loader.is-visible { display: flex; }
 
         .resize-grip {
             position: absolute; bottom: 4px; right: 4px;
@@ -728,27 +729,57 @@ function openModal(id)  { document.getElementById(id).classList.remove('hidden')
 function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow = 'auto';   }
 
 /* ── Preview panel controls ─────────────────────────────────────────────── */
+function setIframeLoader(visible) {
+    const loader = document.getElementById('iframe-loader');
+    if (!loader) return;
+    loader.classList.toggle('is-visible', visible);
+}
+
+function loadGeneratedPreview(previewUrl, onReady) {
+    const iframe   = document.getElementById('zp-preview-frame');
+    const preview  = document.getElementById('zappora-preview');
+    const urlLabel = document.getElementById('preview-url');
+    if (!iframe || !previewUrl) return;
+
+    preview.classList.remove('hidden');
+    setIframeLoader(true);
+    iframe.style.opacity = '0.35';
+    if (urlLabel) urlLabel.textContent = previewUrl;
+
+    const cacheBust = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+
+    iframe.onload = () => {
+        setIframeLoader(false);
+        iframe.style.opacity = '1';
+        localStorage.setItem('zappora_preview_url', previewUrl);
+        preview.scrollIntoView({ behavior: 'smooth' });
+        onReady?.();
+    };
+
+    iframe.onerror = () => {
+        setIframeLoader(false);
+        iframe.style.opacity = '1';
+        showAuthToast('Could not load preview. Try refresh or generate again.');
+    };
+
+    iframe.src = cacheBust;
+}
+
 function openPreviewNewTab() {
     const src = document.getElementById('zp-preview-frame').src;
     src ? window.open(src, '_blank') : showAuthToast('No preview available yet.');
 }
 
 function refreshPreview() {
-    const iframe  = document.getElementById('zp-preview-frame');
-    const loader  = document.getElementById('iframe-loader');
-    if (!iframe.src) return;
-    loader.classList.remove('hidden');
-    iframe.style.opacity = '0.3';
-    const url = new URL(iframe.src);
-    url.searchParams.set('t', Date.now());
-    iframe.src = url.toString();
-    iframe.onload = () => { loader.classList.add('hidden'); iframe.style.opacity = '1'; };
+    const saved = localStorage.getItem('zappora_preview_url');
+    if (!saved) { showAuthToast('No preview to refresh yet.'); return; }
+    loadGeneratedPreview(saved);
 }
 
 function sharePreview() {
-    const src = document.getElementById('zp-preview-frame').src;
-    if (!src) { showAuthToast('No preview to share yet.'); return; }
-    navigator.clipboard.writeText(src)
+    const url = localStorage.getItem('zappora_preview_url') || document.getElementById('zp-preview-frame').src;
+    if (!url) { showAuthToast('No preview to share yet.'); return; }
+    navigator.clipboard.writeText(url)
         .then(() => showAuthToast('Preview link copied!'))
         .catch(() => showAuthToast('Could not copy link.'));
 }
@@ -792,16 +823,28 @@ async function zapporaGenerate() {
 
     const iframe    = document.getElementById('zp-preview-frame');
     const loadingEl = document.getElementById('zp-loading');
+    const color     = document.getElementById('zp-color').value;
+    const payload   = parseJwt(token);
+    const userId    = payload?.sub || payload?.email || 'anonymous';
 
     loadingEl.classList.remove('hidden');
     loadingEl.innerHTML = `⏳ Submitting to AWS Queue…<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
     document.getElementById('zappora-preview').classList.add('hidden');
+    setIframeLoader(false);
+    iframe.src = '';
 
-    const payload = { prompt, appName, color: document.getElementById('zp-color').value };
+    localStorage.setItem('zappora_app_name', appName);
+    localStorage.setItem('zappora_app_color', color);
+    localStorage.setItem('zappora_app_prompt', prompt);
 
     try {
-        const res        = await fetch(`${CONFIG.apiBase}/generate`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+        const res = await fetch(`${CONFIG.apiBase}/generate`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify({ prompt, appName, color, user_id: userId }),
         });
         const data       = await res.json();
         const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
@@ -810,7 +853,7 @@ async function zapporaGenerate() {
         if (!jobId) throw new Error('No jobId returned from AWS.');
 
         localStorage.setItem('zappora_job_id', jobId);
-        pollForCompletion(jobId, iframe, loadingEl);
+        pollForCompletion(jobId, loadingEl);
     } catch (err) {
         console.error('Submission Error:', err);
         alert('Failed to submit request to AWS queue.');
@@ -818,11 +861,10 @@ async function zapporaGenerate() {
     }
 }
 
-function pollForCompletion(jobId, iframe, loadingEl) {
+function pollForCompletion(jobId, loadingEl) {
     const statusUrl = `${CONFIG.apiBase}/status?jobId=${jobId}`;
     let attempts = 0;
 
-    // Cancel any previous in-flight poll before starting a new one
     if (activePollInterval) clearInterval(activePollInterval);
 
     loadingEl.innerHTML = `⏳ AI is writing code…<br/><span class="text-sm text-gray-500">This usually takes 1–3 minutes. Please wait.</span>`;
@@ -840,18 +882,14 @@ function pollForCompletion(jobId, iframe, loadingEl) {
             if (status === 'completed' && actualData.previewUrl) {
                 clearInterval(activePollInterval);
                 activePollInterval = null;
-
-                iframe.src = actualData.previewUrl + '?t=' + Date.now();
-                document.getElementById('preview-url').textContent = actualData.previewUrl;
-                iframe.onload = () => {
-                    loadingEl.classList.add('hidden');
-                    document.getElementById('zappora-preview').classList.remove('hidden');
-                    document.getElementById('zappora-preview').scrollIntoView({ behavior: 'smooth' });
-                };
+                localStorage.removeItem('zappora_job_id');
+                loadingEl.classList.add('hidden');
+                loadGeneratedPreview(actualData.previewUrl, () => showAuthToast('Your app preview is ready!'));
 
             } else if (status === 'failed' || status === 'error') {
                 clearInterval(activePollInterval);
                 activePollInterval = null;
+                localStorage.removeItem('zappora_job_id');
                 alert('App generation failed during background processing.');
                 loadingEl.classList.add('hidden');
 
@@ -1021,6 +1059,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     updateUIForAuthState();
+
+    /* ── Restore last generated preview or resume in-flight job ── */
+    const authToken    = localStorage.getItem('zappora_auth_token');
+    const savedPreview = localStorage.getItem('zappora_preview_url');
+    const savedJobId   = localStorage.getItem('zappora_job_id');
+    const loadingEl    = document.getElementById('zp-loading');
+
+    if (authToken && savedPreview) {
+        loadGeneratedPreview(savedPreview);
+    }
+
+    if (authToken && savedJobId && loadingEl) {
+        loadingEl.classList.remove('hidden');
+        loadingEl.innerHTML = `⏳ Resuming app generation…<br/><span class="text-sm text-gray-500">Checking build status...</span>`;
+        pollForCompletion(savedJobId, loadingEl);
+    }
 
     /* ── User menu toggle ── */
     document.getElementById('userMenuBtn')?.addEventListener('click', e => {
