@@ -530,11 +530,13 @@ async function zapporaGenerate() {
         if (!jobId) throw new Error('No jobId returned from AWS.');
 
         localStorage.setItem('zappora_job_id', jobId);
+        localStorage.setItem("zappora_job_status", "processing");
         
         // Handoff to dedicated standalone page instantly
         window.location.href = 'preview.html';
     } catch (err) {
         console.error('Submission Error:', err);
+        localStorage.setItem("zappora_job_status", "failed");
         alert('Failed to submit request to AWS queue.');
         loadingEl.classList.add('hidden');
     }
@@ -670,8 +672,11 @@ document.addEventListener('DOMContentLoaded', () => {
     updateUIForAuthState();
 
     // Redirect to preview if an unfinished background build job is already running
-    if (localStorage.getItem('zappora_auth_token') && localStorage.getItem('zappora_job_id')) {
-        window.location.href = 'preview.html';
+    const activeJob = localStorage.getItem("zappora_job_id");
+    const activeStatus = localStorage.getItem("zappora_job_status");
+
+    if (activeJob && activeStatus === "processing") {
+        window.location.href = "preview.html";
     }
     
     document.getElementById('userMenuBtn')?.addEventListener('click', e => {
