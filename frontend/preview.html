@@ -106,6 +106,9 @@
             <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen Engine">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
+            
+            <button class="ide-action-btn" onclick="deployPreview()" title="Deploy">🚀</button>
+            
             <div class="ide-sep"></div>
             <button class="ide-action-btn danger" onclick="exitWorkspace()" title="Exit Workspace">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -144,6 +147,7 @@
         const POLL_INTERVAL_MS = 5000;
 
         let activePollInterval = null;
+        let liveReload; // Live reload instance pointer
 
         function setTerminalLoader(visible, msg = "", sub = "") {
             const loader = document.getElementById('terminal-loader');
@@ -166,6 +170,28 @@
             localStorage.removeItem('zappora_preview_url');
             localStorage.setItem("zappora_job_status", "failed");
             window.location.href = 'index.html';
+        }
+
+        // DEPLOY DELEGATE ACTION
+        function deployPreview() {
+            const previewUrl = localStorage.getItem("zappora_preview_url");
+            if (!previewUrl) {
+                alert("No preview found");
+                return;
+            }
+            alert("Deploy workflow coming next");
+        }
+
+        // LIVE RELOAD ENGINE (Simulates Cursor hot previewing)
+        function startLiveReload(url) {
+            clearInterval(liveReload);
+            liveReload = setInterval(() => {
+                const iframe = document.getElementById("zp-preview-frame");
+                if (!iframe) return;
+                // Preserve root string while clean cache busting
+                const baseUrl = url.split('?')[0];
+                iframe.src = baseUrl + "?refresh=" + Date.now();
+            }, 15000);
         }
 
         function loadPreviewFrame(previewUrl) {
@@ -232,7 +258,18 @@
 
         function pollJobStatus(jobId) {
             let attempts = 0;
-            const messages = ["Generating UI", "Creating Components", "Deploying Preview", "Optimizing Layout", "Finalizing Build"];
+            
+            // AI-NATIVE EXTENDED LOG MESSAGES
+            const messages = [
+                "Analyzing Prompt",
+                "Generating Components",
+                "Building Frontend",
+                "Creating Responsive Layout",
+                "Optimizing Performance",
+                "Deploying Preview",
+                "Preparing Workspace",
+                "Starting Live Preview"
+            ];
 
             document.getElementById("preview-status").textContent = "BUILDING";
 
@@ -248,20 +285,18 @@
 
                     if (status === 'completed' && actualData.previewUrl) {
                         clearInterval(activePollInterval);
-                        localStorage.removeItem('zappora_job_id');
                         
-                        // Storage status update hook on completion success
                         localStorage.setItem("zappora_job_status", "completed");
-                        
                         document.getElementById("preview-status").textContent = "LIVE";
+                        
                         loadPreviewFrame(actualData.previewUrl);
+                        startLiveReload(actualData.previewUrl);
                     } else if (status === 'failed' || status === 'error') {
                         clearInterval(activePollInterval);
                         
-                        // Storage status update hook on failure response
                         localStorage.setItem("zappora_job_status", "failed");
-                        
                         document.getElementById("preview-status").textContent = "FAILED";
+                        
                         setTerminalLoader(false);
                         setIframeError(true);
                     } else {
@@ -275,10 +310,9 @@
                 if (attempts >= MAX_POLL_ATTEMPTS) {
                     clearInterval(activePollInterval);
                     
-                    // Storage status update hook on execution timeout
                     localStorage.setItem("zappora_job_status", "failed");
-                    
                     document.getElementById("preview-status").textContent = "FAILED";
+                    
                     setTerminalLoader(false);
                     setIframeError(true);
                 }
@@ -300,6 +334,13 @@
             if (el.requestFullscreen) el.requestFullscreen();
             else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
         }
+
+        // MEMORY SAFETY UNLOAD HANDLER
+        window.addEventListener("beforeunload", () => {
+            if (localStorage.getItem("zappora_job_status") === "completed") {
+                localStorage.removeItem("zappora_job_id");
+            }
+        });
 
         document.addEventListener('DOMContentLoaded', () => {
             const savedDevice = localStorage.getItem("preview-device") || "desktop";
@@ -323,6 +364,7 @@
             } else if (savedPreview) {
                 document.getElementById("preview-status").textContent = "LIVE";
                 loadPreviewFrame(savedPreview);
+                startLiveReload(savedPreview);
             } else {
                 setTerminalLoader(true, "No Workspace Context Found", "Please go back and input a description prompt.");
             }
