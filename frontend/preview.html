@@ -3,321 +3,395 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zappora Console — Active App Workspace Workspace</title>
+    <title>Zappora Console — Active App Workspace</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔮</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body {
+        *, *::before, *::after { box-sizing: border-box; }
+
+        html, body {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            overflow: hidden;
             font-family: 'Poppins', 'Inter', sans-serif;
             background-color: #0d1117;
             color: #c9d1d9;
-            overflow: hidden;
         }
-        .preview-container {
-            width: 100%;
-            height: calc(100vh - 56px);
-            background: #0d1117;
+
+        /* ── Outer shell: full viewport ── */
+        .workspace {
             display: flex;
             flex-direction: column;
-            position: relative;
-            box-shadow: 0 24px 64px rgba(0,0,0,0.55);
-            margin: 0 auto;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
         }
+
+        /* ── Header bar (fixed 44px) ── */
         .ide-header {
-            flex-shrink: 0; display: flex; align-items: center; gap: 10px;
-            padding: 0 16px; height: 56px; background: #161b22;
-            border-bottom: 1px solid #21262d; user-select: none;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 16px;
+            height: 44px;
+            background: #161b22;
+            border-bottom: 1px solid #21262d;
+            user-select: none;
         }
+
+        /* ── Preview stage: fills remaining height ── */
+        .preview-stage {
+            flex: 1;
+            display: flex;
+            align-items: center;         /* vertical center for narrow modes */
+            justify-content: center;
+            background: #0d1117;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ── The draggable preview container ── */
+        .preview-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            max-width: 100%;
+            background: #fff;
+            overflow: hidden;
+            position: relative;
+            transition: width 0.35s cubic-bezier(0.4,0,0.2,1),
+                        max-width 0.35s cubic-bezier(0.4,0,0.2,1),
+                        box-shadow 0.35s ease;
+        }
+
+        /* Narrow device modes get a phone/tablet shadow frame */
+        .preview-container.device-mobile,
+        .preview-container.device-tablet {
+            border-radius: 12px;
+            box-shadow: 0 0 0 1px #30363d, 0 24px 64px rgba(0,0,0,0.7);
+            overflow: hidden;
+        }
+
+        .preview-container.device-mobile  { width: 390px;  max-width: 390px; }
+        .preview-container.device-tablet  { width: 768px;  max-width: 768px; }
+        .preview-container.device-desktop { width: 100%;   max-width: 100%;  border-radius: 0; box-shadow: none; }
+
+        /* ── iframe fills the entire container ── */
+        .iframe-wrapper {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #0d1117;
+        }
+
+        .iframe-wrapper iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: none;
+            transition: opacity 0.3s ease;
+        }
+
+        /* ── Terminal loader overlay ── */
+        #terminal-loader {
+            background: #0d1117;
+            z-index: 40;
+            font-family: monospace;
+        }
+
+        /* ── Header sub-components ── */
         .ide-dots { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .ide-dot { width: 12px; height: 12px; border-radius: 50%; }
-        .ide-dot-red   { background: #ff5f57; }
+        .ide-dot  { width: 12px; height: 12px; border-radius: 50%; cursor: pointer; }
+        .ide-dot-red { background: #ff5f57; }
+
         .ide-live-pill {
             display: flex; align-items: center; gap: 5px;
             background: rgba(40,200,64,0.12); border: 1px solid rgba(40,200,64,0.25);
             border-radius: 20px; padding: 2px 10px; flex-shrink: 0;
         }
-        .ide-live-dot { width: 6px; height: 6px; border-radius: 50%; background: #28c840; animation: pulse 2s ease-in-out infinite; }
-        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+        .ide-live-dot  { width: 6px; height: 6px; border-radius: 50%; background: #28c840; animation: pulse 2s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
         .ide-live-text { font-size: 10px; font-weight: 600; color: #28c840; letter-spacing: 0.06em; }
+
         .ide-url-bar {
-            flex: 1; background: #0d1117; border: 1px solid #21262d; border-radius: 6px;
-            padding: 5px 12px; font-size: 12px;
-            font-family: monospace; color: #8b949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            flex: 1;
+            background: #0d1117; border: 1px solid #21262d; border-radius: 6px;
+            padding: 4px 12px; font-size: 12px;
+            font-family: monospace; color: #8b949e;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
+
         .ide-device-group {
-            display: flex; align-items: center; background: #0d1117; border: 1px solid #21262d; border-radius: 7px; overflow: hidden;
+            display: flex; align-items: center;
+            background: #0d1117; border: 1px solid #21262d; border-radius: 7px; overflow: hidden;
         }
         .ide-device-btn {
-            padding: 0 12px; height: 32px; font-size: 12px; background: transparent; border: none; color: #6e7681; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s, color 0.15s;
+            padding: 0 10px; height: 28px; font-size: 12px;
+            background: transparent; border: none; color: #6e7681;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.15s, color 0.15s;
         }
         .ide-device-btn:hover, .ide-device-btn.active { background: #21262d; color: #c9d1d9; }
         .ide-device-btn + .ide-device-btn { border-left: 1px solid #21262d; }
-        .ide-sep { width: 1px; height: 20px; background: #21262d; }
+
+        .ide-sep { width: 1px; height: 20px; background: #21262d; flex-shrink: 0; }
+
         .ide-action-btn {
-            width: 34px; height: 34px; border-radius: 7px; background: transparent; color: #8b949e; cursor: pointer; display: flex; align-items: center; justify-content: center; border: 1px solid transparent; transition: all 0.15s;
+            width: 30px; height: 30px; border-radius: 7px;
+            background: transparent; color: #8b949e;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border: 1px solid transparent; transition: all 0.15s; flex-shrink: 0;
         }
-        .ide-action-btn:hover { background: #21262d; color: #c9d1d9; border-color: #30363d; }
+        .ide-action-btn:hover        { background: #21262d; color: #c9d1d9; border-color: #30363d; }
         .ide-action-btn.danger:hover { background: #3d1010; color: #f85149; border-color: #6e1a1a; }
-        .iframe-wrapper { flex: 1; position: relative; overflow: hidden; background: #0d1117; display: flex; justify-content: center; align-items: center; }
-        .iframe-wrapper iframe { width: 100%; height: 100%; border: none; background: #fff; transition: opacity 0.3s ease; }
-        .preview-container.width-transition {
-            transition: width 0.35s cubic-bezier(0.4,0,0.2,1), max-width 0.35s cubic-bezier(0.4,0,0.2,1), margin-left 0.35s cubic-bezier(0.4,0,0.2,1);
-        }
-        #terminal-loader { background: #0d1117; z-index: 40; font-family: monospace; }
     </style>
 </head>
-<body class="p-0 m-0">
+<body>
 
-    <div class="preview-container" id="preview-container">
-        
-        <div class="ide-header">
-            <div class="ide-dots">
-                <button onclick="exitWorkspace()" class="ide-dot ide-dot-red" title="Exit to Home" style="cursor:pointer"></button>
-            </div>
-            <div class="ide-sep"></div>
-            <span class="text-xs font-semibold tracking-wider text-gray-400 uppercase hidden md:inline" id="workspace-title">Console</span>
-            <div class="ide-live-pill">
-                <span class="ide-live-dot"></span>
-                <span id="preview-status" class="ide-live-text">LIVE</span>
-            </div>
-            <div class="ide-url-bar" id="preview-url">Connecting pipeline...</div>
-            <div id="preview-updated" class="text-[10px] text-gray-500 hidden sm:block">Ready</div>
-            
-            <div class="ide-device-group">
-                <button class="ide-device-btn" id="dev-mobile" onclick="setPreviewWidth('mobile')" title="Mobile View">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                </button>
-                <button class="ide-device-btn" id="dev-tablet" onclick="setPreviewWidth('tablet')" title="Tablet View">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="2" width="18" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-                </button>
-                <button class="ide-device-btn active" id="dev-desktop" onclick="setPreviewWidth('desktop')" title="Desktop View">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
-                </button>
-            </div>
-            <div class="ide-sep"></div>
-            <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in raw tab">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+<div class="workspace">
+
+    <!-- ── Header ── -->
+    <div class="ide-header">
+        <div class="ide-dots">
+            <button onclick="exitWorkspace()" class="ide-dot ide-dot-red" title="Exit to Home"></button>
+        </div>
+        <div class="ide-sep"></div>
+        <span class="text-xs font-semibold tracking-wider text-gray-400 uppercase hidden md:inline" id="workspace-title">Console</span>
+        <div class="ide-live-pill">
+            <span class="ide-live-dot"></span>
+            <span id="preview-status" class="ide-live-text">LIVE</span>
+        </div>
+        <div class="ide-url-bar" id="preview-url">Connecting pipeline...</div>
+        <div id="preview-updated" class="text-[10px] text-gray-500 hidden sm:block flex-shrink-0">Ready</div>
+
+        <div class="ide-device-group">
+            <button class="ide-device-btn" id="dev-mobile" onclick="setDevice('mobile')" title="Mobile View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
             </button>
-            <button class="ide-action-btn" onclick="refreshPreview()" title="Force Hot Reload">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <button class="ide-device-btn" id="dev-tablet" onclick="setDevice('tablet')" title="Tablet View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="2" width="18" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
             </button>
-            <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen Engine">
-                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            </button>
-            <div class="ide-sep"></div>
-            <button class="ide-action-btn danger" onclick="exitWorkspace()" title="Exit Workspace">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <button class="ide-device-btn active" id="dev-desktop" onclick="setDevice('desktop')" title="Desktop View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8 21 12 17 16 21"/></svg>
             </button>
         </div>
+        <div class="ide-sep"></div>
 
-        <div class="iframe-wrapper">
-            
-            <div id="terminal-loader" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                <div class="w-16 h-16 mb-6 relative flex items-center justify-center">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-500 opacity-20"></span>
-                    <svg class="animate-spin h-10 w-10 text-purple-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
+        <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </button>
+        <button class="ide-action-btn" onclick="refreshPreview()" title="Hot Reload">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <div class="ide-sep"></div>
+        <button class="ide-action-btn danger" onclick="exitWorkspace()" title="Exit Workspace">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+
+    <!-- ── Preview Stage ── -->
+    <div class="preview-stage" id="preview-stage">
+        <div class="preview-container device-desktop" id="preview-container">
+
+            <div class="iframe-wrapper">
+
+                <!-- Loading overlay -->
+                <div id="terminal-loader" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                    <div class="w-16 h-16 mb-6 relative flex items-center justify-center">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-500 opacity-20"></span>
+                        <svg class="animate-spin h-10 w-10 text-purple-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </div>
+                    <h3 id="loader-msg" class="text-lg text-purple-400 font-bold mb-1">Initializing Secure Sync</h3>
+                    <p id="loader-sub" class="text-sm text-gray-500 font-mono">Connecting cloudage stream...</p>
                 </div>
-                <h3 id="loader-msg" class="text-lg text-purple-400 font-bold mb-1">Initializing Secure Sync</h3>
-                <p id="loader-sub" class="text-sm text-gray-500 font-mono">Connecting cloudage stream...</p>
+
+                <!-- Error overlay -->
+                <div id="iframe-error" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#0d1117] text-white">
+                    <div class="p-3 rounded-full bg-red-950 text-red-500 mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-red-400">Build Compilation Failed</h3>
+                    <p class="text-sm text-gray-500 mb-6 font-mono">AWS status returned validation error processing context pipeline.</p>
+                    <button onclick="retryBuildHandshaking()" class="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-all shadow-lg hover:scale-105">Retry Compilation</button>
+                </div>
+
+                <iframe id="zp-preview-frame" src="" loading="eager"
+                    sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
+                    class="opacity-0"></iframe>
             </div>
 
-            <div id="iframe-error" class="hidden absolute inset-0 z-50 flex flex-col items-center justify-center bg-[#0d1117] text-white">
-                <div class="p-3 rounded-full bg-red-950 text-red-500 mb-4">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                </div>
-                <h3 class="text-xl font-bold mb-2 text-red-400">Build Compilation Failed</h3>
-                <p class="text-sm text-gray-500 mb-6 font-mono">AWS status returned validation error processing context pipeline.</p>
-                <button onclick="retryBuildHandshaking()" class="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-all shadow-lg hover:scale-105">Retry Compilation</button>
-            </div>
-
-            <iframe id="zp-preview-frame" src="" loading="eager" sandbox="allow-scripts allow-forms" class="opacity-0"></iframe>
         </div>
     </div>
 
-    <script>
-        const API_STATUS_BASE = 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
-        const MAX_POLL_ATTEMPTS = 60;
-        const POLL_INTERVAL_MS = 5000;
+</div><!-- /workspace -->
 
-        let activePollInterval = null;
+<script>
+    const API_STATUS_BASE = 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
+    const MAX_POLL_ATTEMPTS = 60;
+    const POLL_INTERVAL_MS  = 5000;
 
-        function setTerminalLoader(visible, msg = "", sub = "") {
-            const loader = document.getElementById('terminal-loader');
-            if (!loader) return;
-            loader.style.display = visible ? 'flex' : 'none';
-            if (msg) document.getElementById('loader-msg').textContent = msg;
-            if (sub) document.getElementById('loader-sub').textContent = sub;
-        }
+    let activePollInterval = null;
 
-        function setIframeError(visible) {
-            const err = document.getElementById('iframe-error');
-            if (err) err.classList.toggle('hidden', !visible);
-        }
+    /* ── Loaders & Errors ── */
+    function setTerminalLoader(visible, msg = "", sub = "") {
+        const loader = document.getElementById('terminal-loader');
+        if (!loader) return;
+        loader.style.display = visible ? 'flex' : 'none';
+        if (msg) document.getElementById('loader-msg').textContent = msg;
+        if (sub) document.getElementById('loader-sub').textContent = sub;
+    }
 
-        function exitWorkspace() {
-            window.location.href = 'index.html';
-        }
+    function setIframeError(visible) {
+        document.getElementById('iframe-error')?.classList.toggle('hidden', !visible);
+    }
 
-        function retryBuildHandshaking() {
-            localStorage.removeItem('zappora_preview_url');
-            window.location.href = 'index.html';
-        }
+    /* ── Navigation ── */
+    function exitWorkspace() { window.location.href = 'index.html'; }
+    function retryBuildHandshaking() {
+        localStorage.removeItem('zappora_preview_url');
+        window.location.href = 'index.html';
+    }
 
-        function loadPreviewFrame(previewUrl) {
-            const iframe = document.getElementById('zp-preview-frame');
-            const urlLabel = document.getElementById('preview-url');
-            if (!iframe || !previewUrl) return;
+    /* ── Load iframe ── */
+    function loadPreviewFrame(previewUrl) {
+        const iframe   = document.getElementById('zp-preview-frame');
+        const urlLabel = document.getElementById('preview-url');
+        if (!iframe || !previewUrl) return;
 
-            setIframeError(false);
-            setTerminalLoader(true, "Rendering Viewport Canvas", "Mapping structure assets...");
-            iframe.classList.add('opacity-0');
-            if (urlLabel) urlLabel.textContent = previewUrl;
+        setIframeError(false);
+        setTerminalLoader(true, "Rendering Viewport Canvas", "Mapping structure assets...");
+        iframe.classList.add('opacity-0');
+        if (urlLabel) urlLabel.textContent = previewUrl;
 
-            const cacheBust = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+        const cacheBust = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
 
-            iframe.onload = () => {
-                setTerminalLoader(false);
-                iframe.classList.remove('opacity-0');
-                localStorage.setItem('zappora_preview_url', previewUrl);
-                
-                const updatedEl = document.getElementById('preview-updated');
-                if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
-            };
+        iframe.onload = () => {
+            setTerminalLoader(false);
+            iframe.classList.remove('opacity-0');
+            localStorage.setItem('zappora_preview_url', previewUrl);
+            const updatedEl = document.getElementById('preview-updated');
+            if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
+        };
 
-            iframe.src = cacheBust;
-        }
+        iframe.src = cacheBust;
+    }
 
-        function setPreviewWidth(type) {
-            const container = document.getElementById("preview-container");
-            if (!container) return;
+    /* ── Device switcher ── */
+    function setDevice(type) {
+        const container = document.getElementById('preview-container');
+        if (!container) return;
 
-            container.classList.add("width-transition");
-            setTimeout(() => container.classList.remove("width-transition"), 400);
+        // Remove all device classes, add the right one
+        container.classList.remove('device-mobile', 'device-tablet', 'device-desktop');
+        container.classList.add('device-' + type);
 
-            container.style.transition = "width .35s ease, max-width .35s ease, margin-left .35s ease, margin-right .35s ease";
+        // Update active button state
+        ['mobile', 'tablet', 'desktop'].forEach(d =>
+            document.getElementById('dev-' + d)?.classList.toggle('active', d === type)
+        );
 
-            if (type === "mobile") {
-                container.style.width = "430px";
-                container.style.maxWidth = "430px";
-                container.style.marginLeft = "auto";
-                container.style.marginRight = "auto";
-            }
-            if (type === "tablet") {
-                container.style.width = "768px";
-                container.style.maxWidth = "768px";
-                container.style.marginLeft = "auto";
-                container.style.marginRight = "auto";
-            }
-            if (type === "desktop") {
-                container.style.width = "100%";
-                container.style.maxWidth = "1400px";
-                if (window.innerWidth > 1600) {
-                    container.style.marginLeft = "-120px";
-                } else {
-                    container.style.marginLeft = "-60px";
-                }
-                container.style.marginRight = "auto";
-            }
+        localStorage.setItem('preview-device', type);
+    }
 
-            ["mobile","tablet","desktop"].forEach(device => {
-                document.getElementById(`dev-${device}`)?.classList.toggle("active", device === type);
-            });
-            localStorage.setItem("preview-device", type);
-        }
+    /* ── Job polling ── */
+    function pollJobStatus(jobId) {
+        let attempts = 0;
+        const messages = ["Generating UI","Creating Components","Deploying Preview","Optimizing Layout","Finalizing Build"];
+        document.getElementById('preview-status').textContent = 'BUILDING';
 
-        function pollJobStatus(jobId) {
-            let attempts = 0;
-            const messages = ["Generating UI", "Creating Components", "Deploying Preview", "Optimizing Layout", "Finalizing Build"];
+        activePollInterval = setInterval(async () => {
+            attempts++;
+            try {
+                const response = await fetch(`${API_STATUS_BASE}?jobId=${jobId}`);
+                if (!response.ok) return;
 
-            document.getElementById("preview-status").textContent = "BUILDING";
+                const data = await response.json();
+                const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
+                const status = (actualData.status || 'pending').toLowerCase();
 
-            activePollInterval = setInterval(async () => {
-                attempts++;
-                try {
-                    const response = await fetch(`${API_STATUS_BASE}?jobId=${jobId}`);
-                    if (!response.ok) return;
-
-                    const data = await response.json();
-                    const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
-                    const status = (actualData.status || 'pending').toLowerCase();
-
-                    if (status === 'completed' && actualData.previewUrl) {
-                        clearInterval(activePollInterval);
-                        localStorage.removeItem('zappora_job_id');
-                        document.getElementById("preview-status").textContent = "LIVE";
-                        loadPreviewFrame(actualData.previewUrl);
-                    } else if (status === 'failed' || status === 'error') {
-                        clearInterval(activePollInterval);
-                        document.getElementById("preview-status").textContent = "FAILED";
-                        setTerminalLoader(false);
-                        setIframeError(true);
-                    } else {
-                        const loadingMsg = messages[attempts % messages.length];
-                        setTerminalLoader(true, loadingMsg, `Check ${attempts} of ${MAX_POLL_ATTEMPTS}`);
-                    }
-                } catch (err) {
-                    console.error('Polling connection glitch:', err);
-                }
-
-                if (attempts >= MAX_POLL_ATTEMPTS) {
+                if (status === 'completed' && actualData.previewUrl) {
                     clearInterval(activePollInterval);
-                    document.getElementById("preview-status").textContent = "FAILED";
+                    localStorage.removeItem('zappora_job_id');
+                    document.getElementById('preview-status').textContent = 'LIVE';
+                    loadPreviewFrame(actualData.previewUrl);
+                } else if (status === 'failed' || status === 'error') {
+                    clearInterval(activePollInterval);
+                    document.getElementById('preview-status').textContent = 'FAILED';
                     setTerminalLoader(false);
                     setIframeError(true);
+                } else {
+                    const msg = messages[attempts % messages.length];
+                    setTerminalLoader(true, msg, `Check ${attempts} of ${MAX_POLL_ATTEMPTS}`);
                 }
-            }, POLL_INTERVAL_MS);
-        }
+            } catch (err) {
+                console.error('Polling connection glitch:', err);
+            }
 
-        function openPreviewNewTab() {
-            const src = document.getElementById('zp-preview-frame').src;
-            if (src) window.open(src, '_blank');
-        }
+            if (attempts >= MAX_POLL_ATTEMPTS) {
+                clearInterval(activePollInterval);
+                document.getElementById('preview-status').textContent = 'FAILED';
+                setTerminalLoader(false);
+                setIframeError(true);
+            }
+        }, POLL_INTERVAL_MS);
+    }
 
-        function refreshPreview() {
-            const saved = localStorage.getItem('zappora_preview_url');
-            if (saved) loadPreviewFrame(saved);
-        }
+    /* ── Toolbar actions ── */
+    function openPreviewNewTab() {
+        const src = document.getElementById('zp-preview-frame').src;
+        if (src) window.open(src, '_blank');
+    }
+    function refreshPreview() {
+        const saved = localStorage.getItem('zappora_preview_url');
+        if (saved) loadPreviewFrame(saved);
+    }
+    function fullscreenPreview() {
+        const el = document.getElementById('workspace') || document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    }
 
-        function fullscreenPreview() {
-            const el = document.getElementById('preview-container');
-            if (el.requestFullscreen) el.requestFullscreen();
-            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-        }
+    /* ── Init ── */
+    document.addEventListener('DOMContentLoaded', () => {
+        // Restore device preference
+        const savedDevice = localStorage.getItem('preview-device') || 'desktop';
+        setDevice(savedDevice);
 
-        document.addEventListener('DOMContentLoaded', () => {
-            const savedDevice = localStorage.getItem("preview-device") || "desktop";
-            setPreviewWidth(savedDevice);
-
-            // Hot reload shortcut handler (Ctrl+R / Cmd+R)
-            document.addEventListener("keydown", e => {
-                if ((e.ctrlKey || e.metaKey) && e.key === "r") {
-                    e.preventDefault();
-                    refreshPreview();
-                }
-            });
-
-            // Set Title Header context
-            const appName = localStorage.getItem('zappora_app_name');
-            if(appName) document.getElementById('workspace-title').textContent = `${appName} — Preview Workspace`;
-
-            const savedJobId = localStorage.getItem('zappora_job_id');
-            const savedPreview = localStorage.getItem('zappora_preview_url');
-
-            if (savedJobId) {
-                pollJobStatus(savedJobId);
-            } else if (savedPreview) {
-                document.getElementById("preview-status").textContent = "LIVE";
-                loadPreviewFrame(savedPreview);
-            } else {
-                setTerminalLoader(true, "No Workspace Context Found", "Please go back and input a description prompt.");
+        // Hot-reload shortcut (Ctrl/Cmd + R)
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+                e.preventDefault();
+                refreshPreview();
             }
         });
-    </script>
+
+        // Set title from stored app name
+        const appName = localStorage.getItem('zappora_app_name');
+        if (appName) document.getElementById('workspace-title').textContent = `${appName} — Workspace`;
+
+        const savedJobId  = localStorage.getItem('zappora_job_id');
+        const savedPreview = localStorage.getItem('zappora_preview_url');
+
+        if (savedJobId) {
+            pollJobStatus(savedJobId);
+        } else if (savedPreview) {
+            document.getElementById('preview-status').textContent = 'LIVE';
+            loadPreviewFrame(savedPreview);
+        } else {
+            setTerminalLoader(true, "No Workspace Context Found", "Go back and enter a description prompt.");
+        }
+    });
+</script>
 </body>
 </html>
