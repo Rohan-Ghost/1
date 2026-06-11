@@ -133,6 +133,8 @@
             border: 1px solid #21262d;
             box-shadow: 0 24px 64px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
             transition: box-shadow 0.3s ease;
+            margin-left: 0;
+            margin-right: auto;
         }
         .preview-container:hover {
             box-shadow: 0 28px 80px rgba(138,50,147,0.25), 0 0 0 1px rgba(255,255,255,0.06) inset;
@@ -226,7 +228,7 @@
         .preview-container:hover .resize-grip { opacity: 0.7; }
 
         .preview-container.width-transition {
-            transition: width 0.35s cubic-bezier(0.4,0,0.2,1), box-shadow 0.3s ease !important;
+            transition: width 0.35s cubic-bezier(0.4,0,0.2,1), max-width 0.35s cubic-bezier(0.4,0,0.2,1), margin-left 0.35s cubic-bezier(0.4,0,0.2,1), box-shadow 0.3s ease !important;
         }
     </style>
 </head>
@@ -722,11 +724,9 @@ function loadGeneratedPreview(previewUrl, onReady) {
         iframe.style.opacity = '1';
         localStorage.setItem('zappora_preview_url', previewUrl);
         
-        // Setup timestamp 
         const updatedEl = document.getElementById('preview-updated');
         if(updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
 
-        // Ensure preview panel stays somewhat visible or scrolled to correctly for mobile users
         if (window.innerWidth < 1024) {
             preview.scrollIntoView({ behavior: 'smooth' });
         }
@@ -776,23 +776,49 @@ function fullscreenPreview() {
 }
 
 function setPreviewWidth(type) {
-    const container = document.getElementById('preview-container');
+    const container = document.getElementById("preview-container");
+    const previewWrapper = document.getElementById("zappora-preview");
     if (!container) return;
-    
-    container.classList.add('width-transition');
-    setTimeout(() => container.classList.remove('width-transition'), 400);
-    
-    // Add smooth transition
-    container.style.transition = "width .35s ease";
 
-    const widths = { mobile: '430px', tablet: '768px', desktop: '80%' };
-    container.style.width = widths[type] || '80%';
+    container.classList.add("width-transition");
+    setTimeout(() => {
+        container.classList.remove("width-transition");
+    }, 400);
 
-    ['mobile', 'tablet', 'desktop'].forEach(d => {
-        document.getElementById(`dev-${d}`)?.classList.toggle('active', d === type);
+    // Apply smooth explicit inline layouts 
+    container.style.transition = "width .35s ease, max-width .35s ease, margin-left .35s ease, margin-right .35s ease";
+
+    if (type === "mobile") {
+        container.style.width = "430px";
+        container.style.maxWidth = "430px";
+        container.style.marginLeft = "0";
+        container.style.marginRight = "0";
+    }
+
+    if (type === "tablet") {
+        container.style.width = "768px";
+        container.style.maxWidth = "768px";
+        container.style.marginLeft = "0";
+        container.style.marginRight = "0";
+    }
+
+    if (type === "desktop") {
+        container.style.width = "100%";
+        container.style.maxWidth = "1400px";
+
+        /* Production Grade Layout Shifting */
+        if (window.innerWidth > 1600) {
+            container.style.marginLeft = "-120px";
+        } else {
+            container.style.marginLeft = "-60px";
+        }
+        container.style.marginRight = "0";
+    }
+
+    ["mobile","tablet","desktop"].forEach(device => {
+        document.getElementById(`dev-${device}`)?.classList.toggle("active", device === type);
     });
 
-    // Device persistence 
     localStorage.setItem("preview-device", type);
 }
 
@@ -812,11 +838,10 @@ async function zapporaGenerate() {
     const payload   = parseJwt(token);
     const userId    = payload?.sub || payload?.email || 'anonymous';
 
-    // UI Updates for generation
     loadingEl.classList.remove('hidden');
     loadingEl.innerHTML = `⏳ Submitting to AWS Queue…<br/><span class="text-sm text-gray-500">Initializing secure backend...</span>`;
     document.getElementById("preview-status").textContent = "BUILDING";
-    document.getElementById('zappora-preview').classList.remove('hidden'); // Show split screen empty state during loading
+    document.getElementById('zappora-preview').classList.remove('hidden'); 
     
     setIframeLoader(false);
     setIframeError(false);
@@ -855,7 +880,6 @@ function pollForCompletion(jobId, loadingEl) {
     const statusUrl = `${CONFIG.apiBase}/status?jobId=${jobId}`;
     let attempts = 0;
     
-    // Rotating polling messages 
     const messages = [
         "Generating UI",
         "Creating Components",
@@ -969,11 +993,9 @@ function logout() {
 
 document.addEventListener('DOMContentLoaded', () => {
 
-    // Retrieve saved device config
     const savedDevice = localStorage.getItem("preview-device") || "desktop";
     setPreviewWidth(savedDevice);
 
-    // Global Keydown shortcuts
     document.addEventListener("keydown", e => {
         if ((e.ctrlKey || e.metaKey) && e.key === "r") {
             if (!document.getElementById('zappora-preview').classList.contains('hidden')) {
