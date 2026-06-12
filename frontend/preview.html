@@ -100,6 +100,9 @@
             <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in raw tab">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             </button>
+            
+            <button class="ide-action-btn" onclick="copyPreviewUrl()" title="Copy URL">📋</button>
+            
             <button class="ide-action-btn" onclick="refreshPreview()" title="Force Hot Reload">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
@@ -147,7 +150,6 @@
         const POLL_INTERVAL_MS = 5000;
 
         let activePollInterval = null;
-        let liveReload; // Live reload instance pointer
 
         function setTerminalLoader(visible, msg = "", sub = "") {
             const loader = document.getElementById('terminal-loader');
@@ -167,14 +169,13 @@
         }
 
         function retryBuildHandshaking() {
-            localStorage.removeItem('zappora_preview_url');
-            localStorage.setItem("zappora_job_status", "failed");
+            sessionStorage.removeItem('zappora_preview_url');
+            sessionStorage.setItem("zappora_job_status", "failed");
             window.location.href = 'index.html';
         }
 
-        // DEPLOY DELEGATE ACTION
         function deployPreview() {
-            const previewUrl = localStorage.getItem("zappora_preview_url");
+            const previewUrl = sessionStorage.getItem("zappora_preview_url");
             if (!previewUrl) {
                 alert("No preview found");
                 return;
@@ -182,16 +183,9 @@
             alert("Deploy workflow coming next");
         }
 
-        // LIVE RELOAD ENGINE (Simulates Cursor hot previewing)
-        function startLiveReload(url) {
-            clearInterval(liveReload);
-            liveReload = setInterval(() => {
-                const iframe = document.getElementById("zp-preview-frame");
-                if (!iframe) return;
-                // Preserve root string while clean cache busting
-                const baseUrl = url.split('?')[0];
-                iframe.src = baseUrl + "?refresh=" + Date.now();
-            }, 15000);
+        function copyPreviewUrl() {
+            const url = document.getElementById("preview-url").textContent;
+            navigator.clipboard.writeText(url);
         }
 
         function loadPreviewFrame(previewUrl) {
@@ -209,7 +203,7 @@
             iframe.onload = () => {
                 setTerminalLoader(false);
                 iframe.classList.remove('opacity-0');
-                localStorage.setItem('zappora_preview_url', previewUrl);
+                sessionStorage.setItem('zappora_preview_url', previewUrl);
                 
                 const updatedEl = document.getElementById('preview-updated');
                 if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
@@ -241,25 +235,19 @@
             }
             if (type === "desktop") {
                 container.style.width = "100%";
-                container.style.maxWidth = "1400px";
-                if (window.innerWidth > 1600) {
-                    container.style.marginLeft = "auto";
-                } else {
-                    container.style.marginLeft = "auto";
-                }
-                container.style.marginRight = "auto";
+                container.style.maxWidth = "100%";
+                container.style.marginLeft = "0";
+                container.style.marginRight = "0";
             }
 
             ["mobile","tablet","desktop"].forEach(device => {
                 document.getElementById(`dev-${device}`)?.classList.toggle("active", device === type);
             });
-            localStorage.setItem("preview-device", type);
+            sessionStorage.setItem("preview-device", type);
         }
 
         function pollJobStatus(jobId) {
             let attempts = 0;
-            
-            // AI-NATIVE EXTENDED LOG MESSAGES
             const messages = [
                 "Analyzing Prompt",
                 "Generating Components",
@@ -271,7 +259,9 @@
                 "Starting Live Preview"
             ];
 
-            document.getElementById("preview-status").textContent = "BUILDING";
+            const statusBadge = document.getElementById("preview-status");
+            statusBadge.textContent = "BUILDING";
+            statusBadge.style.color = "#f59e0b";
 
             activePollInterval = setInterval(async () => {
                 attempts++;
@@ -285,17 +275,19 @@
 
                     if (status === 'completed' && actualData.previewUrl) {
                         clearInterval(activePollInterval);
+                        sessionStorage.removeItem('zappora_job_id');
                         
-                        localStorage.setItem("zappora_job_status", "completed");
-                        document.getElementById("preview-status").textContent = "LIVE";
+                        sessionStorage.setItem("zappora_job_status", "completed");
+                        statusBadge.textContent = "LIVE";
+                        statusBadge.style.color = "#22c55e";
                         
                         loadPreviewFrame(actualData.previewUrl);
-                        startLiveReload(actualData.previewUrl);
                     } else if (status === 'failed' || status === 'error') {
                         clearInterval(activePollInterval);
                         
-                        localStorage.setItem("zappora_job_status", "failed");
-                        document.getElementById("preview-status").textContent = "FAILED";
+                        sessionStorage.setItem("zappora_job_status", "failed");
+                        statusBadge.textContent = "FAILED";
+                        statusBadge.style.color = "#ef4444";
                         
                         setTerminalLoader(false);
                         setIframeError(true);
@@ -310,8 +302,9 @@
                 if (attempts >= MAX_POLL_ATTEMPTS) {
                     clearInterval(activePollInterval);
                     
-                    localStorage.setItem("zappora_job_status", "failed");
-                    document.getElementById("preview-status").textContent = "FAILED";
+                    sessionStorage.setItem("zappora_job_status", "failed");
+                    statusBadge.textContent = "FAILED";
+                    statusBadge.style.color = "#ef4444";
                     
                     setTerminalLoader(false);
                     setIframeError(true);
@@ -319,31 +312,14 @@
             }, POLL_INTERVAL_MS);
         }
 
-        function openPreviewNewTab() {
-            const src = document.getElementById('zp-preview-frame').src;
-            if (src) window.open(src, '_blank');
-        }
-
-        function refreshPreview() {
-            const saved = localStorage.getItem('zappora_preview_url');
-            if (saved) loadPreviewFrame(saved);
-        }
-
-        function fullscreenPreview() {
-            const el = document.getElementById('preview-container');
-            if (el.requestFullscreen) el.requestFullscreen();
-            else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-        }
-
-        // MEMORY SAFETY UNLOAD HANDLER
         window.addEventListener("beforeunload", () => {
-            if (localStorage.getItem("zappora_job_status") === "completed") {
-                localStorage.removeItem("zappora_job_id");
+            if (sessionStorage.getItem("zappora_job_status") === "completed") {
+                sessionStorage.removeItem("zappora_job_id");
             }
         });
 
         document.addEventListener('DOMContentLoaded', () => {
-            const savedDevice = localStorage.getItem("preview-device") || "desktop";
+            const savedDevice = sessionStorage.getItem("preview-device") || "desktop";
             setPreviewWidth(savedDevice);
 
             document.addEventListener("keydown", e => {
@@ -356,15 +332,16 @@
             const appName = localStorage.getItem('zappora_app_name');
             if(appName) document.getElementById('workspace-title').textContent = `${appName} — Preview Workspace`;
 
-            const savedJobId = localStorage.getItem('zappora_job_id');
-            const savedPreview = localStorage.getItem('zappora_preview_url');
+            const savedJobId = sessionStorage.getItem('zappora_job_id');
+            const savedPreview = sessionStorage.getItem('zappora_preview_url');
+            const statusBadge = document.getElementById("preview-status");
 
             if (savedJobId) {
                 pollJobStatus(savedJobId);
             } else if (savedPreview) {
-                document.getElementById("preview-status").textContent = "LIVE";
+                statusBadge.textContent = "LIVE";
+                statusBadge.style.color = "#22c55e";
                 loadPreviewFrame(savedPreview);
-                startLiveReload(savedPreview);
             } else {
                 setTerminalLoader(true, "No Workspace Context Found", "Please go back and input a description prompt.");
             }
