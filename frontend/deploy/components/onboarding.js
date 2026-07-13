@@ -1,0 +1,1501 @@
+/**
+ * Zappora Onboarding — premium multi-step deployment onboarding flow.
+ */
+(function (global) {
+  'use strict';
+
+  const ONBOARDING_KEY = 'zappora_onboarding_runtime';
+  const FEATURES = [
+    'AI Assistant',
+    'CRM',
+    'Analytics',
+    'Inventory',
+    'Booking',
+    'Payments',
+    'WhatsApp',
+    'Email',
+    'Marketing',
+    'Maps',
+    'Push Notifications',
+    'Role Management',
+  ];
+  const PAYMENT_METHODS = ['Stripe', 'Razorpay', 'UPI', 'Google Pay', 'Apple Pay', 'Cards'];
+  const BUSINESS_CATEGORIES = [
+    'Beauty & Wellness',
+    'Food & Beverage',
+    'Fitness',
+    'Healthcare',
+    'Professional Services',
+    'Retail',
+    'Education',
+    'Real Estate',
+  ];
+  const STEP_ORDER = [
+    { id: 'auth', label: 'Authentication' },
+    { id: 'verify', label: 'Email Verification' },
+    { id: 'workspace', label: 'Workspace' },
+    { id: 'organization', label: 'Organization' },
+    { id: 'platforms', label: 'Platforms' },
+    { id: 'accounts', label: 'Developer Accounts' },
+    { id: 'domain', label: 'Domain' },
+    { id: 'features', label: 'Features' },
+    { id: 'billing', label: 'Billing' },
+    { id: 'review', label: 'Review' },
+    { id: 'deployment', label: 'Deployment' },
+    { id: 'success', label: 'Success' },
+  ];
+
+  let overlay = null;
+  let state = null;
+  let currentStepIndex = 0;
+  let deploymentPoll = null;
+
+  function safeWrite(value) {
+    try {
+      sessionStorage.setItem(ONBOARDING_KEY, JSON.stringify(value));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function readRuntimeState() {
+    try {
+      const raw = sessionStorage.getItem(ONBOARDING_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function createOverlay() {
+    if (overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.className = 'onboarding-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'onboarding-title');
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.innerHTML = `
+      <div class="onboarding-shell" role="document">
+        <aside class="onboarding-sidebar">
+          <div class="onboarding-brand">
+            <span class="onboarding-brand__eyebrow">Deploy Onboarding</span>
+            <h2 class="onboarding-brand__title" id="onboarding-title">Turn your preview into production.</h2>
+            <p class="onboarding-brand__copy">Complete setup once. Zappora carries your generated app into its first workspace, plan, and deployment.</p>
+          </div>
+          <div class="onboarding-preview" id="onboarding-preview-panel"></div>
+          <div class="onboarding-steps" id="onboarding-stepper"></div>
+        </aside>
+        <section class="onboarding-main">
+          <header class="onboarding-main__header">
+            <div>
+              <p class="onboarding-main__eyebrow" id="onboarding-step-eyebrow">Step 1</p>
+              <h3 class="onboarding-main__title" id="onboarding-step-title">Authentication</h3>
+            </div>
+            <button type="button" class="onboarding-close" aria-label="Close deployment onboarding">&times;</button>
+          </header>
+          <div class="onboarding-alert" id="onboarding-alert" hidden></div>
+          <div class="onboarding-main__body" id="onboarding-body"></div>
+          <footer class="onboarding-main__footer" id="onboarding-footer"></footer>
+        </section>
+      </div>`;
+
+    document.body.appendChild(overlay);
+    overlay.querySelector('.onboarding-close').addEventListener('click', close);
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay && !isLockedStep()) {
+        close();
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && overlay.classList.contains('is-open') && !isLockedStep()) {
+        close();
+      }
+    });
+
+    return overlay;
+  }
+
+  function isLockedStep() {
+    const stepId = getCurrentStep().id;
+    return stepId === 'deployment';
+  }
+
+  function close() {
+    stopPolling();
+    if (!overlay) return;
+    overlay.classList.remove('is-open');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  function notify(message, type) {
+    const alert = overlay?.querySelector('#onboarding-alert');
+    if (!alert) return;
+    if (!message) {
+      alert.hidden = true;
+      alert.textContent = '';
+      alert.className = 'onboarding-alert';
+      return;
+    }
+    alert.hidden = false;
+    alert.textContent = message;
+    alert.className = `onboarding-alert is-${type || 'info'}`;
+  }
+
+  function toast(message) {
+    const node = document.createElement('div');
+    node.className = 'onboarding-toast';
+    node.setAttribute('role', 'status');
+    node.textContent = message;
+    document.body.appendChild(node);
+    requestAnimationFrame(() => node.classList.add('is-visible'));
+    setTimeout(() => {
+      node.classList.remove('is-visible');
+      setTimeout(() => node.remove(), 250);
+    }, 2600);
+  }
+
+  function createInitialState(plan, platform) {
+    const preview = global.ZapporaDeployment?.persistPreviewContext(global.ZapporaDeployment.getPreviewContext()) || {};
+    const persisted = readRuntimeState();
+    const session = global.ZapporaDeployAPI?.getSession() || null;
+    const planSummary = plan ? {
+      planId: plan.id,
+      planName: plan.name,
+      price: plan.price,
+      priceLabel: plan.priceLabel,
+      currency: plan.currency || 'INR',
+      period: plan.period || '',
+    } : global.ZapporaBilling?.formatBillingSummary() || {};
+
+    const preferredPlatforms = normalizePlatforms(platform);
+    const baseState = {
+      selectedPlan: planSummary,
+      preview,
+      auth: {
+        provider: session?.user?.provider || '',
+        name: session?.user?.name || '',
+        email: session?.user?.email || '',
+        rememberSession: true,
+        verificationMethod: 'code',
+        verified: Boolean(session?.user?.emailVerified),
+      },
+      workspace: {
+        workspaceName: preview.appName || '',
+        businessName: preview.businessConfiguration?.businessName || preview.appName || '',
+        businessCategory: preview.businessConfiguration?.businessCategory || BUSINESS_CATEGORIES[0],
+        country: 'India',
+        timezone: 'Asia/Kolkata',
+        currency: planSummary?.currency || 'INR',
+        language: 'English',
+      },
+      organization: {
+        companyName: preview.businessConfiguration?.businessName || preview.appName || '',
+        gstNumber: '',
+        phone: '',
+        address: '',
+        website: preview.previewUrl || '',
+      },
+      platforms: preferredPlatforms,
+      developerAccounts: {
+        googlePlayConnected: false,
+        appleConnected: false,
+        googleDeveloperEmail: '',
+        appleDeveloperEmail: '',
+      },
+      domain: {
+        mode: 'free',
+        customDomain: '',
+        purchasedDomain: '',
+        validation: null,
+      },
+      features: inferFeatures(planSummary?.planId),
+      billing: {
+        paymentMethod: 'Cards',
+        coupon: '',
+        promoCode: '',
+        gstNumber: '',
+        invoicePreference: 'gst-ready',
+      },
+      deployment: {
+        id: '',
+        percent: 0,
+        status: 'idle',
+        stages: [],
+        estimatedSecondsRemaining: 0,
+      },
+    };
+
+    return mergeState(baseState, persisted || {});
+  }
+
+  function mergeState(base, incoming) {
+    return {
+      ...base,
+      ...incoming,
+      auth: { ...base.auth, ...(incoming?.auth || {}) },
+      workspace: { ...base.workspace, ...(incoming?.workspace || {}) },
+      organization: { ...base.organization, ...(incoming?.organization || {}) },
+      developerAccounts: { ...base.developerAccounts, ...(incoming?.developerAccounts || {}) },
+      domain: { ...base.domain, ...(incoming?.domain || {}) },
+      billing: { ...base.billing, ...(incoming?.billing || {}) },
+      deployment: { ...base.deployment, ...(incoming?.deployment || {}) },
+      preview: { ...base.preview, ...(incoming?.preview || {}) },
+      selectedPlan: { ...(base.selectedPlan || {}), ...(incoming?.selectedPlan || {}) },
+      platforms: Array.isArray(incoming?.platforms) ? incoming.platforms.slice() : base.platforms.slice(),
+      features: Array.isArray(incoming?.features) ? incoming.features.slice() : base.features.slice(),
+    };
+  }
+
+  function normalizePlatforms(platform) {
+    if (platform === 'all') return ['web', 'android', 'ios', 'pwa'];
+    if (!platform) return ['web'];
+    return platform === 'web' ? ['web', 'pwa'] : [platform];
+  }
+
+  function inferFeatures(planId) {
+    if (planId === 'scale') {
+      return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'Payments', 'WhatsApp', 'Email', 'Marketing', 'Maps', 'Push Notifications', 'Role Management'];
+    }
+    if (planId === 'growth') {
+      return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'WhatsApp', 'Email', 'Marketing', 'Maps'];
+    }
+    return ['AI Assistant', 'Analytics', 'Payments', 'Email'];
+  }
+
+  function getCurrentStep() {
+    const visibleSteps = getVisibleSteps();
+    return visibleSteps[currentStepIndex] || visibleSteps[0] || STEP_ORDER[0];
+  }
+
+  function getVisibleSteps() {
+    return STEP_ORDER.filter((step) => {
+      if (step.id === 'verify') {
+        return state?.auth?.provider === 'email' && !state?.auth?.verified;
+      }
+      return true;
+    });
+  }
+
+  function syncStepIndex() {
+    const visibleSteps = getVisibleSteps();
+    const currentId = getCurrentStep()?.id || 'auth';
+    const nextIndex = visibleSteps.findIndex((step) => step.id === currentId);
+    currentStepIndex = Math.max(0, nextIndex === -1 ? 0 : nextIndex);
+  }
+
+  function saveState(nextPartial) {
+    state = mergeState(state, nextPartial || {});
+    safeWrite(state);
+    global.ZapporaDeployAPI?.saveOnboardingState(state);
+  }
+
+  function open(plan, platform) {
+    stopPolling();
+    state = createInitialState(plan, platform);
+    currentStepIndex = 0;
+    syncStepIndex();
+    createOverlay();
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    render();
+  }
+
+  function render() {
+    if (!overlay || !state) return;
+
+    const visibleSteps = getVisibleSteps();
+    const step = visibleSteps[currentStepIndex];
+    overlay.querySelector('#onboarding-step-eyebrow').textContent = `Step ${currentStepIndex + 1} of ${visibleSteps.length}`;
+    overlay.querySelector('#onboarding-step-title').textContent = step.label;
+    overlay.querySelector('#onboarding-preview-panel').innerHTML = renderPreviewPanel();
+    overlay.querySelector('#onboarding-stepper').innerHTML = visibleSteps.map(renderStepItem).join('');
+    overlay.querySelector('#onboarding-body').innerHTML = renderStepBody(step.id);
+    overlay.querySelector('#onboarding-footer').innerHTML = renderFooter(step.id, visibleSteps.length);
+    bindStepEvents(step.id);
+  }
+
+  function renderStepItem(step, index) {
+    const currentId = getCurrentStep().id;
+    let stateClass = 'pending';
+    if (step.id === currentId) stateClass = 'active';
+    if (index < currentStepIndex) stateClass = 'done';
+
+    return `
+      <div class="stepper-item is-${stateClass}">
+        <span class="stepper-item__dot">${index + 1}</span>
+        <div>
+          <p class="stepper-item__label">${step.label}</p>
+          <p class="stepper-item__meta">${stateClass === 'done' ? 'Configured' : stateClass === 'active' ? 'In progress' : 'Pending'}</p>
+        </div>
+      </div>`;
+  }
+
+  function renderPreviewPanel() {
+    const preview = state.preview || {};
+    const plan = state.selectedPlan || {};
+    const platforms = state.platforms.map(formatPlatform).join(', ');
+    return `
+      <div class="preview-card">
+        <p class="preview-card__eyebrow">Carried from preview</p>
+        <h4 class="preview-card__title">${escapeHtml(preview.appName || 'Generated App')}</h4>
+        <p class="preview-card__copy">${escapeHtml(preview.prompt || 'Your AI-generated application stays attached to this deployment journey.')}</p>
+        <div class="preview-card__grid">
+          <div><span>Plan</span><strong>${escapeHtml(plan.planName || 'Not selected')}</strong></div>
+          <div><span>Preview</span><strong>${escapeHtml(truncate(preview.previewUrl || 'Pending', 26))}</strong></div>
+          <div><span>Template</span><strong>${escapeHtml(preview.selectedTemplate || 'Business Starter')}</strong></div>
+          <div><span>Platforms</span><strong>${escapeHtml(platforms || 'Web')}</strong></div>
+        </div>
+      </div>`;
+  }
+
+  function renderStepBody(stepId) {
+    switch (stepId) {
+      case 'auth':
+        return renderAuthStep();
+      case 'verify':
+        return renderVerifyStep();
+      case 'workspace':
+        return renderWorkspaceStep();
+      case 'organization':
+        return renderOrganizationStep();
+      case 'platforms':
+        return renderPlatformStep();
+      case 'accounts':
+        return renderDeveloperAccountsStep();
+      case 'domain':
+        return renderDomainStep();
+      case 'features':
+        return renderFeaturesStep();
+      case 'billing':
+        return renderBillingStep();
+      case 'review':
+        return renderReviewStep();
+      case 'deployment':
+        return renderDeploymentStep();
+      case 'success':
+        return renderSuccessStep();
+      default:
+        return '';
+    }
+  }
+
+  function renderFooter(stepId, stepCount) {
+    if (stepId === 'deployment') {
+      return `
+        <div class="footer-spacer"></div>
+        <button type="button" class="btn btn--ghost" disabled>Deployment in progress</button>`;
+    }
+
+    if (stepId === 'success') {
+      return `
+        <button type="button" class="btn btn--ghost" data-action="close-success">Close</button>
+        <a href="../dashboard/dashboard.html" class="btn btn--primary">Open Dashboard</a>`;
+    }
+
+    const isFirst = currentStepIndex === 0;
+    const isReview = stepId === 'review';
+    const nextLabel = isReview ? 'Deploy Now' : currentStepIndex === stepCount - 1 ? 'Finish' : 'Continue';
+    return `
+      <button type="button" class="btn btn--ghost" data-action="back"${isFirst ? ' disabled' : ''}>Back</button>
+      <button type="button" class="btn btn--primary" data-action="next">${nextLabel}</button>`;
+  }
+
+  function renderAuthStep() {
+    const providers = [
+      { id: 'google', label: 'Continue with Google', badge: 'OAuth' },
+      { id: 'microsoft', label: 'Continue with Microsoft', badge: 'OAuth' },
+      { id: 'github', label: 'Continue with GitHub', badge: 'OAuth' },
+    ];
+    const session = global.ZapporaDeployAPI?.getSession();
+
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 1</p>
+            <h4>Sign in to continue your deployment</h4>
+          </div>
+          <p class="section-copy">OAuth providers, refresh-token backed sessions, and remembered sign-in are supported. Email sign-up requires verification before continuing.</p>
+        </div>
+        ${session ? `
+          <div class="session-card">
+            <p class="session-card__eyebrow">Active session</p>
+            <h5>${escapeHtml(session.user?.name || session.user?.email || 'Signed in user')}</h5>
+            <p>${escapeHtml(session.user?.email || '')} · ${escapeHtml(capitalize(session.user?.provider || 'account'))}</p>
+            <div class="session-card__actions">
+              <button type="button" class="btn btn--outline btn--sm" data-action="keep-session">Continue as current user</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-action="sign-out">Use another account</button>
+            </div>
+          </div>` : ''}
+        <div class="provider-grid">
+          ${providers.map((provider) => `
+            <button type="button" class="provider-card" data-provider="${provider.id}">
+              <span class="provider-card__label">${provider.label}</span>
+              <span class="provider-card__badge">${provider.badge}</span>
+            </button>`).join('')}
+        </div>
+        <div class="form-panel">
+          <div class="form-panel__header">
+            <div>
+              <p class="section-eyebrow">Email Sign Up</p>
+              <h5>Continue with email</h5>
+            </div>
+            <div class="segmented" role="group" aria-label="Verification method">
+              <button type="button" class="segmented__item${state.auth.verificationMethod === 'code' ? ' is-active' : ''}" data-verify-method="code">Code</button>
+              <button type="button" class="segmented__item${state.auth.verificationMethod === 'magic-link' ? ' is-active' : ''}" data-verify-method="magic-link">Magic Link</button>
+            </div>
+          </div>
+          <div class="form-grid form-grid--two">
+            <label class="field">
+              <span>Full Name</span>
+              <input class="form-input" id="auth-name" type="text" value="${escapeAttribute(state.auth.name)}" autocomplete="name" placeholder="Aarav Kapoor">
+            </label>
+            <label class="field">
+              <span>Work Email</span>
+              <input class="form-input" id="auth-email" type="email" value="${escapeAttribute(state.auth.email)}" autocomplete="email" placeholder="founder@business.com">
+            </label>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="auth-remember"${state.auth.rememberSession ? ' checked' : ''}>
+            <span>Remember this device and restore the session automatically.</span>
+          </label>
+          <p class="helper-copy">Production path: secure cookies + JWT access tokens + rotating refresh tokens. Local preview mode persists the session only for this prototype environment.</p>
+        </div>
+      </section>`;
+  }
+
+  function renderVerifyStep() {
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 2</p>
+            <h4>Verify your email before provisioning</h4>
+          </div>
+          <p class="section-copy">Unverified email accounts cannot create workspaces, subscriptions, or deploy resources.</p>
+        </div>
+        <div class="verification-card">
+          <p class="verification-card__title">${state.auth.verificationMethod === 'magic-link' ? 'Magic link sent' : 'Verification code sent'}</p>
+          <p class="verification-card__copy">We sent a ${state.auth.verificationMethod === 'magic-link' ? 'sign-in link' : '6-digit code'} to <strong>${escapeHtml(state.auth.email)}</strong>.</p>
+          <div class="form-grid form-grid--two">
+            <label class="field">
+              <span>Verification ${state.auth.verificationMethod === 'magic-link' ? 'Status' : 'Code'}</span>
+              <input class="form-input" id="verify-code" type="text" inputmode="numeric" placeholder="${state.auth.verificationMethod === 'magic-link' ? 'Type VERIFIED to continue' : '482731'}">
+            </label>
+            <div class="verification-card__note">
+              <span class="pill">Demo mode</span>
+              <p>${state.auth.verificationMethod === 'magic-link' ? 'Enter VERIFIED to simulate a confirmed email link.' : 'Use 482731 to simulate email verification in local mode.'}</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn--outline btn--sm" data-action="resend-verification">Resend verification</button>
+        </div>
+      </section>`;
+  }
+
+  function renderWorkspaceStep() {
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 3</p>
+            <h4>Create the workspace for your first app</h4>
+          </div>
+          <p class="section-copy">Zappora automatically assigns a workspace ID, tenant ID, and organization ID while keeping your AI-generated app as the first app inside it.</p>
+        </div>
+        <div class="form-grid form-grid--two">
+          <label class="field">
+            <span>Workspace Name</span>
+            <input class="form-input" id="workspace-name" type="text" value="${escapeAttribute(state.workspace.workspaceName)}" placeholder="Glowup Studio">
+          </label>
+          <label class="field">
+            <span>Business Name</span>
+            <input class="form-input" id="workspace-business-name" type="text" value="${escapeAttribute(state.workspace.businessName)}" placeholder="Glowup Studio">
+          </label>
+          <label class="field">
+            <span>Business Category</span>
+            <select class="form-input" id="workspace-category">${BUSINESS_CATEGORIES.map((item) => option(item, state.workspace.businessCategory)).join('')}</select>
+          </label>
+          <label class="field">
+            <span>Country</span>
+            <select class="form-input" id="workspace-country">${global.ZapporaDeployAPI.COUNTRIES.map((item) => option(item, state.workspace.country)).join('')}</select>
+          </label>
+          <label class="field">
+            <span>Timezone</span>
+            <select class="form-input" id="workspace-timezone">${global.ZapporaDeployAPI.TIMEZONES.map((item) => option(item, state.workspace.timezone)).join('')}</select>
+          </label>
+          <label class="field">
+            <span>Currency</span>
+            <select class="form-input" id="workspace-currency">${global.ZapporaDeployAPI.CURRENCIES.map((item) => option(item, state.workspace.currency)).join('')}</select>
+          </label>
+          <label class="field">
+            <span>Language</span>
+            <select class="form-input" id="workspace-language">${global.ZapporaDeployAPI.LANGUAGES.map((item) => option(item, state.workspace.language)).join('')}</select>
+          </label>
+          <div class="generated-identifiers">
+            <span class="pill">Auto-generated</span>
+            <p>Workspace, tenant, and organization identifiers are created after validation.</p>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function renderOrganizationStep() {
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 4</p>
+            <h4>Set up the organization profile</h4>
+          </div>
+          <p class="section-copy">This profile powers invoicing, compliance, notifications, and tenancy metadata.</p>
+        </div>
+        <div class="form-grid form-grid--two">
+          <label class="field">
+            <span>Company Name</span>
+            <input class="form-input" id="org-company-name" type="text" value="${escapeAttribute(state.organization.companyName)}" placeholder="Glowup Private Limited">
+          </label>
+          <label class="field">
+            <span>GST Number <small>(optional)</small></span>
+            <input class="form-input" id="org-gst-number" type="text" value="${escapeAttribute(state.organization.gstNumber)}" placeholder="29ABCDE1234F1Z5">
+          </label>
+          <label class="field">
+            <span>Phone</span>
+            <input class="form-input" id="org-phone" type="tel" value="${escapeAttribute(state.organization.phone)}" placeholder="+91 98765 43210">
+          </label>
+          <label class="field">
+            <span>Website</span>
+            <input class="form-input" id="org-website" type="url" value="${escapeAttribute(state.organization.website)}" placeholder="https://yourcompany.com">
+          </label>
+          <label class="field field--full">
+            <span>Address</span>
+            <textarea class="form-input" id="org-address" rows="4" placeholder="Corporate address for billing, support and compliance">${escapeHtml(state.organization.address)}</textarea>
+          </label>
+        </div>
+      </section>`;
+  }
+
+  function renderPlatformStep() {
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 5</p>
+            <h4>Select deployment targets</h4>
+          </div>
+          <p class="section-copy">Choose one or many channels. Zappora provisions web, mobile, and progressive delivery from the same generated application.</p>
+        </div>
+        <div class="selection-grid">
+          ${['web', 'android', 'ios', 'pwa'].map((item) => `
+            <button type="button" class="select-card${state.platforms.includes(item) ? ' is-selected' : ''}" data-platform-card="${item}">
+              <span class="select-card__eyebrow">${item === 'pwa' ? 'Progressive Web App' : 'Deploy target'}</span>
+              <strong>${formatPlatform(item)}</strong>
+              <p>${platformDescription(item)}</p>
+            </button>`).join('')}
+        </div>
+      </section>`;
+  }
+
+  function renderDeveloperAccountsStep() {
+    const needsGoogle = state.platforms.includes('android');
+    const needsApple = state.platforms.includes('ios');
+    if (!needsGoogle && !needsApple) {
+      return `
+        <section class="onboarding-section">
+          <div class="section-header">
+            <div>
+              <p class="section-eyebrow">Step 6</p>
+              <h4>Developer accounts</h4>
+            </div>
+            <p class="section-copy">No mobile targets selected yet. You can skip this step or add Android/iOS later.</p>
+          </div>
+          <div class="empty-state">
+            <h5>Nothing to connect right now</h5>
+            <p>Android and iOS developer accounts are only required for store publishing.</p>
+          </div>
+        </section>`;
+    }
+
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 6</p>
+            <h4>Connect developer accounts</h4>
+          </div>
+          <p class="section-copy">Google Play and Apple Developer are required for store-ready mobile builds. Zappora still deploys the workspace before store submission.</p>
+        </div>
+        <div class="account-grid">
+          ${needsGoogle ? renderDeveloperAccountCard('googlePlayConnected', 'Google Play Developer Account', 'Publish Android builds, bundles, and store metadata.', 'googleDeveloperEmail') : ''}
+          ${needsApple ? renderDeveloperAccountCard('appleConnected', 'Apple Developer Account', 'Sign iOS builds, manage provisioning profiles, and ship to App Store Connect.', 'appleDeveloperEmail') : ''}
+        </div>
+      </section>`;
+  }
+
+  function renderDeveloperAccountCard(key, title, copy, emailKey) {
+    const connected = state.developerAccounts[key];
+    return `
+      <div class="account-card${connected ? ' is-connected' : ''}">
+        <div class="account-card__top">
+          <div>
+            <p class="account-card__eyebrow">${connected ? 'Connected' : 'Action needed'}</p>
+            <h5>${title}</h5>
+          </div>
+          <label class="switch">
+            <input type="checkbox" data-account-toggle="${key}"${connected ? ' checked' : ''}>
+            <span>${connected ? 'Yes' : 'No'}</span>
+          </label>
+        </div>
+        <p>${copy}</p>
+        <label class="field">
+          <span>Account Email</span>
+          <input class="form-input" id="${emailKey}" type="email" value="${escapeAttribute(state.developerAccounts[emailKey] || '')}" placeholder="developer@business.com">
+        </label>
+        ${connected ? '' : `
+          <div class="instruction-list">
+            <p>Recommended next steps</p>
+            <ul>
+              <li>Create or confirm the developer account owner.</li>
+              <li>Enable two-factor authentication.</li>
+              <li>Grant Zappora release-manager access.</li>
+            </ul>
+          </div>`}
+      </div>`;
+  }
+
+  function renderDomainStep() {
+    const validation = state.domain.validation;
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 7</p>
+            <h4>Choose your domain strategy</h4>
+          </div>
+          <p class="section-copy">Every app gets SSL, CDN delivery, and domain health checks before launch.</p>
+        </div>
+        <div class="selection-grid">
+          ${renderDomainCard('free', 'Use free zappora.app domain', `${slugify(state.workspace.workspaceName || state.preview.appName || 'workspace')}.zappora.app`)}
+          ${renderDomainCard('custom', 'Connect custom domain', 'Bring your own DNS and validate records before cutover.')}
+          ${renderDomainCard('buy', 'Buy new domain', 'Search and reserve a new domain during onboarding.')}
+        </div>
+        ${state.domain.mode === 'custom' ? `
+          <div class="form-panel">
+            <label class="field">
+              <span>Custom Domain</span>
+              <input class="form-input" id="custom-domain" type="text" value="${escapeAttribute(state.domain.customDomain)}" placeholder="app.yourbrand.com">
+            </label>
+            <button type="button" class="btn btn--outline btn--sm" data-action="validate-domain">Validate DNS + SSL</button>
+          </div>` : ''}
+        ${state.domain.mode === 'buy' ? `
+          <div class="form-panel">
+            <label class="field">
+              <span>Preferred Domain</span>
+              <input class="form-input" id="buy-domain" type="text" value="${escapeAttribute(state.domain.purchasedDomain)}" placeholder="yourbrand.com">
+            </label>
+            <button type="button" class="btn btn--outline btn--sm" data-action="validate-domain">Check availability</button>
+          </div>` : ''}
+        ${validation ? `
+          <div class="validation-card${validation.available || validation.mode === 'free' ? ' is-valid' : ' is-warning'}">
+            <p><strong>Availability:</strong> ${validation.available ? 'Available' : 'Needs attention'}</p>
+            <p><strong>DNS:</strong> ${validation.dnsReady ? 'Validated' : 'Pending configuration'}</p>
+            <p><strong>SSL:</strong> ${validation.sslReady ? 'Ready' : 'Will be provisioned after DNS validation'}</p>
+          </div>` : ''}
+      </section>`;
+  }
+
+  function renderDomainCard(id, title, copy) {
+    return `
+      <button type="button" class="select-card${state.domain.mode === id ? ' is-selected' : ''}" data-domain-mode="${id}">
+        <span class="select-card__eyebrow">Domain option</span>
+        <strong>${title}</strong>
+        <p>${copy}</p>
+      </button>`;
+  }
+
+  function renderFeaturesStep() {
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 8</p>
+            <h4>Enable platform features</h4>
+          </div>
+          <p class="section-copy">Your generated app keeps its current business setup while you choose the operational modules to turn on for production.</p>
+        </div>
+        <div class="selection-grid selection-grid--compact">
+          ${FEATURES.map((item) => `
+            <button type="button" class="feature-chip${state.features.includes(item) ? ' is-selected' : ''}" data-feature="${escapeAttribute(item)}">
+              ${item}
+            </button>`).join('')}
+        </div>
+      </section>`;
+  }
+
+  function renderBillingStep() {
+    const plan = state.selectedPlan || {};
+    const nextBillingDate = formatDate(addDays(14));
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 9</p>
+            <h4>Review billing before the trial starts</h4>
+          </div>
+          <p class="section-copy">No charge is taken today. Billing activates only after the 14-day trial unless you cancel beforehand.</p>
+        </div>
+        <div class="billing-summary-card">
+          <div>
+            <span>Plan</span>
+            <strong>${escapeHtml(plan.planName || 'Selected plan')}</strong>
+          </div>
+          <div>
+            <span>Price</span>
+            <strong>${escapeHtml((plan.priceLabel || 'Custom') + (plan.period || ''))}</strong>
+          </div>
+          <div>
+            <span>Trial</span>
+            <strong>14 Day Free Trial</strong>
+          </div>
+          <div>
+            <span>Next Billing Date</span>
+            <strong>${nextBillingDate}</strong>
+          </div>
+          <div>
+            <span>Today</span>
+            <strong>No charge today</strong>
+          </div>
+        </div>
+        <div class="selection-grid selection-grid--compact">
+          ${PAYMENT_METHODS.map((method) => `
+            <button type="button" class="feature-chip${state.billing.paymentMethod === method ? ' is-selected' : ''}" data-payment-method="${method}">
+              ${method}
+            </button>`).join('')}
+        </div>
+        <div class="form-grid form-grid--two">
+          <label class="field">
+            <span>Coupon</span>
+            <input class="form-input" id="billing-coupon" type="text" value="${escapeAttribute(state.billing.coupon)}" placeholder="SUMMER100">
+          </label>
+          <label class="field">
+            <span>Promo Code</span>
+            <input class="form-input" id="billing-promo" type="text" value="${escapeAttribute(state.billing.promoCode)}" placeholder="GROWTH14">
+          </label>
+          <label class="field">
+            <span>GST Number</span>
+            <input class="form-input" id="billing-gst" type="text" value="${escapeAttribute(state.billing.gstNumber)}" placeholder="29ABCDE1234F1Z5">
+          </label>
+          <label class="field">
+            <span>Invoice Preference</span>
+            <select class="form-input" id="billing-invoice">
+              ${option('gst-ready', state.billing.invoicePreference, 'GST Invoice')}
+              ${option('business-standard', state.billing.invoicePreference, 'Business Invoice')}
+              ${option('consumer', state.billing.invoicePreference, 'Consumer Receipt')}
+            </select>
+          </label>
+        </div>
+      </section>`;
+  }
+
+  function renderReviewStep() {
+    const plan = state.selectedPlan || {};
+    const deploymentTime = estimateDeploymentTime();
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 10</p>
+            <h4>Final review before deployment</h4>
+          </div>
+          <p class="section-copy">Everything below is created together so the workspace, subscription, deployment, and dashboard stay in sync.</p>
+        </div>
+        <div class="review-grid">
+          ${renderReviewCard('Workspace', [state.workspace.workspaceName, state.workspace.businessCategory, `${state.workspace.country} · ${state.workspace.timezone}`])}
+          ${renderReviewCard('Plan', [plan.planName, `${plan.priceLabel || 'Custom'}${plan.period || ''}`, '14 Day Free Trial'])}
+          ${renderReviewCard('Platforms', state.platforms.map(formatPlatform))}
+          ${renderReviewCard('Domain', [describeDomainChoice(), state.domain.validation?.sslReady ? 'SSL ready' : 'SSL on provisioning'])}
+          ${renderReviewCard('Enabled Features', state.features)}
+          ${renderReviewCard('Billing', [state.billing.paymentMethod, 'No charge today', `Next bill ${formatDate(addDays(14))}`])}
+          ${renderReviewCard('Developer Accounts', summarizeDeveloperAccounts())}
+          ${renderReviewCard('Estimated Deployment Time', [deploymentTime])}
+        </div>
+      </section>`;
+  }
+
+  function renderReviewCard(title, items) {
+    return `
+      <div class="review-card">
+        <p class="review-card__eyebrow">${title}</p>
+        <div class="review-card__items">
+          ${items.filter(Boolean).map((item) => `<span>${escapeHtml(item)}</span>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function renderDeploymentStep() {
+    const deployment = state.deployment;
+    const active = deployment.stages.find((stage) => stage.status === 'in_progress');
+    const estimate = formatEta(deployment.estimatedSecondsRemaining);
+
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step 11</p>
+            <h4>Deploying your application</h4>
+          </div>
+          <p class="section-copy">Progress is stage-based and updates in real time as the deployment pipeline advances through infrastructure and build milestones.</p>
+        </div>
+        <div class="deployment-progress">
+          <div class="deployment-progress__header">
+            <div>
+              <p class="deployment-progress__label">${active ? active.label : 'Initializing deployment'}</p>
+              <strong>${deployment.percent}%</strong>
+            </div>
+            <div class="deployment-progress__eta">
+              <span>Estimated</span>
+              <strong>${estimate}</strong>
+            </div>
+          </div>
+          <div class="deployment-progress__track">
+            <span style="width:${deployment.percent}%"></span>
+          </div>
+          <div class="deployment-stage-list">
+            ${deployment.stages.map((stage) => `
+              <div class="deployment-stage is-${stage.status}">
+                <span class="deployment-stage__status">${stage.status === 'completed' ? 'OK' : stage.status === 'in_progress' ? `${stage.percent}%` : '...'}</span>
+                <span>${escapeHtml(stage.label)}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function renderSuccessStep() {
+    const deployment = state.deployment;
+    const domain = deployment.domain || {};
+    return `
+      <section class="onboarding-section">
+        <div class="success-hero">
+          <span class="success-hero__badge">Deployment Successful</span>
+          <h4>Your app is live and your workspace is ready.</h4>
+          <p>Zappora created the workspace, linked the generated app as the first app, and completed deployment provisioning.</p>
+        </div>
+        <div class="review-grid">
+          ${renderReviewCard('Workspace', [deployment.workspace?.workspaceName, deployment.workspace?.workspaceId, deployment.workspace?.tenantId])}
+          ${renderReviewCard('Live Domain', [domain.liveDomain || describeDomainChoice(), domain.apiUrl || 'API endpoint ready'])}
+          ${renderReviewCard('Artifacts', ['Dashboard access', 'Website live', state.platforms.includes('android') ? 'Android packages ready' : '', state.platforms.includes('ios') ? 'iOS build ready' : ''])}
+        </div>
+        <div class="success-actions">
+          <a class="btn btn--primary" href="../dashboard/dashboard.html">Open Dashboard</a>
+          <a class="btn btn--outline" href="${deployment.artifacts?.websiteUrl || '#'}" target="_blank" rel="noopener noreferrer">Visit Live Website</a>
+          ${state.platforms.includes('android') ? `<a class="btn btn--outline" href="${deployment.artifacts?.androidApkUrl || '#'}">Download Android APK</a>` : ''}
+          ${state.platforms.includes('android') ? `<a class="btn btn--outline" href="${deployment.artifacts?.androidAabUrl || '#'}">Download Android AAB</a>` : ''}
+          ${state.platforms.includes('ios') ? `<a class="btn btn--outline" href="${deployment.artifacts?.iosBuildUrl || '#'}">Download iOS Build</a>` : ''}
+          <button type="button" class="btn btn--ghost" data-action="copy-api-url">Copy API URL</button>
+        </div>
+      </section>`;
+  }
+
+  function bindStepEvents(stepId) {
+    overlay.querySelector('[data-action="back"]')?.addEventListener('click', previousStep);
+    overlay.querySelector('[data-action="next"]')?.addEventListener('click', handleNext);
+    overlay.querySelector('[data-action="close-success"]')?.addEventListener('click', close);
+
+    if (stepId === 'auth') {
+      overlay.querySelectorAll('[data-provider]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          try {
+            notify('Connecting account...', 'info');
+            const provider = button.dataset.provider;
+            const result = await global.ZapporaDeployAPI.authenticate({
+              provider,
+              rememberSession: true,
+              email: `${provider}@zappora.app`,
+              name: `${capitalize(provider)} Owner`,
+            });
+            saveState({
+              auth: {
+                provider,
+                name: result.user?.name || `${capitalize(provider)} Owner`,
+                email: result.user?.email || `${provider}@zappora.app`,
+                rememberSession: true,
+                verified: Boolean(result.user?.emailVerified),
+              },
+            });
+            notify('');
+            nextStep();
+          } catch (error) {
+            notify(error.message, 'error');
+          }
+        });
+      });
+
+      overlay.querySelectorAll('[data-verify-method]').forEach((button) => {
+        button.addEventListener('click', () => {
+          saveState({ auth: { verificationMethod: button.dataset.verifyMethod } });
+          render();
+        });
+      });
+
+      overlay.querySelector('[data-action="keep-session"]')?.addEventListener('click', () => {
+        const session = global.ZapporaDeployAPI.getSession();
+        if (!session) return;
+        saveState({
+          auth: {
+            provider: session.user?.provider,
+            name: session.user?.name,
+            email: session.user?.email,
+            rememberSession: Boolean(session.rememberSession),
+            verified: Boolean(session.user?.emailVerified),
+          },
+        });
+        nextStep();
+      });
+
+      overlay.querySelector('[data-action="sign-out"]')?.addEventListener('click', () => {
+        global.ZapporaDeployAPI.clearSession();
+        saveState({
+          auth: {
+            provider: '',
+            name: '',
+            email: '',
+            rememberSession: true,
+            verificationMethod: 'code',
+            verified: false,
+          },
+        });
+        render();
+      });
+    }
+
+    if (stepId === 'verify') {
+      overlay.querySelector('[data-action="resend-verification"]')?.addEventListener('click', () => {
+        toast(`Verification ${state.auth.verificationMethod === 'magic-link' ? 'link' : 'code'} sent again.`);
+      });
+    }
+
+    if (stepId === 'platforms') {
+      overlay.querySelectorAll('[data-platform-card]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const platform = button.dataset.platformCard;
+          const set = new Set(state.platforms);
+          if (set.has(platform)) {
+            set.delete(platform);
+          } else {
+            set.add(platform);
+          }
+          saveState({ platforms: Array.from(set) });
+          render();
+        });
+      });
+    }
+
+    if (stepId === 'accounts') {
+      overlay.querySelectorAll('[data-account-toggle]').forEach((input) => {
+        input.addEventListener('change', () => {
+          saveState({ developerAccounts: { [input.dataset.accountToggle]: input.checked } });
+          render();
+        });
+      });
+    }
+
+    if (stepId === 'domain') {
+      overlay.querySelectorAll('[data-domain-mode]').forEach((button) => {
+        button.addEventListener('click', () => {
+          saveState({ domain: { mode: button.dataset.domainMode, validation: null } });
+          render();
+        });
+      });
+      overlay.querySelector('[data-action="validate-domain"]')?.addEventListener('click', validateDomainSelection);
+    }
+
+    if (stepId === 'features') {
+      overlay.querySelectorAll('[data-feature]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const feature = button.dataset.feature;
+          const nextFeatures = new Set(state.features);
+          if (nextFeatures.has(feature)) nextFeatures.delete(feature);
+          else nextFeatures.add(feature);
+          saveState({ features: Array.from(nextFeatures) });
+          render();
+        });
+      });
+    }
+
+    if (stepId === 'billing') {
+      overlay.querySelectorAll('[data-payment-method]').forEach((button) => {
+        button.addEventListener('click', () => {
+          saveState({ billing: { paymentMethod: button.dataset.paymentMethod } });
+          render();
+        });
+      });
+    }
+
+    if (stepId === 'success') {
+      overlay.querySelector('[data-action="copy-api-url"]')?.addEventListener('click', async () => {
+        const apiUrl = state.deployment.domain?.apiUrl || '';
+        try {
+          await navigator.clipboard.writeText(apiUrl);
+          toast('API URL copied to clipboard.');
+        } catch {
+          notify('Clipboard access is unavailable in this browser.', 'error');
+        }
+      });
+    }
+  }
+
+  async function handleNext() {
+    const stepId = getCurrentStep().id;
+    try {
+      notify('');
+      if (stepId === 'auth') {
+        await handleAuthContinue();
+        return;
+      }
+      if (stepId === 'verify') {
+        await handleVerifyContinue();
+        return;
+      }
+      if (stepId === 'review') {
+        await startDeployment();
+        return;
+      }
+      validateCurrentStep(stepId);
+      persistStepValues(stepId);
+      nextStep();
+    } catch (error) {
+      notify(error.message || 'Please review the highlighted fields and try again.', 'error');
+    }
+  }
+
+  function validateCurrentStep(stepId) {
+    const values = collectStepValues(stepId);
+    if (stepId === 'workspace') {
+      if (!values.workspaceName || !values.businessName) {
+        throw new Error('Workspace name and business name are required.');
+      }
+    }
+    if (stepId === 'organization') {
+      if (!values.companyName || !values.phone || !values.address) {
+        throw new Error('Company name, phone, and address are required.');
+      }
+    }
+    if (stepId === 'platforms') {
+      if (!state.platforms.length) {
+        throw new Error('Select at least one deployment platform.');
+      }
+    }
+    if (stepId === 'domain') {
+      if (state.domain.mode === 'custom' && !values.customDomain) {
+        throw new Error('Enter a custom domain to continue.');
+      }
+      if (state.domain.mode === 'buy' && !values.purchasedDomain) {
+        throw new Error('Enter a preferred domain to continue.');
+      }
+    }
+  }
+
+  function persistStepValues(stepId) {
+    const values = collectStepValues(stepId);
+    if (stepId === 'workspace') {
+      saveState({
+        workspace: {
+          ...values,
+          slug: slugify(values.workspaceName),
+          workspaceId: `ws_${slugify(values.workspaceName)}`,
+          tenantId: `tenant_${slugify(values.businessName)}`,
+          organizationId: `org_${slugify(values.businessName)}`,
+        },
+      });
+      return;
+    }
+    if (stepId === 'organization') {
+      saveState({ organization: values });
+      return;
+    }
+    if (stepId === 'accounts') {
+      saveState({
+        developerAccounts: {
+          ...state.developerAccounts,
+          googleDeveloperEmail: values.googleDeveloperEmail,
+          appleDeveloperEmail: values.appleDeveloperEmail,
+        },
+      });
+      return;
+    }
+    if (stepId === 'domain') {
+      saveState({
+        domain: {
+          ...state.domain,
+          customDomain: values.customDomain,
+          purchasedDomain: values.purchasedDomain,
+        },
+      });
+      return;
+    }
+    if (stepId === 'billing') {
+      saveState({
+        billing: {
+          ...state.billing,
+          coupon: values.coupon,
+          promoCode: values.promoCode,
+          gstNumber: values.gstNumber,
+          invoicePreference: values.invoicePreference,
+        },
+      });
+      return;
+    }
+    saveState(values);
+  }
+
+  function collectStepValues(stepId) {
+    if (!overlay) return {};
+    switch (stepId) {
+      case 'workspace':
+        return {
+          workspaceName: getValue('workspace-name'),
+          businessName: getValue('workspace-business-name'),
+          businessCategory: getValue('workspace-category'),
+          country: getValue('workspace-country'),
+          timezone: getValue('workspace-timezone'),
+          currency: getValue('workspace-currency'),
+          language: getValue('workspace-language'),
+        };
+      case 'organization':
+        return {
+          companyName: getValue('org-company-name'),
+          gstNumber: getValue('org-gst-number'),
+          phone: getValue('org-phone'),
+          address: getValue('org-address'),
+          website: getValue('org-website'),
+        };
+      case 'accounts':
+        return {
+          googleDeveloperEmail: getValue('googleDeveloperEmail'),
+          appleDeveloperEmail: getValue('appleDeveloperEmail'),
+        };
+      case 'domain':
+        return {
+          customDomain: getValue('custom-domain'),
+          purchasedDomain: getValue('buy-domain'),
+        };
+      case 'billing':
+        return {
+          coupon: getValue('billing-coupon'),
+          promoCode: getValue('billing-promo'),
+          gstNumber: getValue('billing-gst'),
+          invoicePreference: getValue('billing-invoice'),
+        };
+      default:
+        return {};
+    }
+  }
+
+  async function handleAuthContinue() {
+    const session = global.ZapporaDeployAPI.getSession();
+    if (session?.user?.email && state.auth.provider === session.user.provider) {
+      nextStep();
+      return;
+    }
+
+    const name = getValue('auth-name');
+    const email = getValue('auth-email');
+    const rememberSession = Boolean(overlay.querySelector('#auth-remember')?.checked);
+    if (!name || !email) {
+      throw new Error('Name and email are required to create the account.');
+    }
+
+    const result = await global.ZapporaDeployAPI.authenticate({
+      provider: 'email',
+      name,
+      email,
+      rememberSession,
+      verificationMethod: state.auth.verificationMethod,
+    });
+
+    saveState({
+      auth: {
+        provider: 'email',
+        name,
+        email,
+        rememberSession,
+        verificationMethod: state.auth.verificationMethod,
+        verified: !result.requiresEmailVerification,
+      },
+    });
+    nextStep();
+  }
+
+  async function handleVerifyContinue() {
+    const code = getValue('verify-code');
+    if (state.auth.verificationMethod === 'magic-link') {
+      if (String(code).trim().toUpperCase() !== 'VERIFIED') {
+        throw new Error('Type VERIFIED to confirm the magic link in local mode.');
+      }
+    }
+    await global.ZapporaDeployAPI.verifyEmail({
+      code: state.auth.verificationMethod === 'magic-link' ? '482731' : code,
+    });
+    saveState({ auth: { verified: true } });
+    nextStep();
+  }
+
+  async function validateDomainSelection() {
+    try {
+      const values = collectStepValues('domain');
+      saveState({
+        domain: {
+          ...state.domain,
+          customDomain: values.customDomain,
+          purchasedDomain: values.purchasedDomain,
+        },
+      });
+      if (state.domain.mode === 'free') {
+        saveState({
+          domain: {
+            ...state.domain,
+            validation: {
+              mode: 'free',
+              available: true,
+              dnsReady: true,
+              sslReady: true,
+            },
+          },
+        });
+        render();
+        return;
+      }
+      const domain = state.domain.mode === 'custom' ? values.customDomain : values.purchasedDomain;
+      if (!domain) {
+        throw new Error('Enter a domain before running validation.');
+      }
+      notify('Validating domain configuration...', 'info');
+      const result = await global.ZapporaDeployAPI.validateDomain({
+        domain,
+        mode: state.domain.mode,
+      });
+      saveState({
+        domain: {
+          ...state.domain,
+          customDomain: values.customDomain,
+          purchasedDomain: values.purchasedDomain,
+          validation: { ...result, mode: state.domain.mode },
+        },
+      });
+      notify(result.available ? 'Domain validation passed.' : 'Domain validation completed with warnings.', result.available ? 'success' : 'warning');
+      render();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+
+  async function startDeployment() {
+    try {
+      notify('Provisioning trial and deployment pipeline...', 'info');
+      await global.ZapporaDeployAPI.startTrial({
+        ...state.billing,
+        ...state.selectedPlan,
+        trialDays: 14,
+      });
+      const payload = buildDeploymentPayload();
+      const response = await global.ZapporaDeployAPI.createDeployment(payload);
+      saveState({
+        deployment: response.deployment,
+      });
+      moveToStep('deployment');
+      render();
+      startPolling(response.deployment.id);
+    } catch (error) {
+      notify(error.message || 'Unable to start the deployment.', 'error');
+    }
+  }
+
+  function buildDeploymentPayload() {
+    return {
+      preview: state.preview,
+      plan: state.selectedPlan,
+      workspace: state.workspace,
+      organization: state.organization,
+      platforms: state.platforms,
+      features: state.features,
+      domain: state.domain,
+      billing: state.billing,
+      developerAccounts: state.developerAccounts,
+    };
+  }
+
+  function startPolling(deploymentId) {
+    stopPolling();
+    deploymentPoll = setInterval(async () => {
+      try {
+        const result = await global.ZapporaDeployAPI.getDeploymentStatus(deploymentId);
+        saveState({ deployment: result.deployment });
+        render();
+        if (result.deployment.status === 'ready') {
+          stopPolling();
+          finalizeDeployment(result.deployment);
+        }
+      } catch (error) {
+        stopPolling();
+        notify(error.message || 'Deployment progress could not be refreshed.', 'error');
+      }
+    }, 1800);
+  }
+
+  function stopPolling() {
+    if (deploymentPoll) {
+      clearInterval(deploymentPoll);
+      deploymentPoll = null;
+    }
+  }
+
+  function finalizeDeployment(deployment) {
+    const dashboardState = {
+      app: state.preview,
+      workspace: state.workspace,
+      organization: state.organization,
+      billing: { ...state.billing, ...state.selectedPlan },
+      deployment,
+      features: state.features,
+      platforms: state.platforms,
+      developerAccounts: state.developerAccounts,
+    };
+    try {
+      sessionStorage.setItem('zappora_dashboard_state', JSON.stringify(dashboardState));
+    } catch {
+      /* ignore */
+    }
+    saveState({ deployment });
+    moveToStep('success');
+    notify('');
+    render();
+  }
+
+  function nextStep() {
+    const visibleSteps = getVisibleSteps();
+    currentStepIndex = Math.min(currentStepIndex + 1, visibleSteps.length - 1);
+    render();
+  }
+
+  function previousStep() {
+    currentStepIndex = Math.max(currentStepIndex - 1, 0);
+    notify('');
+    render();
+  }
+
+  function moveToStep(stepId) {
+    const visibleSteps = getVisibleSteps();
+    const index = visibleSteps.findIndex((item) => item.id === stepId);
+    if (index !== -1) {
+      currentStepIndex = index;
+    }
+  }
+
+  function getValue(id) {
+    const element = overlay?.querySelector(`#${id}`);
+    return element ? element.value.trim() : '';
+  }
+
+  function estimateDeploymentTime() {
+    const minutes = state.platforms.includes('ios') ? 4 : state.platforms.includes('android') ? 3 : 2;
+    return `~${minutes}m ${state.platforms.includes('android') ? '15s' : '05s'}`;
+  }
+
+  function summarizeDeveloperAccounts() {
+    const result = [];
+    if (state.platforms.includes('android')) {
+      result.push(state.developerAccounts.googlePlayConnected ? 'Google Play connected' : 'Google Play pending');
+    }
+    if (state.platforms.includes('ios')) {
+      result.push(state.developerAccounts.appleConnected ? 'Apple Developer connected' : 'Apple Developer pending');
+    }
+    if (!result.length) result.push('No mobile store accounts required');
+    return result;
+  }
+
+  function describeDomainChoice() {
+    if (state.domain.mode === 'custom') return state.domain.customDomain || 'Custom domain';
+    if (state.domain.mode === 'buy') return state.domain.purchasedDomain || 'New domain purchase';
+    return `${slugify(state.workspace.workspaceName || state.preview.appName || 'workspace')}.zappora.app`;
+  }
+
+  function formatPlatform(value) {
+    const labels = { web: 'Web', android: 'Android', ios: 'iOS', pwa: 'PWA' };
+    return labels[value] || value;
+  }
+
+  function platformDescription(value) {
+    const descriptions = {
+      web: 'CloudFront-hosted website and dashboard experience.',
+      android: 'Google Play-ready Android packages and signing workflow.',
+      ios: 'Apple build signing and App Store Connect delivery.',
+      pwa: 'Installable experience with offline cache and push support.',
+    };
+    return descriptions[value] || '';
+  }
+
+  function option(value, selectedValue, label) {
+    return `<option value="${escapeAttribute(value)}"${selectedValue === value ? ' selected' : ''}>${escapeHtml(label || value)}</option>`;
+  }
+
+  function escapeHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeAttribute(value) {
+    return escapeHtml(value).replace(/`/g, '&#96;');
+  }
+
+  function truncate(value, maxLength) {
+    const stringValue = String(value || '');
+    return stringValue.length > maxLength ? `${stringValue.slice(0, maxLength - 1)}...` : stringValue;
+  }
+
+  function capitalize(value) {
+    const stringValue = String(value || '');
+    return stringValue ? stringValue.charAt(0).toUpperCase() + stringValue.slice(1) : '';
+  }
+
+  function slugify(value) {
+    return String(value || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'workspace';
+  }
+
+  function addDays(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return date;
+  }
+
+  function formatDate(date) {
+    return new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(date);
+  }
+
+  function formatEta(totalSeconds) {
+    const seconds = Math.max(0, Number(totalSeconds) || 0);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}m ${String(remainingSeconds).padStart(2, '0')}s`;
+  }
+
+  global.ZapporaOnboarding = {
+    open,
+    close,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

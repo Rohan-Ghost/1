@@ -318,6 +318,9 @@
     function deployPreview() {
 
     const previewUrl = storageGet("zappora_preview_url");
+    const appName = localStorage.getItem('zappora_app_name');
+    const prompt = localStorage.getItem('zappora_app_prompt');
+    const color = localStorage.getItem('zappora_app_color');
 
     if (!previewUrl) {
         alert("No Preview Found");
@@ -325,6 +328,19 @@
     }
 
     sessionStorage.setItem("deployment_preview", previewUrl);
+    sessionStorage.setItem("zappora_deployment_context", JSON.stringify({
+        previewUrl,
+        appName,
+        prompt,
+        color,
+        generatedCode: {
+            source: 'preview-workspace',
+            status: 'generated'
+        },
+        deploymentSettings: {
+            source: 'preview-workspace'
+        }
+    }));
 
     window.location.href = "deploy/deploy.html";
 }

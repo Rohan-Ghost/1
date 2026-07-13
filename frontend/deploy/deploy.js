@@ -18,8 +18,13 @@
       window.ZapporaBilling.setSelectedPlan(plan.id, platform);
     }
 
-    if (window.ZapporaCheckout) {
+    if (plan.id === 'enterprise' && window.ZapporaCheckout) {
       window.ZapporaCheckout.handlePlanSelect(plan, platform);
+      return;
+    }
+
+    if (window.ZapporaOnboarding) {
+      window.ZapporaOnboarding.open(plan, platform);
     }
   }
 

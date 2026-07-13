@@ -527,6 +527,22 @@ async function zapporaGenerate() {
         const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
         const jobId      = actualData.messageId || actualData.MessageId || actualData.jobId;
 
+        if (actualData.template) {
+            localStorage.setItem('zappora_selected_template', actualData.template);
+        }
+        if (actualData.assets) {
+            localStorage.setItem('zappora_generated_assets', JSON.stringify(actualData.assets));
+        }
+        if (actualData.generatedCode) {
+            localStorage.setItem('zappora_generated_code', JSON.stringify(actualData.generatedCode));
+        }
+        if (actualData.businessConfiguration) {
+            localStorage.setItem('zappora_business_config', JSON.stringify(actualData.businessConfiguration));
+        }
+        if (actualData.deploymentSettings) {
+            localStorage.setItem('zappora_deployment_settings', JSON.stringify(actualData.deploymentSettings));
+        }
+
         if (!jobId) throw new Error('No jobId returned from AWS.');
 
         localStorage.setItem('zappora_job_id', jobId);

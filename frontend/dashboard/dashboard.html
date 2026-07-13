@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zappora Dashboard</title>
+  <meta name="description" content="Manage apps, deployments, analytics, billing, domains, users, AI assistant, API keys, and settings from the Zappora dashboard.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <div class="dashboard-shell">
+    <aside class="dashboard-sidebar">
+      <a href="../index.html" class="dashboard-logo">zappora</a>
+      <nav class="dashboard-nav" aria-label="Dashboard navigation">
+        <a class="is-active" href="#apps">Apps</a>
+        <a href="#deployments">Deployments</a>
+        <a href="#analytics">Analytics</a>
+        <a href="#billing">Billing</a>
+        <a href="#domains">Domains</a>
+        <a href="#users">Users</a>
+        <a href="#assistant">AI Assistant</a>
+        <a href="#apikeys">API Keys</a>
+        <a href="#settings">Settings</a>
+      </nav>
+    </aside>
+    <main class="dashboard-main">
+      <header class="dashboard-header">
+        <div>
+          <p class="dashboard-header__eyebrow">Workspace Ready</p>
+          <h1 id="dashboard-workspace-title">Zappora Workspace</h1>
+        </div>
+        <div class="dashboard-header__actions">
+          <a class="btn btn--ghost" href="../deploy/deploy.html">Back to Pricing</a>
+          <a class="btn btn--primary" id="dashboard-live-link" href="#" target="_blank" rel="noopener noreferrer">Visit Live Website</a>
+        </div>
+      </header>
+
+      <section class="dashboard-hero" id="apps">
+        <div>
+          <span class="pill">First App Imported</span>
+          <h2 id="dashboard-app-title">Generated App</h2>
+          <p id="dashboard-app-copy">Your preview is now the first app inside this workspace.</p>
+        </div>
+        <div class="hero-stats">
+          <div><span>Plan</span><strong id="dashboard-plan">Growth</strong></div>
+          <div><span>Deployment</span><strong id="dashboard-status">Ready</strong></div>
+          <div><span>Live URL</span><strong id="dashboard-domain">workspace.zappora.app</strong></div>
+        </div>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="dashboard-card" id="deployments">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Deployments</p>
+              <h3>Latest deployment</h3>
+            </div>
+            <span class="dashboard-chip" id="dashboard-deploy-badge">Deploying</span>
+          </div>
+          <div id="dashboard-deployment-list" class="dashboard-list"></div>
+        </article>
+
+        <article class="dashboard-card" id="analytics">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Analytics</p>
+              <h3>Business signals</h3>
+            </div>
+          </div>
+          <div class="metric-grid">
+            <div><span>Visitors</span><strong>1,248</strong></div>
+            <div><span>Conversions</span><strong>8.2%</strong></div>
+            <div><span>Bookings</span><strong>94</strong></div>
+            <div><span>Revenue Trend</span><strong>+18%</strong></div>
+          </div>
+        </article>
+
+        <article class="dashboard-card" id="billing">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Billing</p>
+              <h3>Trial and subscription</h3>
+            </div>
+          </div>
+          <div id="dashboard-billing-list" class="dashboard-list"></div>
+        </article>
+
+        <article class="dashboard-card" id="domains">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Domains</p>
+              <h3>Connected domain</h3>
+            </div>
+          </div>
+          <div id="dashboard-domain-list" class="dashboard-list"></div>
+        </article>
+
+        <article class="dashboard-card" id="users">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Users</p>
+              <h3>Workspace access</h3>
+            </div>
+          </div>
+          <div id="dashboard-users-list" class="dashboard-list"></div>
+        </article>
+
+        <article class="dashboard-card" id="assistant">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">AI Assistant</p>
+              <h3>Suggested next actions</h3>
+            </div>
+          </div>
+          <ul class="suggestion-list">
+            <li>Generate launch copy for your production website.</li>
+            <li>Create onboarding emails for new customers.</li>
+            <li>Draft push notification campaigns for the first week.</li>
+          </ul>
+        </article>
+
+        <article class="dashboard-card" id="apikeys">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">API Keys</p>
+              <h3>Integration credentials</h3>
+            </div>
+          </div>
+          <div class="dashboard-list">
+            <div><span>Public Key</span><strong id="dashboard-public-key">zp_pk_live_******</strong></div>
+            <div><span>Secret Key</span><strong id="dashboard-secret-key">zp_sk_live_******</strong></div>
+          </div>
+        </article>
+
+        <article class="dashboard-card" id="settings">
+          <div class="dashboard-card__header">
+            <div>
+              <p class="dashboard-card__eyebrow">Settings</p>
+              <h3>Workspace controls</h3>
+            </div>
+          </div>
+          <div id="dashboard-settings-list" class="dashboard-list"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
