@@ -316,10 +316,18 @@
        DEPLOY
     ───────────────────────────────────────────── */
     function deployPreview() {
-        const previewUrl = storageGet("zappora_preview_url");
-        if (!previewUrl) { alert("No preview found"); return; }
-        alert("Deploy workflow coming next");
+
+    const previewUrl = storageGet("zappora_preview_url");
+
+    if (!previewUrl) {
+        alert("No Preview Found");
+        return;
     }
+
+    sessionStorage.setItem("deployment_preview", previewUrl);
+
+    window.location.href = "deploy/deploy.html";
+}
 
     /* ─────────────────────────────────────────────
        LOAD IFRAME

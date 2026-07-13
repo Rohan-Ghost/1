@@ -1,0 +1,79 @@
+/**
+ * Zappora Deploy Page — entry point.
+ */
+(function () {
+  'use strict';
+
+  function toggleMobileNav() {
+    const nav = document.getElementById('mobile-nav');
+    const btn = document.getElementById('mobile-menu-btn');
+    if (!nav || !btn) return;
+
+    const isOpen = nav.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  function handlePlanSelect(plan, platform) {
+    if (window.ZapporaBilling) {
+      window.ZapporaBilling.setSelectedPlan(plan.id, platform);
+    }
+
+    if (window.ZapporaCheckout) {
+      window.ZapporaCheckout.handlePlanSelect(plan, platform);
+    }
+  }
+
+  function handleCheckoutComplete(payload) {
+    if (window.ZapporaBilling) {
+      window.ZapporaBilling.setSelectedPlan(payload.planId, payload.platform);
+    }
+
+    const previewUrl = window.ZapporaDeployment?.getPreviewUrl();
+    if (previewUrl && window.ZapporaDeployAPI) {
+      window.ZapporaDeployAPI.createDeployment({
+        previewUrl,
+        planId: payload.planId,
+        email: payload.email,
+        business: payload.business,
+      }).catch(() => {});
+    }
+  }
+
+  function init() {
+    const pricingRoot = document.getElementById('pricing-root');
+    const mainEl = document.querySelector('main');
+
+    if (window.ZapporaDeployment && mainEl) {
+      window.ZapporaDeployment.mount(mainEl);
+    }
+
+    if (window.ZapporaCheckout) {
+      window.ZapporaCheckout.init({ onComplete: handleCheckoutComplete });
+    }
+
+    if (window.ZapporaPricing && pricingRoot) {
+      window.ZapporaPricing.mount(pricingRoot, {
+        defaultPlatform: 'all',
+        onPlanSelect: handlePlanSelect,
+      });
+    }
+
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    if (menuBtn) {
+      menuBtn.addEventListener('click', toggleMobileNav);
+    }
+
+    document.querySelectorAll('.mobile-nav a').forEach((link) => {
+      link.addEventListener('click', () => {
+        document.getElementById('mobile-nav')?.classList.remove('is-open');
+        document.getElementById('mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
