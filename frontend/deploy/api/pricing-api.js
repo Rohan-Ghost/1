@@ -21,7 +21,7 @@
       currency: 'INR',
       priceLabel: '₹1,499',
       period: '/month',
-      cta: 'Start 14-Day Free Trial',
+      cta: 'Get Started',
       ctaVariant: 'primary',
       icon: 'rocket',
       features: [
@@ -48,7 +48,7 @@
       currency: 'INR',
       priceLabel: '₹2,499',
       period: '/month',
-      cta: 'Start 14-Day Free Trial',
+      cta: 'Get Started',
       ctaVariant: 'primary',
       icon: 'star',
       popular: true,
@@ -76,7 +76,7 @@
       currency: 'INR',
       priceLabel: '₹4,999',
       period: '/month',
-      cta: 'Start 14-Day Free Trial',
+      cta: 'Get Started',
       ctaVariant: 'outline',
       icon: 'chart',
       featuresIntro: 'Everything in Growth, plus:',
@@ -145,25 +145,7 @@
     ],
   };
 
-  const TRUST_ITEMS = [
-    {
-      id: 'trial',
-      title: '14-Day Free Trial',
-      subtitle: 'No credit card required',
-      icon: 'shield-check',
-    },
-    {
-      id: 'upgrade',
-      title: 'Easy Upgrade',
-      subtitle: 'Upgrade, downgrade or cancel anytime',
-      icon: 'trending',
-    },
-    {
-      id: 'guarantee',
-      title: '30-Day Money Back Guarantee',
-      subtitle: 'Not satisfied? Get a full refund within 30 days.',
-      icon: 'badge',
-    },
+  const BOTTOM_BENEFITS = [
     {
       id: 'smb',
       title: 'Built for SMBs',
@@ -204,20 +186,20 @@
     return { ...PLATFORM_CHARGES, stores: PLATFORM_CHARGES.stores.slice(), notes: PLATFORM_CHARGES.notes.slice() };
   }
 
-  function getTrustItems() {
-    return TRUST_ITEMS.slice();
+  function getBottomBenefits() {
+    return BOTTOM_BENEFITS.slice();
   }
 
   global.ZapporaPricingAPI = {
     PLANS,
     PLATFORMS,
     PLATFORM_CHARGES,
-    TRUST_ITEMS,
+    BOTTOM_BENEFITS,
     getPlans,
     getPlanById,
     getPlatforms,
     getPlatformCharges,
-    getTrustItems,
+    getBottomBenefits,
     formatPrice,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -132,23 +132,16 @@
       </section>`;
   }
 
-  function renderTrustBar(items) {
-    const cards = items
-      .map(
-        (item) => `
-      <div class="trust-item">
-        ${icon(item.icon, 'trust-item__icon')}
-        <p class="trust-item__title">${item.title}</p>
-        <p class="trust-item__subtitle">${item.subtitle}</p>
-      </div>`
-      )
-      .join('');
-
+  function renderBottomBenefits(items) {
     return `
-      <section class="trust-bar" aria-label="Trust and guarantees">
-        <div class="container">
-          <div class="trust-bar__grid">${cards}</div>
-          <p class="trust-bar__footnote">*Publishing Android &amp; iOS apps requires developer accounts with Google &amp; Apple.</p>
+      <section class="bottom-benefits" aria-label="Why choose Zappora">
+        <div class="container bottom-benefits__grid">
+          ${items.map((item) => `
+            <article class="bottom-benefit">
+              ${icon(item.icon, 'bottom-benefit__icon')}
+              <h2 class="bottom-benefit__title">${item.title}</h2>
+              <p class="bottom-benefit__copy">${item.subtitle}</p>
+            </article>`).join('')}
         </div>
       </section>`;
   }
@@ -232,14 +225,14 @@
     activePlatform = options?.defaultPlatform || 'all';
 
     const charges = global.ZapporaPricingAPI.getPlatformCharges();
-    const trust = global.ZapporaPricingAPI.getTrustItems();
+    const bottomBenefits = global.ZapporaPricingAPI.getBottomBenefits();
 
     container.innerHTML = `
       <div class="pricing-page">
         ${renderHero()}
         ${renderPlansGrid()}
         ${renderPlatformCharges(charges)}
-        ${renderTrustBar(trust)}
+        ${renderBottomBenefits(bottomBenefits)}
       </div>`;
 
     bindEvents(container);
