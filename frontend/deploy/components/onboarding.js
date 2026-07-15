@@ -407,8 +407,6 @@
   function renderAuthStep() {
     const providers = [
       { id: 'google', label: 'Continue with Google', badge: 'OAuth' },
-      { id: 'microsoft', label: 'Continue with Microsoft', badge: 'OAuth' },
-      { id: 'github', label: 'Continue with GitHub', badge: 'OAuth' },
     ];
     const session = global.ZapporaDeployAPI?.getSession();
 
@@ -419,7 +417,7 @@
             <p class="section-eyebrow">Step 1</p>
             <h4>Sign in to continue your deployment</h4>
           </div>
-          <p class="section-copy">OAuth providers, refresh-token backed sessions, and remembered sign-in are supported. Email sign-up requires verification before continuing.</p>
+          <p class="section-copy">Continue with Google or use email verification to securely finish your deployment setup.</p>
         </div>
         ${session ? `
           <div class="session-card">
