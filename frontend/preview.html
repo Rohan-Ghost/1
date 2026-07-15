@@ -21,11 +21,15 @@
             color: #c9d1d9;
         }
 
+        body { display: flex; flex-direction: column; }
+
+        #app-header { flex: 0 0 auto; width: 100%; }
+
         .workspace {
             display: flex;
             flex-direction: column;
             width: 100vw;
-            height: 100vh;
+            height: calc(100vh - 68px);
             overflow: hidden;
         }
 
@@ -128,9 +132,11 @@
         .ide-action-btn:hover { background: #21262d; color: #c9d1d9; border-color: #30363d; }
         .ide-action-btn.danger:hover { background: #3d1010; color: #f85149; border-color: #6e1a1a; }
     </style>
+    <link rel="stylesheet" href="components/app-header.css">
 </head>
 <body>
 
+<header id="app-header"></header>
 <div class="workspace">
 
     <div class="ide-header">
@@ -532,6 +538,7 @@
             showNoContext();
         }
     });
-</script>
+ </script>
+<script type="module" src="components/app-header-loader.js"></script>
 </body>
 </html>

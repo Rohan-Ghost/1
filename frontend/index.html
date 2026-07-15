@@ -122,6 +122,11 @@
         }
         @media (max-width: 768px) { .carousel-item { width: 160px; height: 320px; border-radius: 18px; } }
     </style>
+
+    <link rel="stylesheet"
+     href="components/website-header.css">
+
+
 </head>
 <body class="bg-off-white">
 <div class="relative overflow-hidden">
@@ -133,32 +138,7 @@
     <div id="smooth-wrapper">
     <div id="smooth-content">
 
-    <header class="fixed top-0 left-0 right-0 z-50 py-4 bg-white shadow-md">
-        <div class="container mx-auto max-w-7xl px-6 flex justify-between items-center">
-            <a href="#" class="flex items-center space-x-2 anim-reveal" aria-label="Zappora Homepage">
-                <img src="logo.png" alt="Zappora Logo" class="h-10 w-auto max-w-40 object-contain"
-                     onerror="this.onerror=null; this.src='https://placehold.co/160x40/8a3293/FFFFFF?text=Zappora'; this.classList.add('w-auto','h-10')">
-            </a>
-            <nav class="hidden md:flex items-center space-x-8">
-                <a href="#why"      class="link-underline text-muted-black anim-reveal">Why Zappora?</a>
-                <a href="#how"      class="link-underline text-muted-black anim-reveal" style="transition-delay:.1s">How It Works</a>
-                <a href="#features" class="link-underline text-muted-black anim-reveal" style="transition-delay:.2s">Features</a>
-            </nav>
-            <div>
-                <div id="loggedOutState" class="flex items-center space-x-3 anim-reveal">
-                    <button onclick="openModal('loginModal')" class="hidden md:block px-5 py-2.5 rounded-full text-muted-black font-medium hover:bg-gray-100 transition-colors">Log In</button>
-                    <button onclick="openModal('signupModal')" class="btn-primary py-2.5 px-6 rounded-full text-white font-semibold shadow-lg">Sign Up</button>
-                </div>
-                <div id="loggedInState" class="hidden items-center space-x-3 anim-reveal relative">
-                    <button id="userMenuBtn" class="w-10 h-10 rounded-full bg-gradient-to-br from-[#8a3293] to-[#473091] text-white font-semibold flex items-center justify-center shadow-md border-2 border-white hover:scale-105 transition-transform z-10 cursor-pointer">U</button>
-                    <div id="userMenu" class="hidden absolute top-12 right-0 bg-white text-black rounded-xl shadow-xl w-48 py-1 border border-gray-100 z-50">
-                        <div class="px-4 py-2 border-b border-gray-50 text-xs text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap font-mono" id="userEmailDisplay">Logged In</div>
-                        <button onclick="logout()" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50 transition-colors font-medium">Log Out</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
+    <header id="website-header"></header>
 
     <main>
         <section class="relative min-h-[900px] pt-[76px] flex flex-col items-center justify-center text-center text-white overflow-hidden pb-12">
@@ -717,5 +697,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
+
+<script
+type="module"
+src="components/website-header-loader.js">
+</script>
+
 </body>
 </html>

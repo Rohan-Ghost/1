@@ -21,43 +21,14 @@
 
   <link rel="stylesheet" href="deploy.css">
   <link rel="stylesheet" href="components/pricing.css">
+
+  <link rel="stylesheet"
+   href="../components/website-header.css">
+
 </head>
 <body>
 
-  <header class="site-header" role="banner">
-    <div class="container site-header__inner">
-      <a href="../index.html" class="site-logo" aria-label="Zappora homepage">
-        <img src="../logo.png" alt="" width="140" height="36" hidden
-             onerror="this.hidden=true">
-        <span class="site-logo__text">zappora</span>
-      </a>
-
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="../index.html#why">Why Zappora?</a>
-        <a href="../index.html#how">How It Works</a>
-        <a href="../index.html#features">Features</a>
-        <a href="deploy.html" class="is-active" aria-current="page">Pricing</a>
-      </nav>
-
-      <div class="site-header__actions">
-        <a href="../index.html" class="btn btn--ghost">Log in</a>
-        <a href="../index.html" class="btn btn--primary">Sign up</a>
-        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation">
-      <a href="../index.html#why">Why Zappora?</a>
-      <a href="../index.html#how">How It Works</a>
-      <a href="../index.html#features">Features</a>
-      <a href="deploy.html" class="is-active" aria-current="page">Pricing</a>
-      <a href="../index.html">Log in</a>
-    </nav>
-  </header>
+  <header id="website-header"></header>
 
   <main id="main-content">
     <div id="pricing-root" aria-live="polite"></div>
@@ -124,5 +95,12 @@
     ]
   }
   </script>
+
+  <script
+   type="module"
+   src="../components/website-header-loader.js">
+  </script>
+
+
 </body>
 </html>

@@ -115,13 +115,11 @@
       transform: translateY(0);
     }
   </style>
+  <link rel="stylesheet" href="components/website-header.css">
 </head>
-<body>
+<body class="zappora-early-access">
 
-  <div class="absolute top-6 right-6 flex gap-3 z-10">
-    <button onclick="openModal('loginModal')" class="nav-btn">Log In</button>
-    <button onclick="openModal('signupModal')" class="nav-btn bg-white text-purple-900 border-none hover:bg-gray-200">Sign Up</button>
-  </div>
+  <header id="website-header"></header>
 
   <main class="card text-center">
     <img src="zappora.png" alt="Zappora Logo" class="w-16 h-16 mx-auto mb-4 rounded-xl object-contain" onerror="this.style.display='none'" />
@@ -223,6 +221,6 @@
       e.target.reset();
     });
   </script>
-
+  <script type="module" src="components/website-header-loader.js"></script>
 </body>
 </html>
