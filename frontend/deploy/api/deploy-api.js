@@ -6,8 +6,6 @@
   'use strict';
 
   const API_BASE = '/api/v1';
-  const AUTH_STORAGE_KEY = 'zappora_deploy_auth';
-  const SESSION_STORAGE_KEY = 'zappora_deploy_session';
   const ONBOARDING_STORAGE_KEY = 'zappora_onboarding_state';
   const DEPLOYMENTS_STORAGE_KEY = 'zappora_deployments';
   const CONTACT_STORAGE_KEY = 'zappora_contact_sales';
@@ -77,12 +75,6 @@
       .slice(0, 50);
   }
 
-  function buildToken(payload) {
-    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const body = btoa(JSON.stringify(payload));
-    return `${header}.${body}.zappora`;
-  }
-
   function parseBody(options) {
     try {
       return options?.body ? JSON.parse(options.body) : {};
@@ -99,25 +91,6 @@
       email: 'Email',
     };
     return map[provider] || 'Account';
-  }
-
-  function getSession() {
-    const sessionScoped = safeRead(sessionStorage, SESSION_STORAGE_KEY, null);
-    return sessionScoped || safeRead(localStorage, AUTH_STORAGE_KEY, null);
-  }
-
-  function persistSession(session, remember) {
-    safeWrite(sessionStorage, SESSION_STORAGE_KEY, session);
-    if (remember) {
-      safeWrite(localStorage, AUTH_STORAGE_KEY, session);
-    } else {
-      safeRemove(localStorage, AUTH_STORAGE_KEY);
-    }
-  }
-
-  function clearSession() {
-    safeRemove(sessionStorage, SESSION_STORAGE_KEY);
-    safeRemove(localStorage, AUTH_STORAGE_KEY);
   }
 
   function getOnboardingState() {
@@ -161,16 +134,11 @@
 
   async function request(path, options) {
     const url = `${API_BASE}${path}`;
-    const session = getSession();
     const headers = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       ...(options?.headers || {}),
     };
-
-    if (session?.accessToken) {
-      headers.Authorization = `Bearer ${session.accessToken}`;
-    }
 
     try {
       const res = await fetch(url, {
@@ -190,27 +158,6 @@
       }
       throw err;
     }
-  }
-
-  function authenticate(payload) {
-    return request('/auth/session', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  function verifyEmail(payload) {
-    return request('/auth/verify-email', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
-  function refreshSession(payload) {
-    return request('/auth/refresh', {
-      method: 'POST',
-      body: JSON.stringify(payload || {}),
-    });
   }
 
   function validateDomain(payload) {
@@ -338,80 +285,6 @@
     return new Promise((resolve, reject) => {
       setTimeout(() => {
         try {
-          if (path === '/auth/session') {
-            const email = String(body.email || `${body.provider || 'user'}@zappora.app`).toLowerCase();
-            const remember = body.rememberSession !== false;
-            const emailVerified = body.provider !== 'email';
-            const user = {
-              id: randomId('user'),
-              name: body.name || email.split('@')[0].replace(/[._-]/g, ' '),
-              email,
-              provider: body.provider || 'email',
-              emailVerified,
-              avatarUrl: '',
-            };
-            const session = {
-              accessToken: buildToken({ sub: user.id, email, provider: user.provider, type: 'access' }),
-              refreshToken: buildToken({ sub: user.id, email, provider: user.provider, type: 'refresh' }),
-              expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-              refreshedAt: nowIso(),
-              rememberSession: remember,
-              user,
-            };
-            persistSession(session, remember);
-            return resolve({
-              success: true,
-              simulated: true,
-              user,
-              session,
-              requiresEmailVerification: !emailVerified,
-              verification: emailVerified
-                ? null
-                : {
-                    method: body.verificationMethod || 'code',
-                    destination: email,
-                    codeHint: '482731',
-                    expiresInSeconds: 600,
-                  },
-            });
-          }
-
-          if (path === '/auth/verify-email') {
-            const session = getSession();
-            if (!session) {
-              throw new Error('No active session to verify.');
-            }
-            if (body.code && String(body.code) !== '482731') {
-              throw new Error('Invalid verification code.');
-            }
-            const nextSession = deepMerge(session, {
-              user: { emailVerified: true },
-              verifiedAt: nowIso(),
-            });
-            persistSession(nextSession, nextSession.rememberSession);
-            return resolve({ success: true, simulated: true, session: nextSession, verified: true });
-          }
-
-          if (path === '/auth/refresh') {
-            const session = getSession();
-            if (!session?.refreshToken) {
-              throw new Error('Refresh token missing.');
-            }
-            const refreshed = {
-              ...session,
-              accessToken: buildToken({
-                sub: session.user?.id,
-                email: session.user?.email,
-                provider: session.user?.provider,
-                type: 'access',
-              }),
-              refreshedAt: nowIso(),
-              expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-            };
-            persistSession(refreshed, refreshed.rememberSession);
-            return resolve({ success: true, simulated: true, session: refreshed });
-          }
-
           if (path === '/domains/validate') {
             const domain = String(body.domain || '').trim().toLowerCase();
             const validFormat = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain);
@@ -534,17 +407,12 @@
     TIMEZONES,
     CURRENCIES,
     LANGUAGES,
-    authenticate,
-    verifyEmail,
-    refreshSession,
     validateDomain,
     saveOnboarding,
     startTrial,
     contactSales,
     createDeployment,
     getDeploymentStatus,
-    getSession,
-    clearSession,
     getOnboardingState,
     saveOnboardingState,
     clearOnboardingState,

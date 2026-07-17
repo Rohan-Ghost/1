@@ -1,3 +1,5 @@
+import { AuthService } from '../../components/auth/auth-service.js';
+
 /**
  * Zappora Onboarding — premium multi-step deployment onboarding flow.
  */
@@ -160,7 +162,7 @@
   function createInitialState(plan, platform) {
     const preview = global.ZapporaDeployment?.persistPreviewContext(global.ZapporaDeployment.getPreviewContext()) || {};
     const persisted = readRuntimeState();
-    const session = global.ZapporaDeployAPI?.getSession() || null;
+    const session = AuthService.getCurrentUser();
     const planSummary = plan ? {
       planId: plan.id,
       planName: plan.name,
@@ -175,12 +177,12 @@
       selectedPlan: planSummary,
       preview,
       auth: {
-        provider: session?.user?.provider || '',
-        name: session?.user?.name || '',
-        email: session?.user?.email || '',
+        provider: session ? 'cognito' : '',
+        name: session?.name || '',
+        email: session?.email || '',
         rememberSession: true,
         verificationMethod: 'code',
-        verified: Boolean(session?.user?.emailVerified),
+        verified: Boolean(session),
       },
       workspace: {
         workspaceName: preview.appName || '',
@@ -408,7 +410,7 @@
     const providers = [
       { id: 'google', label: 'Continue with Google', badge: 'OAuth' },
     ];
-    const session = global.ZapporaDeployAPI?.getSession();
+    const session = AuthService.getCurrentUser();
 
     return `
       <section class="onboarding-section">
@@ -422,7 +424,7 @@
         ${session ? `
           <div class="session-card">
             <p class="session-card__eyebrow">Active session</p>
-            <h5>${escapeHtml(session.user?.name || session.user?.email || 'Signed in user')}</h5>
+            <h5>${escapeHtml(session.name || session.email || 'Signed in user')}</h5>
             <p>${escapeHtml(session.user?.email || '')} · ${escapeHtml(capitalize(session.user?.provider || 'account'))}</p>
             <div class="session-card__actions">
               <button type="button" class="btn btn--outline btn--sm" data-action="keep-session">Continue as current user</button>
@@ -441,10 +443,6 @@
             <div>
               <p class="section-eyebrow">Email Sign Up</p>
               <h5>Continue with email</h5>
-            </div>
-            <div class="segmented" role="group" aria-label="Verification method">
-              <button type="button" class="segmented__item${state.auth.verificationMethod === 'code' ? ' is-active' : ''}" data-verify-method="code">Code</button>
-              <button type="button" class="segmented__item${state.auth.verificationMethod === 'magic-link' ? ' is-active' : ''}" data-verify-method="magic-link">Magic Link</button>
             </div>
           </div>
           <div class="form-grid form-grid--two">
@@ -477,16 +475,16 @@
           <p class="section-copy">Unverified email accounts cannot create workspaces, subscriptions, or deploy resources.</p>
         </div>
         <div class="verification-card">
-          <p class="verification-card__title">${state.auth.verificationMethod === 'magic-link' ? 'Magic link sent' : 'Verification code sent'}</p>
-          <p class="verification-card__copy">We sent a ${state.auth.verificationMethod === 'magic-link' ? 'sign-in link' : '6-digit code'} to <strong>${escapeHtml(state.auth.email)}</strong>.</p>
+          <p class="verification-card__title">Verification code sent</p>
+          <p class="verification-card__copy">We sent a verification code to <strong>${escapeHtml(state.auth.email)}</strong>.</p>
           <div class="form-grid form-grid--two">
             <label class="field">
-              <span>Verification ${state.auth.verificationMethod === 'magic-link' ? 'Status' : 'Code'}</span>
-              <input class="form-input" id="verify-code" type="text" inputmode="numeric" placeholder="${state.auth.verificationMethod === 'magic-link' ? 'Type VERIFIED to continue' : '482731'}">
+              <span>Verification code</span>
+              <input class="form-input" id="verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter the code from your email">
             </label>
             <div class="verification-card__note">
-              <span class="pill">Demo mode</span>
-              <p>${state.auth.verificationMethod === 'magic-link' ? 'Enter VERIFIED to simulate a confirmed email link.' : 'Use 482731 to simulate email verification in local mode.'}</p>
+              <span class="pill">Email verification</span>
+              <p>Enter the code sent by Amazon Cognito. Codes expire after a short time for your security.</p>
             </div>
           </div>
           <button type="button" class="btn btn--outline btn--sm" data-action="resend-verification">Resend verification</button>
@@ -907,25 +905,7 @@
       overlay.querySelectorAll('[data-provider]').forEach((button) => {
         button.addEventListener('click', async () => {
           try {
-            notify('Connecting account...', 'info');
-            const provider = button.dataset.provider;
-            const result = await global.ZapporaDeployAPI.authenticate({
-              provider,
-              rememberSession: true,
-              email: `${provider}@zappora.app`,
-              name: `${capitalize(provider)} Owner`,
-            });
-            saveState({
-              auth: {
-                provider,
-                name: result.user?.name || `${capitalize(provider)} Owner`,
-                email: result.user?.email || `${provider}@zappora.app`,
-                rememberSession: true,
-                verified: Boolean(result.user?.emailVerified),
-              },
-            });
-            notify('');
-            nextStep();
+            await AuthService.loginWithGoogle(Boolean(overlay.querySelector('#auth-remember')?.checked));
           } catch (error) {
             notify(error.message, 'error');
           }
@@ -940,22 +920,22 @@
       });
 
       overlay.querySelector('[data-action="keep-session"]')?.addEventListener('click', () => {
-        const session = global.ZapporaDeployAPI.getSession();
+        const session = AuthService.getCurrentUser();
         if (!session) return;
         saveState({
           auth: {
-            provider: session.user?.provider,
-            name: session.user?.name,
-            email: session.user?.email,
-            rememberSession: Boolean(session.rememberSession),
-            verified: Boolean(session.user?.emailVerified),
+            provider: 'cognito',
+            name: session.name,
+            email: session.email,
+            rememberSession: true,
+            verified: true,
           },
         });
         nextStep();
       });
 
       overlay.querySelector('[data-action="sign-out"]')?.addEventListener('click', () => {
-        global.ZapporaDeployAPI.clearSession();
+        AuthService.logout();
         saveState({
           auth: {
             provider: '',
@@ -971,8 +951,8 @@
     }
 
     if (stepId === 'verify') {
-      overlay.querySelector('[data-action="resend-verification"]')?.addEventListener('click', () => {
-        toast(`Verification ${state.auth.verificationMethod === 'magic-link' ? 'link' : 'code'} sent again.`);
+      overlay.querySelector('[data-action="resend-verification"]')?.addEventListener('click', async () => {
+        try { await AuthService.resendVerificationCode(state.auth.email); toast('A new verification code was sent.'); } catch (error) { notify(error.message, 'error'); }
       });
     }
 
@@ -1194,26 +1174,20 @@
   }
 
   async function handleAuthContinue() {
-    const session = global.ZapporaDeployAPI.getSession();
-    if (session?.user?.email && state.auth.provider === session.user.provider) {
+    const session = AuthService.getCurrentUser();
+    if (session?.email) {
       nextStep();
       return;
     }
 
     const name = getValue('auth-name');
     const email = getValue('auth-email');
+    const password = getValue('auth-password');
     const rememberSession = Boolean(overlay.querySelector('#auth-remember')?.checked);
-    if (!name || !email) {
-      throw new Error('Name and email are required to create the account.');
+    if (!name || !email || !password) {
+      throw new Error('Name, email, and password are required.');
     }
-
-    const result = await global.ZapporaDeployAPI.authenticate({
-      provider: 'email',
-      name,
-      email,
-      rememberSession,
-      verificationMethod: state.auth.verificationMethod,
-    });
+    await AuthService.signup(email, password, name);
 
     saveState({
       auth: {
@@ -1222,7 +1196,7 @@
         email,
         rememberSession,
         verificationMethod: state.auth.verificationMethod,
-        verified: !result.requiresEmailVerification,
+        verified: false,
       },
     });
     nextStep();
@@ -1230,14 +1204,8 @@
 
   async function handleVerifyContinue() {
     const code = getValue('verify-code');
-    if (state.auth.verificationMethod === 'magic-link') {
-      if (String(code).trim().toUpperCase() !== 'VERIFIED') {
-        throw new Error('Type VERIFIED to confirm the magic link in local mode.');
-      }
-    }
-    await global.ZapporaDeployAPI.verifyEmail({
-      code: state.auth.verificationMethod === 'magic-link' ? '482731' : code,
-    });
+    if (!code) throw new Error('Enter the verification code from your email.');
+    await AuthService.confirmSignup(state.auth.email, code);
     saveState({ auth: { verified: true } });
     nextStep();
   }
