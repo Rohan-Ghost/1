@@ -21,7 +21,43 @@ import { AuthService } from '../../components/auth/auth-service.js';
     'Push Notifications',
     'Role Management',
   ];
-  const PAYMENT_METHODS = ['Stripe', 'Razorpay', 'UPI', 'Google Pay', 'Apple Pay', 'Cards'];
+  const PAYMENT_METHODS = [
+    {
+      id: 'UPI',
+      title: 'UPI',
+      copy: 'Pay with any UPI app, QR, or VPA.',
+      options: ['PhonePe', 'Google Pay', 'Paytm', 'BHIM'],
+      logos: ['UPI', 'GPay', 'PhonePe', 'Paytm'],
+    },
+    {
+      id: 'Debit Card',
+      title: 'Debit Card',
+      copy: 'Visa, Mastercard, RuPay, and Maestro.',
+      options: ['Visa', 'Mastercard', 'RuPay', 'Maestro'],
+      logos: ['Visa', 'Mastercard', 'RuPay', 'Maestro'],
+    },
+    {
+      id: 'Credit Card',
+      title: 'Credit Card',
+      copy: 'Domestic and international credit cards.',
+      options: ['Visa', 'Mastercard', 'Amex', 'Diners'],
+      logos: ['Visa', 'Mastercard', 'Amex', 'Diners'],
+    },
+    {
+      id: 'Wallets',
+      title: 'Wallets',
+      copy: 'Popular mobile wallets through Razorpay.',
+      options: ['Paytm', 'Amazon Pay', 'Mobikwik', 'Freecharge'],
+      logos: ['Paytm', 'Amazon Pay', 'Mobikwik', 'Freecharge'],
+    },
+    {
+      id: 'Net Banking',
+      title: 'Net Banking',
+      copy: 'Major Indian banks and corporate banking.',
+      options: ['HDFC', 'ICICI', 'SBI', 'Axis'],
+      logos: ['HDFC', 'ICICI', 'SBI', 'Axis'],
+    },
+  ];
   const BUSINESS_CATEGORIES = [
     'Beauty & Wellness',
     'Food & Beverage',
@@ -31,6 +67,33 @@ import { AuthService } from '../../components/auth/auth-service.js';
     'Retail',
     'Education',
     'Real Estate',
+  ];
+  const DOMAIN_SELLERS = [
+    {
+      name: 'GoDaddy',
+      url: 'https://www.godaddy.com/domains',
+      copy: 'Search and register domains with GoDaddy.',
+    },
+    {
+      name: 'Namecheap',
+      url: 'https://www.namecheap.com/domains/domain-name-search/',
+      copy: 'Find available domains through Namecheap.',
+    },
+    {
+      name: 'Squarespace Domains',
+      url: 'https://domains.squarespace.com/',
+      copy: 'Search and buy domains with Squarespace.',
+    },
+    {
+      name: 'Cloudflare Registrar',
+      url: 'https://dash.cloudflare.com/?to=/:account/domains/register',
+      copy: 'Register domains from your Cloudflare account.',
+    },
+    {
+      name: 'Dynadot',
+      url: 'https://www.dynadot.com/domain/search',
+      copy: 'Search and register domains with Dynadot.',
+    },
   ];
   const STEP_ORDER = [
     { id: 'auth', label: 'Authentication' },
@@ -215,7 +278,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
       },
       features: inferFeatures(planSummary?.planId),
       billing: {
-        paymentMethod: 'Cards',
+        paymentMethod: 'UPI',
         coupon: '',
         promoCode: '',
         gstNumber: '',
@@ -585,9 +648,9 @@ import { AuthService } from '../../components/auth/auth-service.js';
           <p class="section-copy">Choose one or many channels. Zappora provisions web, mobile, and progressive delivery from the same generated application.</p>
         </div>
         <div class="selection-grid">
-          ${['web', 'android', 'ios', 'pwa'].map((item) => `
+          ${['web', 'android', 'ios'].map((item) => `
             <button type="button" class="select-card${state.platforms.includes(item) ? ' is-selected' : ''}" data-platform-card="${item}">
-              <span class="select-card__eyebrow">${item === 'pwa' ? 'Progressive Web App' : 'Deploy target'}</span>
+              <span class="select-card__eyebrow">Deploy target</span>
               <strong>${formatPlatform(item)}</strong>
               <p>${platformDescription(item)}</p>
             </button>`).join('')}
@@ -676,7 +739,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
         <div class="selection-grid">
           ${renderDomainCard('free', 'Use free zappora.app domain', `${slugify(state.workspace.workspaceName || state.preview.appName || 'workspace')}.zappora.app`)}
           ${renderDomainCard('custom', 'Connect custom domain', 'Bring your own DNS and validate records before cutover.')}
-          ${renderDomainCard('buy', 'Buy new domain', 'Search and reserve a new domain during onboarding.')}
+          ${renderDomainCard('buy', 'Buy new domain', 'Choose a registrar to search and buy directly on their website.')}
         </div>
         ${state.domain.mode === 'custom' ? `
           <div class="form-panel">
@@ -684,15 +747,16 @@ import { AuthService } from '../../components/auth/auth-service.js';
               <span>Custom Domain</span>
               <input class="form-input" id="custom-domain" type="text" value="${escapeAttribute(state.domain.customDomain)}" placeholder="app.yourbrand.com">
             </label>
-            <button type="button" class="btn btn--outline btn--sm" data-action="validate-domain">Validate DNS + SSL</button>
           </div>` : ''}
         ${state.domain.mode === 'buy' ? `
           <div class="form-panel">
-            <label class="field">
-              <span>Preferred Domain</span>
-              <input class="form-input" id="buy-domain" type="text" value="${escapeAttribute(state.domain.purchasedDomain)}" placeholder="yourbrand.com">
-            </label>
-            <button type="button" class="btn btn--outline btn--sm" data-action="validate-domain">Check availability</button>
+            <div class="domain-seller-grid">
+              ${DOMAIN_SELLERS.map((seller) => `
+                <a class="domain-seller-link" href="${seller.url}" target="_blank" rel="noopener noreferrer">
+                  <strong>${seller.name}</strong>
+                  <span>${seller.copy}</span>
+                </a>`).join('')}
+            </div>
           </div>` : ''}
         ${validation ? `
           <div class="validation-card${validation.available || validation.mode === 'free' ? ' is-valid' : ' is-warning'}">
@@ -739,37 +803,53 @@ import { AuthService } from '../../components/auth/auth-service.js';
         <div class="section-header">
           <div>
             <p class="section-eyebrow">Step 9</p>
-            <h4>Review billing before the trial starts</h4>
+            <h4>Choose payment method</h4>
           </div>
-          <p class="section-copy">No charge is taken today. Billing activates only after the 14-day trial unless you cancel beforehand.</p>
+          <p class="section-copy">Razorpay securely handles every transaction in the background, including UPI, debit cards, credit cards, wallets, and net banking.</p>
         </div>
-        <div class="billing-summary-card">
-          <div>
-            <span>Plan</span>
-            <strong>${escapeHtml(plan.planName || 'Selected plan')}</strong>
+        <div class="billing-layout">
+          <div class="billing-summary-card billing-summary-card--stacked">
+            <div class="billing-summary-card__header">
+              <span>Selected plan</span>
+              <strong>${escapeHtml(plan.planName || 'Selected plan')}</strong>
+            </div>
+            <div>
+              <span>Subscription price</span>
+              <strong>${escapeHtml((plan.priceLabel || 'Custom') + (plan.period || ''))}</strong>
+            </div>
+            <div>
+              <span>Trial period</span>
+              <strong>14 Day Free Trial</strong>
+            </div>
+            <div>
+              <span>Next billing date</span>
+              <strong>${nextBillingDate}</strong>
+            </div>
+            <div>
+              <span>Payment gateway</span>
+              <strong>Razorpay</strong>
+            </div>
           </div>
-          <div>
-            <span>Price</span>
-            <strong>${escapeHtml((plan.priceLabel || 'Custom') + (plan.period || ''))}</strong>
-          </div>
-          <div>
-            <span>Trial</span>
-            <strong>14 Day Free Trial</strong>
-          </div>
-          <div>
-            <span>Next Billing Date</span>
-            <strong>${nextBillingDate}</strong>
-          </div>
-          <div>
-            <span>Today</span>
-            <strong>No charge today</strong>
-          </div>
-        </div>
-        <div class="selection-grid selection-grid--compact">
+          <div class="payment-method-panel">
+            <div class="payment-method-panel__header">
+              <div>
+                <span>Razorpay checkout</span>
+                <strong>Payment options</strong>
+              </div>
+              <span class="payment-gateway-badge">Secure gateway</span>
+            </div>
+            <div class="payment-method-grid">
           ${PAYMENT_METHODS.map((method) => `
-            <button type="button" class="feature-chip${state.billing.paymentMethod === method ? ' is-selected' : ''}" data-payment-method="${method}">
-              ${method}
+            <button type="button" class="payment-method-card${state.billing.paymentMethod === method.id ? ' is-selected' : ''}" data-payment-method="${method.id}">
+              <span class="payment-logo-row">
+                ${method.logos.map((logo) => `<span class="payment-logo payment-logo--${slugify(logo)}">${escapeHtml(logo)}</span>`).join('')}
+              </span>
+              <span class="payment-method-card__title">${method.title}</span>
+              <span class="payment-method-card__copy">${method.copy}</span>
+              <span class="payment-method-card__options">${method.options.map(escapeHtml).join(' · ')}</span>
             </button>`).join('')}
+            </div>
+          </div>
         </div>
         <div class="form-grid form-grid--two">
           <label class="field">
@@ -1071,9 +1151,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
       if (state.domain.mode === 'custom' && !values.customDomain) {
         throw new Error('Enter a custom domain to continue.');
       }
-      if (state.domain.mode === 'buy' && !values.purchasedDomain) {
-        throw new Error('Enter a preferred domain to continue.');
-      }
     }
   }
 
@@ -1159,7 +1236,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
       case 'domain':
         return {
           customDomain: getValue('custom-domain'),
-          purchasedDomain: getValue('buy-domain'),
+          purchasedDomain: state.domain.purchasedDomain,
         };
       case 'billing':
         return {
@@ -1390,7 +1467,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
   }
 
   function formatPlatform(value) {
-    const labels = { web: 'Web', android: 'Android', ios: 'iOS', pwa: 'PWA' };
+    const labels = { web: 'Web', android: 'Android', ios: 'iOS' };
     return labels[value] || value;
   }
 
@@ -1399,7 +1476,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
       web: 'CloudFront-hosted website and dashboard experience.',
       android: 'Google Play-ready Android packages and signing workflow.',
       ios: 'Apple build signing and App Store Connect delivery.',
-      pwa: 'Installable experience with offline cache and push support.',
     };
     return descriptions[value] || '';
   }
