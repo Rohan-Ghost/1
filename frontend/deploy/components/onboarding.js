@@ -21,43 +21,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
     'Push Notifications',
     'Role Management',
   ];
-  const PAYMENT_METHODS = [
-    {
-      id: 'UPI',
-      title: 'UPI',
-      copy: 'Pay with any UPI app, QR, or VPA.',
-      options: ['PhonePe', 'Google Pay', 'Paytm', 'BHIM'],
-      logos: ['UPI', 'GPay', 'PhonePe', 'Paytm'],
-    },
-    {
-      id: 'Debit Card',
-      title: 'Debit Card',
-      copy: 'Visa, Mastercard, RuPay, and Maestro.',
-      options: ['Visa', 'Mastercard', 'RuPay', 'Maestro'],
-      logos: ['Visa', 'Mastercard', 'RuPay', 'Maestro'],
-    },
-    {
-      id: 'Credit Card',
-      title: 'Credit Card',
-      copy: 'Domestic and international credit cards.',
-      options: ['Visa', 'Mastercard', 'Amex', 'Diners'],
-      logos: ['Visa', 'Mastercard', 'Amex', 'Diners'],
-    },
-    {
-      id: 'Wallets',
-      title: 'Wallets',
-      copy: 'Popular mobile wallets through Razorpay.',
-      options: ['Paytm', 'Amazon Pay', 'Mobikwik', 'Freecharge'],
-      logos: ['Paytm', 'Amazon Pay', 'Mobikwik', 'Freecharge'],
-    },
-    {
-      id: 'Net Banking',
-      title: 'Net Banking',
-      copy: 'Major Indian banks and corporate banking.',
-      options: ['HDFC', 'ICICI', 'SBI', 'Axis'],
-      logos: ['HDFC', 'ICICI', 'SBI', 'Axis'],
-    },
-  ];
   const BUSINESS_CATEGORIES = [
     'Beauty & Wellness',
     'Food & Beverage',
@@ -104,7 +67,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
     { id: 'accounts', label: 'Developer Accounts' },
     { id: 'domain', label: 'Domain' },
     { id: 'features', label: 'Features' },
-    { id: 'billing', label: 'Billing' },
     { id: 'review', label: 'Review' },
     { id: 'deployment', label: 'Deployment' },
     { id: 'success', label: 'Success' },
@@ -435,8 +397,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
         return renderDomainStep();
       case 'features':
         return renderFeaturesStep();
-      case 'billing':
-        return renderBillingStep();
       case 'review':
         return renderReviewStep();
       case 'deployment':
@@ -795,87 +755,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
       </section>`;
   }
 
-  function renderBillingStep() {
-    const plan = state.selectedPlan || {};
-    const nextBillingDate = formatDate(addDays(14));
-    return `
-      <section class="onboarding-section">
-        <div class="section-header">
-          <div>
-            <p class="section-eyebrow">Step 9</p>
-            <h4>Choose payment method</h4>
-          </div>
-          <p class="section-copy">Razorpay securely handles every transaction in the background, including UPI, debit cards, credit cards, wallets, and net banking.</p>
-        </div>
-        <div class="billing-layout">
-          <div class="billing-summary-card billing-summary-card--stacked">
-            <div class="billing-summary-card__header">
-              <span>Selected plan</span>
-              <strong>${escapeHtml(plan.planName || 'Selected plan')}</strong>
-            </div>
-            <div>
-              <span>Subscription price</span>
-              <strong>${escapeHtml((plan.priceLabel || 'Custom') + (plan.period || ''))}</strong>
-            </div>
-            <div>
-              <span>Trial period</span>
-              <strong>14 Day Free Trial</strong>
-            </div>
-            <div>
-              <span>Next billing date</span>
-              <strong>${nextBillingDate}</strong>
-            </div>
-            <div>
-              <span>Payment gateway</span>
-              <strong>Razorpay</strong>
-            </div>
-          </div>
-          <div class="payment-method-panel">
-            <div class="payment-method-panel__header">
-              <div>
-                <span>Razorpay checkout</span>
-                <strong>Payment options</strong>
-              </div>
-              <span class="payment-gateway-badge">Secure gateway</span>
-            </div>
-            <div class="payment-method-grid">
-          ${PAYMENT_METHODS.map((method) => `
-            <button type="button" class="payment-method-card${state.billing.paymentMethod === method.id ? ' is-selected' : ''}" data-payment-method="${method.id}">
-              <span class="payment-logo-row">
-                ${method.logos.map((logo) => `<span class="payment-logo payment-logo--${slugify(logo)}">${escapeHtml(logo)}</span>`).join('')}
-              </span>
-              <span class="payment-method-card__title">${method.title}</span>
-              <span class="payment-method-card__copy">${method.copy}</span>
-              <span class="payment-method-card__options">${method.options.map(escapeHtml).join(' · ')}</span>
-            </button>`).join('')}
-            </div>
-          </div>
-        </div>
-        <div class="form-grid form-grid--two">
-          <label class="field">
-            <span>Coupon</span>
-            <input class="form-input" id="billing-coupon" type="text" value="${escapeAttribute(state.billing.coupon)}" placeholder="SUMMER100">
-          </label>
-          <label class="field">
-            <span>Promo Code</span>
-            <input class="form-input" id="billing-promo" type="text" value="${escapeAttribute(state.billing.promoCode)}" placeholder="GROWTH14">
-          </label>
-          <label class="field">
-            <span>GST Number</span>
-            <input class="form-input" id="billing-gst" type="text" value="${escapeAttribute(state.billing.gstNumber)}" placeholder="29ABCDE1234F1Z5">
-          </label>
-          <label class="field">
-            <span>Invoice Preference</span>
-            <select class="form-input" id="billing-invoice">
-              ${option('gst-ready', state.billing.invoicePreference, 'GST Invoice')}
-              ${option('business-standard', state.billing.invoicePreference, 'Business Invoice')}
-              ${option('consumer', state.billing.invoicePreference, 'Consumer Receipt')}
-            </select>
-          </label>
-        </div>
-      </section>`;
-  }
-
   function renderReviewStep() {
     const plan = state.selectedPlan || {};
     const deploymentTime = estimateDeploymentTime();
@@ -894,7 +773,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
           ${renderReviewCard('Platforms', state.platforms.map(formatPlatform))}
           ${renderReviewCard('Domain', [describeDomainChoice(), state.domain.validation?.sslReady ? 'SSL ready' : 'SSL on provisioning'])}
           ${renderReviewCard('Enabled Features', state.features)}
-          ${renderReviewCard('Billing', [state.billing.paymentMethod, 'No charge today', `Next bill ${formatDate(addDays(14))}`])}
           ${renderReviewCard('Developer Accounts', summarizeDeveloperAccounts())}
           ${renderReviewCard('Estimated Deployment Time', [deploymentTime])}
         </div>
@@ -1084,15 +962,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
       });
     }
 
-    if (stepId === 'billing') {
-      overlay.querySelectorAll('[data-payment-method]').forEach((button) => {
-        button.addEventListener('click', () => {
-          saveState({ billing: { paymentMethod: button.dataset.paymentMethod } });
-          render();
-        });
-      });
-    }
-
     if (stepId === 'success') {
       overlay.querySelector('[data-action="copy-api-url"]')?.addEventListener('click', async () => {
         const apiUrl = state.deployment.domain?.apiUrl || '';
@@ -1192,18 +1061,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
       });
       return;
     }
-    if (stepId === 'billing') {
-      saveState({
-        billing: {
-          ...state.billing,
-          coupon: values.coupon,
-          promoCode: values.promoCode,
-          gstNumber: values.gstNumber,
-          invoicePreference: values.invoicePreference,
-        },
-      });
-      return;
-    }
     saveState(values);
   }
 
@@ -1237,13 +1094,6 @@ import { AuthService } from '../../components/auth/auth-service.js';
         return {
           customDomain: getValue('custom-domain'),
           purchasedDomain: state.domain.purchasedDomain,
-        };
-      case 'billing':
-        return {
-          coupon: getValue('billing-coupon'),
-          promoCode: getValue('billing-promo'),
-          gstNumber: getValue('billing-gst'),
-          invoicePreference: getValue('billing-invoice'),
         };
       default:
         return {};
