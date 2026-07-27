@@ -1,5 +1,5 @@
 /**
- * Zappora Deploy Page — entry point.
+ * Zappora Deploy Page - entry point.
  */
 (function () {
   'use strict';
