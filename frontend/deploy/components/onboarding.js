@@ -988,7 +988,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
         return;
       }
       if (stepId === 'review') {
-        await startDeployment();
+        await handleDeploy();
         return;
       }
       validateCurrentStep(stepId);
@@ -1186,25 +1186,41 @@ import { AuthService } from '../../components/auth/auth-service.js';
     }
   }
 
-  async function startDeployment() {
-    try {
-      notify('Provisioning trial and deployment pipeline...', 'info');
-      await global.ZapporaDeployAPI.startTrial({
-        ...state.billing,
-        ...state.selectedPlan,
-        trialDays: 14,
-      });
-      const payload = buildDeploymentPayload();
-      const response = await global.ZapporaDeployAPI.createDeployment(payload);
-      saveState({
-        deployment: response.deployment,
-      });
-      moveToStep('deployment');
-      render();
-      startPolling(response.deployment.id);
-    } catch (error) {
-      notify(error.message || 'Unable to start the deployment.', 'error');
+  async function handleDeploy() {
+    const API_URL = global.ZapporaDeployAPI?.API_BASE || '/api/v1';
+    const token = AuthService.getAccessToken();
+
+    const response = await fetch(
+      `${API_URL}/payments/create-order`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          planId: "business_monthly",
+        }),
+      }
+    );
+
+    const order = await response.json();
+
+    openRazorpay(order);
+  }
+
+  function openRazorpay(order) {
+    if (typeof global.openRazorpay === 'function') {
+      global.openRazorpay(order);
+      return;
     }
+
+    if (typeof global.Razorpay === 'function') {
+      new global.Razorpay(order).open();
+      return;
+    }
+
+    throw new Error('Razorpay checkout is not available.');
   }
 
   function buildDeploymentPayload() {
