@@ -1187,7 +1187,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
   }
 
   async function handleDeploy() {
-    const API_URL = global.ZapporaDeployAPI?.API_BASE || '/api/v1';
+    const API_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com";
     const token = AuthService.getAccessToken();
 
     const response = await fetch(
