@@ -189,7 +189,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
     const persisted = readRuntimeState();
     const session = AuthService.getCurrentUser();
     const planSummary = plan ? {
-      planId: plan.id,
+      planId: plan.id ? `${plan.id}_monthly` : plan.id,
       planName: plan.name,
       price: plan.price,
       priceLabel: plan.priceLabel,
@@ -1188,25 +1188,72 @@ import { AuthService } from '../../components/auth/auth-service.js';
 
   async function handleDeploy() {
     const API_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com";
-    const token = AuthService.getAccessToken();
 
-    const response = await fetch(
-      `${API_URL}/payments/create-order`,
-      {
-        method: "POST",
+    // ── 1. Guard: user must be authenticated ─────────────────────────────
+    const token = AuthService.getAccessToken();
+    if (!token) {
+      notify('Your session has expired. Please sign in again.', 'error');
+      return;
+    }
+
+    // ── 2. Resolve planId from state (never hardcode) ─────────────────────
+    const planId = state.selectedPlan?.planId;
+    if (!planId) {
+      notify('No plan selected. Please go back and choose a plan.', 'error');
+      return;
+    }
+
+    // ── 3. Call /payments/create-order ───────────────────────────────────
+    let response;
+    try {
+      response = await fetch(`${API_URL}/payments/create-order`, {
+        method: 'POST',
         headers: {
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          planId: "business_monthly",
-        }),
+        body: JSON.stringify({ planId }),
+      });
+    } catch (networkError) {
+      // fetch() itself threw — network down, CORS preflight blocked, DNS failure
+      console.error('[handleDeploy] Network error calling create-order:', networkError);
+      notify('Unable to reach the payment server. Check your connection and try again.', 'error');
+      return;
+    }
+
+    // ── 4. Check HTTP status before parsing body ─────────────────────────
+    let responseBody;
+    try {
+      responseBody = await response.json();
+    } catch (parseError) {
+      console.error('[handleDeploy] Could not parse response body:', parseError, 'HTTP status:', response.status);
+      notify(`Payment server returned an unexpected response (HTTP ${response.status}). Please try again.`, 'error');
+      return;
+    }
+
+    if (!response.ok) {
+      const serverMessage = responseBody?.error || responseBody?.message || `HTTP ${response.status}`;
+      console.error('[handleDeploy] create-order failed:', response.status, responseBody);
+
+      if (response.status === 401) {
+        notify('Your session has expired. Please sign in again.', 'error');
+      } else if (response.status === 404) {
+        notify('Selected plan was not found. Please contact support.', 'error');
+      } else if (response.status === 400) {
+        notify(`Payment request error: ${serverMessage}`, 'error');
+      } else {
+        notify(`Could not create payment order (${serverMessage}). Please try again.`, 'error');
       }
-    );
+      return;
+    }
 
-    const order = await response.json();
-
-    openRazorpay(order);
+    // ── 5. Hand off to Razorpay checkout ─────────────────────────────────
+    try {
+      openRazorpay(responseBody);
+    } catch (rzpError) {
+      console.error('[handleDeploy] Razorpay checkout error:', rzpError);
+      notify('Razorpay checkout could not be opened. Please refresh and try again.', 'error');
+    }
   }
 
   function openRazorpay(order) {

@@ -1,0 +1,11 @@
+node_modules/
+.amplify-hosting/
+amplify_outputs.json
+.env
+.env.local
+.env.*.local
+*.zip
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
