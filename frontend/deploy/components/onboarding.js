@@ -1,4 +1,4 @@
-import { AuthService } from '../../components/auth/auth-service.js';
+﻿import { AuthService } from '../../components/auth/auth-service.js';
 
 /**
  * Zappora Onboarding — premium multi-step deployment onboarding flow.
@@ -1190,7 +1190,7 @@ import { AuthService } from '../../components/auth/auth-service.js';
     const API_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com";
 
     // ── 1. Guard: user must be authenticated ─────────────────────────────
-    const token = AuthService.getAccessToken();
+    const token = AuthService.getIdToken(); // ID token required: JWT authorizer checks aud claim, absent in Access tokens
     if (!token) {
       notify('Your session has expired. Please sign in again.', 'error');
       return;
