@@ -1263,7 +1263,17 @@ import { AuthService } from '../../components/auth/auth-service.js';
     }
 
     if (typeof global.Razorpay === 'function') {
-      new global.Razorpay(order).open();
+      // Normalise field names: Lambda returns orderId, Razorpay SDK needs order_id
+      const options = {
+        key:         order.key,
+        amount:      order.amount,
+        currency:    order.currency || 'INR',
+        order_id:    order.order_id || order.orderId,
+        name:        'Zappora',
+        description: 'Subscription Plan',
+        theme:       { color: '#6C47FF' },
+      };
+      new global.Razorpay(options).open();
       return;
     }
 
