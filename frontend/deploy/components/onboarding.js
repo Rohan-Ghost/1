@@ -258,8 +258,17 @@
     return mergeState(baseState, persisted || {});
   }
 
+  function normalizeBillingPlanId(planId) {
+    if (!planId || planId === 'enterprise') return planId;
+    return planId.endsWith('_monthly') ? planId : `${planId}_monthly`;
+  }
+
+  function normalizeCatalogPlanId(planId) {
+    return planId ? planId.replace(/_monthly$/, '') : planId;
+  }
+
   function mergeState(base, incoming) {
-    return {
+    const merged = {
       ...base,
       ...incoming,
       auth: { ...base.auth, ...(incoming?.auth || {}) },
@@ -274,6 +283,10 @@
       platforms: Array.isArray(incoming?.platforms) ? incoming.platforms.slice() : base.platforms.slice(),
       features: Array.isArray(incoming?.features) ? incoming.features.slice() : base.features.slice(),
     };
+    if (merged.selectedPlan?.planId) {
+      merged.selectedPlan.planId = normalizeBillingPlanId(merged.selectedPlan.planId);
+    }
+    return merged;
   }
 
   function normalizePlatforms(platform) {
@@ -283,10 +296,11 @@
   }
 
   function inferFeatures(planId) {
-    if (planId === 'scale') {
+    const catalogPlanId = normalizeCatalogPlanId(planId);
+    if (catalogPlanId === 'scale') {
       return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'Payments', 'WhatsApp', 'Email', 'Marketing', 'Maps', 'Push Notifications', 'Role Management'];
     }
-    if (planId === 'growth') {
+    if (catalogPlanId === 'growth') {
       return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'WhatsApp', 'Email', 'Marketing', 'Maps'];
     }
     return ['AI Assistant', 'Analytics', 'Payments', 'Email'];
@@ -1197,7 +1211,7 @@
     }
 
     // ── 2. Resolve planId from state (never hardcode) ─────────────────────
-    const planId = state.selectedPlan?.planId;
+    const planId = normalizeBillingPlanId(state.selectedPlan?.planId);
     if (!planId) {
       notify('No plan selected. Please go back and choose a plan.', 'error');
       return;
