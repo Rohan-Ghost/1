@@ -59,13 +59,18 @@ def get_by_payment_id(razorpay_payment_id: str) -> Optional[Dict[str, Any]]:
 
 
 def update_payment_record(payment_id: str, updates: Dict[str, Any]) -> None:
-    expression_parts = []
+    names: Dict[str, str] = {}
     values: Dict[str, Any] = {}
-    for key, value in updates.items():
-        expression_parts.append(f"{key} = :{key}")
-        values[f":{key}"] = value
+    parts = []
+    for index, (key, value) in enumerate(updates.items()):
+        name_token = f"#n{index}"
+        value_token = f":v{index}"
+        names[name_token] = key
+        values[value_token] = value
+        parts.append(f"{name_token} = {value_token}")
     _table().update_item(
         Key={"payment_id": payment_id},
-        UpdateExpression="SET " + ", ".join(expression_parts),
+        UpdateExpression="SET " + ", ".join(parts),
+        ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
     )

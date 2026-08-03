@@ -36,19 +36,29 @@ def save_deployment(deployment_id: str, deployment: Dict[str, Any], payload: Dic
     _table().put_item(Item=item)
 
 
+def _build_update_expression(updates: Dict[str, Any]) -> tuple[str, Dict[str, str], Dict[str, Any]]:
+    names: Dict[str, str] = {}
+    values: Dict[str, Any] = {}
+    parts = []
+    for index, (key, value) in enumerate(updates.items()):
+        name_token = f"#n{index}"
+        value_token = f":v{index}"
+        names[name_token] = key
+        values[value_token] = value
+        parts.append(f"{name_token} = {value_token}")
+    return "SET " + ", ".join(parts), names, values
+
+
 def update_deployment(deployment_id: str, updates: Dict[str, Any]) -> None:
     table = _table()
     if table is None:
         return
     updates = {**updates, "updated_at": datetime.now(timezone.utc).isoformat()}
-    expression_parts = []
-    values = {}
-    for key, value in updates.items():
-        expression_parts.append(f"{key} = :{key}")
-        values[f":{key}"] = value
-    _table().update_item(
+    expression, names, values = _build_update_expression(updates)
+    table.update_item(
         Key={"deployment_id": deployment_id},
-        UpdateExpression="SET " + ", ".join(expression_parts),
+        UpdateExpression=expression,
+        ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
     )
 
