@@ -840,9 +840,21 @@
       </section>`;
   }
 
+  function formatLiveDomain(domain = {}) {
+    const value = domain.liveDomain ?? domain.customDomain ?? domain.purchasedDomain ?? '';
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (value && typeof value === 'object') {
+      const nested = value.liveDomain || value.customDomain || value.purchasedDomain;
+      if (typeof nested === 'string' && nested.trim()) return nested.trim();
+    }
+    return describeDomainChoice();
+  }
+
   function renderSuccessStep() {
-    const deployment = state.deployment;
+    const deployment = state.deployment || {};
     const domain = deployment.domain || {};
+    const workspace = deployment.workspace || state.workspace || {};
+    const executionId = deployment.deploymentId || deployment.id || '';
     return `
       <section class="onboarding-section">
         <div class="success-hero">
@@ -851,8 +863,9 @@
           <p>Zappora created the workspace, linked the generated app as the first app, and completed deployment provisioning.</p>
         </div>
         <div class="review-grid">
-          ${renderReviewCard('Workspace', [deployment.workspace?.workspaceName, deployment.workspace?.workspaceId, deployment.workspace?.tenantId])}
-          ${renderReviewCard('Live Domain', [domain.liveDomain || describeDomainChoice(), domain.apiUrl || 'API endpoint ready'])}
+          ${renderReviewCard('Workspace', [workspace.workspaceName, workspace.workspaceId, workspace.tenantId])}
+          ${renderReviewCard('Live Domain', [formatLiveDomain(domain), domain.apiUrl || 'API endpoint ready'])}
+          ${executionId ? renderReviewCard('Deployment', [`Execution: ${executionId}`, deployment.status === 'ready' ? 'Step Function completed' : `Status: ${deployment.status || 'unknown'}`]) : ''}
           ${renderReviewCard('Artifacts', ['Dashboard access', 'Website live', state.platforms.includes('android') ? 'Android packages ready' : '', state.platforms.includes('ios') ? 'iOS build ready' : ''])}
         </div>
         <div class="success-actions">
@@ -1382,7 +1395,13 @@
     } catch {
       /* ignore */
     }
-    saveState({ deployment });
+    saveState({
+      deployment: {
+        ...deployment,
+        workspace: deployment.workspace || state.workspace,
+        organization: deployment.organization || state.organization,
+      },
+    });
     moveToStep('success');
     notify('');
     render();

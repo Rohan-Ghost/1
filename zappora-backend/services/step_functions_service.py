@@ -106,6 +106,26 @@ def _isoformat(value: Any) -> Optional[str]:
     return str(value)
 
 
+def _live_domain_from_output(output: Dict[str, Any], website_url: str = "") -> str:
+    """Return a displayable live domain string; never a nested domain object."""
+    for key in ("liveDomain", "liveUrl", "url", "websiteUrl"):
+        value = output.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, dict):
+            nested = value.get("liveDomain") or value.get("customDomain") or value.get("purchasedDomain")
+            if isinstance(nested, str) and nested.strip():
+                return nested.strip()
+    domain = output.get("domain")
+    if isinstance(domain, str) and domain.strip():
+        return domain.strip()
+    if isinstance(domain, dict):
+        nested = domain.get("liveDomain") or domain.get("customDomain") or domain.get("purchasedDomain")
+        if isinstance(nested, str) and nested.strip():
+            return nested.strip()
+    return website_url or ""
+
+
 def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     try:
         response = _client().describe_execution(executionArn=execution_arn)
@@ -131,7 +151,7 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "amplifyAppId": output.get("amplifyAppId") or "",
     }
     domain = {
-        "liveDomain": output.get("liveDomain") or output.get("domain") or artifacts["websiteUrl"],
+        "liveDomain": _live_domain_from_output(output, artifacts["websiteUrl"]),
         "apiUrl": output.get("apiUrl") or "",
     }
 

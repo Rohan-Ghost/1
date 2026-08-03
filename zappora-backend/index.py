@@ -230,10 +230,19 @@ def handler(event, context):
             execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(route_param)
             deployment = describe_deployment(execution_arn)
             if stored:
+                merged_domain = {**(stored.get("domain") or {}), **(deployment.get("domain") or {})}
+                live_domain = deployment.get("domain", {}).get("liveDomain")
+                if isinstance(live_domain, str) and live_domain.strip():
+                    merged_domain["liveDomain"] = live_domain.strip()
+                elif isinstance(merged_domain.get("liveDomain"), dict):
+                    nested = merged_domain["liveDomain"]
+                    merged_domain["liveDomain"] = (
+                        nested.get("liveDomain") or nested.get("customDomain") or nested.get("purchasedDomain") or ""
+                    )
                 deployment = {
                     **stored,
                     **deployment,
-                    "domain": {**(stored.get("domain") or {}), **(deployment.get("domain") or {})},
+                    "domain": merged_domain,
                     "artifacts": {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})},
                 }
             return _response(200, {"success": True, "deployment": deployment})
