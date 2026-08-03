@@ -107,14 +107,17 @@
       errorEl.hidden = true;
 
       const payload = {
-        planId: plan.id,
+        planId: plan.billingPlanId || plan.id,
+        catalogPlanId: plan.id,
         planName: plan.name,
         platform,
         name,
         email,
         business,
         price: plan.price,
-        trialDays: 14,
+        amountPaise: plan.amountPaise,
+        currency: plan.currency || 'INR',
+        trialDays: plan.trialDays || 14,
       };
 
       if (global.ZapporaDeployAPI) {

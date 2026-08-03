@@ -15,12 +15,16 @@
   const PLANS = [
     {
       id: 'launch',
+      billingPlanId: 'launch_monthly',
       name: 'Launch',
       tagline: 'Perfect for Freelancers & Small Businesses',
       price: 1499,
+      amountPaise: 149900,
       currency: 'INR',
       priceLabel: '₹1,499',
       period: '/month',
+      billingPeriod: 'monthly',
+      trialDays: 14,
       cta: 'Get Started',
       ctaVariant: 'primary',
       icon: 'rocket',
@@ -42,12 +46,16 @@
     },
     {
       id: 'growth',
+      billingPlanId: 'growth_monthly',
       name: 'Growth',
       tagline: 'For Salons, Clinics, Restaurants, Gyms & Retail Stores',
       price: 2499,
+      amountPaise: 249900,
       currency: 'INR',
       priceLabel: '₹2,499',
       period: '/month',
+      billingPeriod: 'monthly',
+      trialDays: 14,
       cta: 'Get Started',
       ctaVariant: 'primary',
       icon: 'star',
@@ -70,12 +78,16 @@
     },
     {
       id: 'scale',
+      billingPlanId: 'scale_monthly',
       name: 'Scale',
       tagline: 'For Growing Businesses & Multi-Branch',
       price: 4999,
+      amountPaise: 499900,
       currency: 'INR',
       priceLabel: '₹4,999',
       period: '/month',
+      billingPeriod: 'monthly',
+      trialDays: 14,
       cta: 'Get Started',
       ctaVariant: 'outline',
       icon: 'chart',
@@ -96,6 +108,7 @@
     },
     {
       id: 'enterprise',
+      billingPlanId: null,
       name: 'Enterprise',
       tagline: 'For Large Businesses & Enterprises',
       price: null,
@@ -175,7 +188,38 @@
   }
 
   function getPlanById(id) {
-    return PLANS.find((p) => p.id === id) || null;
+    return PLANS.find((p) => p.id === id || p.billingPlanId === id) || null;
+  }
+
+  function getPlanByBillingId(billingPlanId) {
+    return PLANS.find((p) => p.billingPlanId === billingPlanId) || null;
+  }
+
+  function resolvePlan(planOrId) {
+    if (!planOrId) return null;
+    if (typeof planOrId === 'object') {
+      return getPlanById(planOrId.id) || getPlanByBillingId(planOrId.billingPlanId || planOrId.planId) || planOrId;
+    }
+    return getPlanById(planOrId) || getPlanByBillingId(planOrId);
+  }
+
+  function toBillingSnapshot(plan, platform) {
+    const resolved = resolvePlan(plan);
+    if (!resolved || !resolved.billingPlanId) return null;
+    return {
+      catalogPlanId: resolved.id,
+      planId: resolved.billingPlanId,
+      planName: resolved.name,
+      price: resolved.price,
+      amountPaise: resolved.amountPaise,
+      currency: resolved.currency || 'INR',
+      priceLabel: resolved.priceLabel,
+      period: resolved.period || '',
+      billingPeriod: resolved.billingPeriod || 'monthly',
+      trialDays: resolved.trialDays || 14,
+      platform: platform || 'all',
+      selectedAt: new Date().toISOString(),
+    };
   }
 
   function getPlatforms() {
@@ -197,6 +241,9 @@
     BOTTOM_BENEFITS,
     getPlans,
     getPlanById,
+    getPlanByBillingId,
+    resolvePlan,
+    toBillingSnapshot,
     getPlatforms,
     getPlatformCharges,
     getBottomBenefits,

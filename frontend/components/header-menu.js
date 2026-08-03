@@ -1,16 +1,6 @@
 const MENU_OFFSET = 10;
 const VIEWPORT_PADDING = maxSafeInset();
 
-/** Shared account-menu links used by desktop dropdown and mobile drawer. */
-export const ACCOUNT_LINKS = [
-  ['Dashboard', '/dashboard/dashboard.html'],
-  ['My Apps', '/dashboard/dashboard.html#apps'],
-  ['Deployments', '/dashboard/dashboard.html#deployments'],
-  ['Billing', '/dashboard/dashboard.html#billing'],
-  ['Settings', '/dashboard/dashboard.html#settings'],
-  ['Support', 'mailto:support@zappora.co'],
-];
-
 function maxSafeInset() {
   return Math.max(8, Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('env(safe-area-inset-right)')) || 8);
 }
@@ -99,7 +89,7 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
 }
 
 /** Inline account links for the mobile drawer (no nested dropdown). */
-export function buildMobileAccountSection(user, logoutButton) {
+export function buildMobileAccountSection(user, logoutButton, links) {
   const section = document.createElement('div');
   section.className = 'zappora-header__mobile-account';
 
@@ -110,10 +100,10 @@ export function buildMobileAccountSection(user, logoutButton) {
 
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'Account navigation');
-  ACCOUNT_LINKS.forEach(([label, href]) => {
+  links.forEach((item) => {
     const link = document.createElement('a');
-    link.textContent = label;
-    link.href = href;
+    link.textContent = item.label;
+    link.href = item.href;
     nav.append(link);
   });
   section.append(nav, logoutButton);

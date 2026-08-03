@@ -21,22 +21,11 @@
     } catch { /* quota exceeded */ }
   }
 
-  function setSelectedPlan(planId, platform) {
-    const plan = global.ZapporaPricingAPI?.getPlanById(planId);
-    if (!plan) return null;
-
-    const billing = {
-      planId: plan.id,
-      planName: plan.name,
-      price: plan.price,
-      priceLabel: plan.priceLabel,
-      period: plan.period,
-      platform: platform || 'all',
-      selectedAt: new Date().toISOString(),
-    };
-
-    write(billing);
-    return billing;
+  function setSelectedPlan(planOrId, platform) {
+    const snapshot = global.ZapporaPricingAPI?.toBillingSnapshot(planOrId, platform);
+    if (!snapshot) return null;
+    write(snapshot);
+    return snapshot;
   }
 
   function getSelectedPlan() {
@@ -59,7 +48,9 @@
     return {
       ...billing,
       platformLabel,
-      displayPrice: billing.priceLabel + (billing.period || ''),
+      displayPrice: `${billing.priceLabel || ''}${billing.period || ''}`,
+      monthlyPrice: billing.price,
+      amountPaise: billing.amountPaise,
     };
   }
 

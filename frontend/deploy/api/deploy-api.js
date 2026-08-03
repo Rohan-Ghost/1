@@ -306,21 +306,24 @@
           }
 
           if (path === '/billing/trial') {
+            const plan = global.ZapporaPricingAPI?.resolvePlan(body.planId) || {};
             const billing = {
               status: 'trialing',
-              trialDays: body.trialDays || 14,
+              trialDays: body.trialDays || plan.trialDays || 14,
               activatedAt: nowIso(),
-              nextBillingDate: new Date(Date.now() + (body.trialDays || 14) * 24 * 60 * 60 * 1000).toISOString(),
+              nextBillingDate: new Date(Date.now() + (body.trialDays || plan.trialDays || 14) * 24 * 60 * 60 * 1000).toISOString(),
               chargeToday: 0,
               invoicePreference: body.invoicePreference || 'gst-ready',
-              paymentMethod: body.paymentMethod || 'Card',
+              paymentMethod: body.paymentMethod || 'Razorpay',
               coupon: body.coupon || '',
               promoCode: body.promoCode || '',
               gstNumber: body.gstNumber || '',
-              planId: body.planId,
-              planName: body.planName,
-              price: body.price,
-              currency: body.currency || 'INR',
+              planId: plan.billingPlanId || body.planId,
+              catalogPlanId: plan.id || body.planId,
+              planName: plan.name || body.planName,
+              price: plan.price || body.price,
+              amountPaise: plan.amountPaise || body.amountPaise,
+              currency: plan.currency || body.currency || 'INR',
             };
             const state = saveOnboardingState({ billing });
             return resolve({ success: true, simulated: true, billing, state });

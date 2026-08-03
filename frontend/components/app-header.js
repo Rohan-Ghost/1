@@ -1,5 +1,6 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
-import { ACCOUNT_LINKS, attachAccountMenu, buildMobileAccountSection } from './header-menu.js';
+import { getAccountLinks } from './dashboard-paths.js';
+import { attachAccountMenu, buildMobileAccountSection } from './header-menu.js';
 
 /** Initialise one application header instance without introducing global state. */
 export function initialiseHeader(host) {
@@ -14,16 +15,13 @@ export function initialiseHeader(host) {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setDrawer(false);
   });
-  host.querySelectorAll('a[href]').forEach((link) => {
-    if (new URL(link.href, window.location.origin).pathname === window.location.pathname) {
-      link.setAttribute('aria-current', 'page');
-    }
-  });
   renderAuth(host);
 }
 
 function renderAuth(host) {
   const state = getAuthState();
+  const links = getAccountLinks();
+
   host.querySelectorAll('[data-auth-area]').forEach((area) => {
     area.replaceChildren();
     area.classList.remove('zappora-header__actions--account');
@@ -32,8 +30,9 @@ function renderAuth(host) {
       return;
     }
     area.classList.add('zappora-header__actions--account');
-    area.append(notification(), account(state.user));
+    area.append(notification(), account(state.user, links));
   });
+
   host.querySelectorAll('[data-mobile-auth]').forEach((area) => {
     area.replaceChildren();
     if (!state.isAuthenticated) {
@@ -43,7 +42,7 @@ function renderAuth(host) {
     area.append(buildMobileAccountSection(state.user, action('Log out', () => {
       logout();
       window.location.assign('/');
-    })));
+    }), links));
   });
 }
 
@@ -65,7 +64,7 @@ function notification() {
   return button;
 }
 
-function account(user) {
+function account(user, links) {
   const wrap = document.createElement('div');
   wrap.className = 'zappora-header__user';
   const trigger = document.createElement('button');
@@ -80,10 +79,10 @@ function account(user) {
   const identity = document.createElement('p');
   identity.textContent = user.email || user.name;
   menu.append(identity);
-  ACCOUNT_LINKS.forEach(([label, href]) => {
+  links.forEach((item) => {
     const link = document.createElement('a');
-    link.textContent = label;
-    link.href = href;
+    link.textContent = item.label;
+    link.href = item.href;
     menu.append(link);
   });
   menu.append(action('Log out', () => {

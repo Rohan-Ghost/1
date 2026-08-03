@@ -1,0 +1,60 @@
+# Endpoints
+
+Quick-reference table of all API endpoints.
+
+## Deployed (Amplify)
+
+| Method | Path | Auth | Handler | Status |
+|--------|------|------|---------|--------|
+| POST | `/signup` | None | Amplify Lambda | Deployed |
+
+## Lambda Handlers (Code Exists)
+
+| Method | Path | Auth | File | Status |
+|--------|------|------|------|--------|
+| POST | `/generate` | Body user_id | `api/entry.py` | Code ready, routing TBD |
+| POST | `/payments/create-order` | Cognito JWT | `api/create_order.py` | Code ready, routing TBD |
+
+## Deploy API (`/api/v1`) — Planned
+
+| Method | Path | Auth | Backend Module | Frontend Client |
+|--------|------|------|---------------|-----------------|
+| POST | `/api/v1/onboarding` | JWT | `projects.create_workspace` | `deploy-api.saveOnboarding` |
+| POST | `/api/v1/billing/trial` | JWT | `billing.activate_trial` | `deploy-api.startTrial` |
+| POST | `/api/v1/billing/contact-sales` | None | `billing.contact_sales` | `deploy-api.contactSales` |
+| POST | `/api/v1/domains/validate` | JWT | Planned | `deploy-api.validateDomain` |
+| POST | `/api/v1/deploy` | JWT | `projects.create_deployment` | `deploy-api.createDeployment` |
+| GET | `/api/v1/deploy/{id}` | JWT | `projects.get_deployment_status` | `deploy-api.getDeploymentStatus` |
+
+## Cognito Endpoints (External)
+
+| Method | URL | Purpose |
+|--------|-----|---------|
+| POST | `cognito-idp.{region}.amazonaws.com/` | SignUp, InitiateAuth, ConfirmSignUp, ForgotPassword |
+| GET | `{domain}/oauth2/authorize` | Google OAuth PKCE redirect |
+| POST | `{domain}/oauth2/token` | Authorization code exchange |
+
+### Cognito Actions Used
+
+- `SignUp`, `ConfirmSignUp`, `ResendConfirmationCode`
+- `InitiateAuth` (USER_PASSWORD_AUTH)
+- `ForgotPassword`, `ConfirmForgotPassword`
+
+## Razorpay (External)
+
+| Method | URL | Purpose |
+|--------|-----|---------|
+| POST | `api.razorpay.com/v1/orders` | Create payment order |
+
+## Bedrock (Internal AWS)
+
+| Action | Service | Purpose |
+|--------|---------|---------|
+| `InvokeAgent` | `bedrock-agent-runtime` | AI app generation |
+
+## Webhook Endpoints (Planned)
+
+| Method | Path | Provider | Purpose |
+|--------|------|----------|---------|
+| POST | `/webhooks/razorpay` | Razorpay | Payment confirmation |
+| POST | `/webhooks/stripe` | Stripe | Payment confirmation (planned) |

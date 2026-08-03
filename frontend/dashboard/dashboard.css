@@ -78,8 +78,131 @@ button {
   color: var(--white);
 }
 
+.dashboard-user {
+  margin: 1rem 0 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+  word-break: break-word;
+}
+
+.dashboard-logout {
+  margin-top: 1.5rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+}
+
+.dashboard-logout:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .dashboard-main {
   padding: 1.5rem;
+}
+
+.dashboard-topbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.dashboard-topbar__eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.dashboard-topbar__title {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.dashboard-section {
+  display: none;
+}
+
+.dashboard-section.is-active {
+  display: block;
+}
+
+.section-toolbar {
+  margin-bottom: 1rem;
+  color: var(--text-secondary);
+}
+
+.card-copy,
+.section-toolbar p {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.dashboard-card--empty {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings-form,
+.form-grid,
+.settings-actions,
+.support-actions {
+  display: grid;
+  gap: 1rem;
+}
+
+.form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.field span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.field--full {
+  grid-column: 1 / -1;
+}
+
+.form-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--text);
+}
+
+.form-status {
+  margin: 0;
+  color: var(--grad-1);
+  font-weight: 600;
+}
+
+.support-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+
+.support-list a {
+  color: var(--grad-1);
+  font-weight: 600;
 }
 
 .dashboard-header,
@@ -251,6 +374,7 @@ button {
     padding: 1rem;
   }
 
+  .dashboard-topbar,
   .dashboard-header,
   .dashboard-hero,
   .dashboard-grid,
@@ -258,7 +382,13 @@ button {
   .hero-stats,
   .metric-grid,
   .dashboard-header__actions,
-  .dashboard-nav {
+  .dashboard-nav,
+  .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-topbar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

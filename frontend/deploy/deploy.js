@@ -30,7 +30,7 @@
 
   function handleCheckoutComplete(payload) {
     if (window.ZapporaBilling) {
-      window.ZapporaBilling.setSelectedPlan(payload.planId, payload.platform);
+      window.ZapporaBilling.setSelectedPlan(payload.catalogPlanId || payload.planId, payload.platform);
     }
 
     const previewUrl = window.ZapporaDeployment?.getPreviewUrl();

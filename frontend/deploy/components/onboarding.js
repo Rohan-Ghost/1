@@ -188,14 +188,9 @@
     const preview = global.ZapporaDeployment?.persistPreviewContext(global.ZapporaDeployment.getPreviewContext()) || {};
     const persisted = readRuntimeState();
     const session = AuthService.getCurrentUser();
-    const planSummary = plan ? {
-      planId: plan.id ? `${plan.id}_monthly` : plan.id,
-      planName: plan.name,
-      price: plan.price,
-      priceLabel: plan.priceLabel,
-      currency: plan.currency || 'INR',
-      period: plan.period || '',
-    } : global.ZapporaBilling?.formatBillingSummary() || {};
+    const planSummary = global.ZapporaPricingAPI?.toBillingSnapshot(plan, platform)
+      || global.ZapporaBilling?.formatBillingSummary()
+      || {};
 
     const preferredPlatforms = normalizePlatforms(platform);
     const baseState = {
@@ -259,12 +254,15 @@
   }
 
   function normalizeBillingPlanId(planId) {
+    const resolved = global.ZapporaPricingAPI?.resolvePlan(planId);
+    if (resolved?.billingPlanId) return resolved.billingPlanId;
     if (!planId || planId === 'enterprise') return planId;
     return planId.endsWith('_monthly') ? planId : `${planId}_monthly`;
   }
 
   function normalizeCatalogPlanId(planId) {
-    return planId ? planId.replace(/_monthly$/, '') : planId;
+    const resolved = global.ZapporaPricingAPI?.resolvePlan(planId);
+    return resolved?.id || (planId ? planId.replace(/_monthly$/, '') : planId);
   }
 
   function mergeState(base, incoming) {
@@ -783,7 +781,7 @@
         </div>
         <div class="review-grid">
           ${renderReviewCard('Workspace', [state.workspace.workspaceName, state.workspace.businessCategory, `${state.workspace.country} · ${state.workspace.timezone}`])}
-          ${renderReviewCard('Plan', [plan.planName, `${plan.priceLabel || 'Custom'}${plan.period || ''}`, '14 Day Free Trial'])}
+          ${renderReviewCard('Plan', [plan.planName, `${plan.priceLabel || 'Custom'}${plan.period || ''}`, `Billed monthly · ₹${plan.price || (plan.amountPaise ? plan.amountPaise / 100 : 0)}/mo after trial`])}
           ${renderReviewCard('Platforms', state.platforms.map(formatPlatform))}
           ${renderReviewCard('Domain', [describeDomainChoice(), state.domain.validation?.sslReady ? 'SSL ready' : 'SSL on provisioning'])}
           ${renderReviewCard('Enabled Features', state.features)}
@@ -1201,97 +1199,126 @@
   }
 
   async function handleDeploy() {
-    const API_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com";
+    persistStepValues('workspace');
+    persistStepValues('organization');
+    persistStepValues('domain');
 
-    // ── 1. Guard: user must be authenticated ─────────────────────────────
-    const token = AuthService.getIdToken(); // ID token required: JWT authorizer checks aud claim, absent in Access tokens
+    const token = AuthService.getIdToken();
     if (!token) {
       notify('Your session has expired. Please sign in again.', 'error');
       return;
     }
 
-    // ── 2. Resolve planId from state (never hardcode) ─────────────────────
-    const planId = normalizeBillingPlanId(state.selectedPlan?.planId);
-    if (!planId) {
+    const selectedPlan = state.selectedPlan || global.ZapporaBilling?.getSelectedPlan();
+    if (!selectedPlan?.planId || !selectedPlan?.amountPaise) {
       notify('No plan selected. Please go back and choose a plan.', 'error');
       return;
     }
 
-    // ── 3. Call /payments/create-order ───────────────────────────────────
-    let response;
+    if (!global.ZapporaPaymentAPI) {
+      notify('Payment service is unavailable. Please refresh and try again.', 'error');
+      return;
+    }
+
+    const deployButton = overlay?.querySelector('[data-action="next"]');
+    if (deployButton) {
+      deployButton.disabled = true;
+      deployButton.textContent = 'Opening checkout...';
+    }
+
     try {
-      response = await fetch(`${API_URL}/payments/create-order`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+      await global.ZapporaPaymentAPI.startCheckout({
+        plan: selectedPlan,
+        token,
+        prefill: {
+          name: state.auth.name || state.workspace.businessName,
+          email: state.auth.email,
+          contact: state.organization.phone,
         },
-        body: JSON.stringify({ planId }),
+        notes: {
+          workspace: state.workspace.workspaceName,
+        },
+        onSuccess: async (payment) => {
+          saveState({
+            billing: {
+              ...state.billing,
+              paymentMethod: 'Razorpay',
+              paymentStatus: 'completed',
+              razorpayPaymentId: payment.razorpay_payment_id,
+              razorpayOrderId: payment.razorpay_order_id,
+              razorpaySignature: payment.razorpay_signature,
+              paidAmountPaise: selectedPlan.amountPaise,
+              paidPlanId: selectedPlan.planId,
+            },
+          });
+          await beginDeploymentAfterPayment();
+        },
+        onFailure: (error) => {
+          notify(error?.description || error?.message || 'Payment failed. Please try again.', 'error');
+        },
+        onDismiss: () => {
+          notify('Checkout was closed before payment completed.', 'warning');
+        },
       });
-    } catch (networkError) {
-      // fetch() itself threw — network down, CORS preflight blocked, DNS failure
-      console.error('[handleDeploy] Network error calling create-order:', networkError);
-      notify('Unable to reach the payment server. Check your connection and try again.', 'error');
-      return;
-    }
-
-    // ── 4. Check HTTP status before parsing body ─────────────────────────
-    let responseBody;
-    try {
-      responseBody = await response.json();
-    } catch (parseError) {
-      console.error('[handleDeploy] Could not parse response body:', parseError, 'HTTP status:', response.status);
-      notify(`Payment server returned an unexpected response (HTTP ${response.status}). Please try again.`, 'error');
-      return;
-    }
-
-    if (!response.ok) {
-      const serverMessage = responseBody?.error || responseBody?.message || `HTTP ${response.status}`;
-      console.error('[handleDeploy] create-order failed:', response.status, responseBody);
-
-      if (response.status === 401) {
+    } catch (error) {
+      if (error.status === 401) {
         notify('Your session has expired. Please sign in again.', 'error');
-      } else if (response.status === 404) {
+      } else if (error.status === 404) {
         notify('Selected plan was not found. Please contact support.', 'error');
-      } else if (response.status === 400) {
-        notify(`Payment request error: ${serverMessage}`, 'error');
       } else {
-        notify(`Could not create payment order (${serverMessage}). Please try again.`, 'error');
+        notify(error.message || 'Could not start checkout. Please try again.', 'error');
       }
-      return;
-    }
-
-    // ── 5. Hand off to Razorpay checkout ─────────────────────────────────
-    try {
-      openRazorpay(responseBody);
-    } catch (rzpError) {
-      console.error('[handleDeploy] Razorpay checkout error:', rzpError);
-      notify('Razorpay checkout could not be opened. Please refresh and try again.', 'error');
+    } finally {
+      if (deployButton) {
+        deployButton.disabled = false;
+        deployButton.textContent = 'Deploy Now';
+      }
     }
   }
 
-  function openRazorpay(order) {
-    if (typeof global.openRazorpay === 'function') {
-      global.openRazorpay(order);
-      return;
-    }
+  async function beginDeploymentAfterPayment() {
+    notify('Payment received. Starting deployment...', 'success');
+    moveToStep('deployment');
+    render();
 
-    if (typeof global.Razorpay === 'function') {
-      // Normalise field names: Lambda returns orderId, Razorpay SDK needs order_id
-      const options = {
-        key:         order.key,
-        amount:      order.amount,
-        currency:    order.currency || 'INR',
-        order_id:    order.order_id || order.orderId,
-        name:        'Zappora',
-        description: 'Subscription Plan',
-        theme:       { color: '#6C47FF' },
-      };
-      new global.Razorpay(options).open();
-      return;
-    }
+    try {
+      const trial = await global.ZapporaDeployAPI.startTrial({
+        planId: state.selectedPlan.planId,
+        planName: state.selectedPlan.planName,
+        price: state.selectedPlan.price,
+        amountPaise: state.selectedPlan.amountPaise,
+        currency: state.selectedPlan.currency || 'INR',
+        paymentMethod: 'Razorpay',
+        trialDays: state.selectedPlan.trialDays || 14,
+        gstNumber: state.organization.gstNumber || state.billing.gstNumber || '',
+        coupon: state.billing.coupon || '',
+        promoCode: state.billing.promoCode || '',
+        invoicePreference: state.billing.invoicePreference || 'gst-ready',
+      });
 
-    throw new Error('Razorpay checkout is not available.');
+      const workspaceResult = await global.ZapporaDeployAPI.saveOnboarding(buildDeploymentPayload());
+      const deploymentResult = await global.ZapporaDeployAPI.createDeployment({
+        ...buildDeploymentPayload(),
+        workspace: workspaceResult?.workspace || state.workspace,
+        organization: workspaceResult?.organization || state.organization,
+        subscription: trial?.subscription || trial?.billing || null,
+      });
+
+      const deployment = deploymentResult.deployment;
+      saveState({
+        deployment: {
+          ...deployment,
+          id: deployment.deploymentId || deployment.id,
+          percent: deployment.percent || 0,
+          stages: deployment.stages || [],
+          estimatedSecondsRemaining: deployment.estimatedSecondsRemaining || 180,
+        },
+      });
+      render();
+      startPolling(deployment.deploymentId || deployment.id);
+    } catch (error) {
+      notify(error.message || 'Deployment could not be started after payment.', 'error');
+    }
   }
 
   function buildDeploymentPayload() {

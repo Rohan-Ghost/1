@@ -36,6 +36,8 @@ from jose import JWTError, jwt
 from jose.backends import RSAKey
 import urllib.request
 
+from services.plans_catalog import get_plan as get_catalog_plan, normalize_plan_id
+
 # ---------------------------------------------------------------------------
 # Logging setup — structured JSON so CloudWatch Insights can query fields
 # ---------------------------------------------------------------------------
@@ -60,7 +62,6 @@ def _log(level: str, stage: str, message: str, **extra):
 _REQUIRED_ENV = [
     "RAZORPAY_KEY_ID",
     "RAZORPAY_KEY_SECRET",
-    "PLANS_TABLE",
     "PAYMENTS_TABLE",
     "COGNITO_USER_POOL_ID",
     "COGNITO_REGION",
@@ -183,24 +184,49 @@ def _validate_token(token: str, env: dict) -> dict:
 # DynamoDB helpers
 # ---------------------------------------------------------------------------
 
-def _get_plan(plans_table_name: str, plan_id: str) -> dict:
-    """Fetch a plan record from DynamoDB. Raises KeyError if not found."""
-    _log("info", "DYNAMO_PLAN_LOOKUP", "Looking up plan", plan_id=plan_id, table=plans_table_name)
-    dynamodb = boto3.resource("dynamodb")
-    table = dynamodb.Table(plans_table_name)
-    try:
-        response = table.get_item(Key={"plan_id": plan_id})
-    except ClientError as exc:
-        _log("error", "DYNAMO_PLAN_LOOKUP", "DynamoDB error", error=str(exc))
-        raise RuntimeError(f"DynamoDB error fetching plan: {exc.response['Error']['Message']}") from exc
-
-    item = response.get("Item")
-    if not item:
-        _log("warning", "DYNAMO_PLAN_NOT_FOUND", "Plan not found", plan_id=plan_id)
+def _resolve_plan(plans_table_name: str | None, plan_id: str) -> dict:
+    """
+    Resolve plan pricing from the authoritative catalog.
+    DynamoDB is optional enrichment — amount always comes from catalog.
+    """
+    normalized_id = normalize_plan_id(plan_id)
+    catalog_plan = get_catalog_plan(normalized_id)
+    if not catalog_plan:
+        _log("warning", "PLAN_NOT_FOUND", "Unknown plan requested", plan_id=plan_id)
         raise KeyError(f"Plan '{plan_id}' not found.")
 
-    _log("info", "DYNAMO_PLAN_FOUND", "Plan found", plan_id=plan_id, amount=item.get("amount"), currency=item.get("currency"))
-    return item
+    plan = {
+        "plan_id": catalog_plan["plan_id"],
+        "plan_name": catalog_plan["plan_name"],
+        "amount": int(catalog_plan["amount"]),
+        "currency": catalog_plan.get("currency", "INR"),
+        "billing_period": catalog_plan.get("billing_period", "monthly"),
+        "catalog_plan_id": catalog_plan.get("catalog_plan_id"),
+        "trial_days": catalog_plan.get("trial_days", 14),
+    }
+
+    if plans_table_name:
+        _log("info", "DYNAMO_PLAN_LOOKUP", "Checking DynamoDB plan metadata", plan_id=normalized_id)
+        try:
+            dynamodb = boto3.resource("dynamodb")
+            table = dynamodb.Table(plans_table_name)
+            response = table.get_item(Key={"plan_id": normalized_id})
+            item = response.get("Item")
+            if item:
+                _log("info", "DYNAMO_PLAN_FOUND", "DynamoDB metadata found", plan_id=normalized_id)
+                plan["metadata"] = item.get("metadata", {})
+        except ClientError as exc:
+            _log("warning", "DYNAMO_PLAN_LOOKUP", "DynamoDB lookup failed; using catalog", error=str(exc))
+
+    _log(
+        "info",
+        "PLAN_RESOLVED",
+        "Plan resolved from catalog",
+        plan_id=plan["plan_id"],
+        amount=plan["amount"],
+        currency=plan["currency"],
+    )
+    return plan
 
 
 def _save_pending_payment(payments_table_name: str, payment_record: dict) -> None:
@@ -345,15 +371,15 @@ def lambda_handler(event, context):  # noqa: C901
     if not plan_id:
         return _response(400, {"error": "Missing required field: planId."})
 
-    # ── DynamoDB: look up plan ────────────────────────────────────────────
+    # ── Resolve plan from authoritative catalog ───────────────────────────
     try:
-        plan = _get_plan(ENV["PLANS_TABLE"], plan_id)
+        plan = _resolve_plan(ENV.get("PLANS_TABLE"), plan_id)
     except KeyError as exc:
         return _response(404, {"error": str(exc)})
     except RuntimeError as exc:
         return _response(500, {"error": str(exc)})
 
-    amount_paise: int = int(plan["amount"])   # stored in paise / smallest unit
+    amount_paise: int = int(plan["amount"])
     currency: str = plan.get("currency", "INR")
     _log("info", "PLAN_PRICE", "Plan price resolved", plan_id=plan_id, amount_paise=amount_paise, currency=currency)
 
@@ -371,7 +397,8 @@ def lambda_handler(event, context):  # noqa: C901
         "payment_id": f"pay_{uuid.uuid4().hex[:12]}",
         "razorpay_order_id": order["id"],
         "user_sub": user_sub,
-        "plan_id": plan_id,
+        "plan_id": plan["plan_id"],
+        "plan_name": plan["plan_name"],
         "amount": amount_paise,
         "currency": currency,
         "receipt": receipt,
@@ -387,7 +414,15 @@ def lambda_handler(event, context):  # noqa: C901
     # ── Return Razorpay order + key to frontend ───────────────────────────
     response_body = {
         **order,
-        "key": ENV["RAZORPAY_KEY_ID"],      # frontend needs this for Razorpay.open()
+        "key": ENV["RAZORPAY_KEY_ID"],
+        "plan": {
+            "planId": plan["plan_id"],
+            "planName": plan["plan_name"],
+            "amount": amount_paise,
+            "currency": currency,
+            "billingPeriod": plan.get("billing_period", "monthly"),
+            "displayAmount": f"₹{amount_paise // 100:,}",
+        },
     }
     _log("info", "RETURNING_RESPONSE", "Order creation successful",
          order_id=order["id"], payment_id=payment_record["payment_id"])
