@@ -98,6 +98,14 @@ def _default_stages(status: str) -> List[Dict[str, Any]]:
     return stages
 
 
+def _isoformat(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)
+
+
 def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     try:
         response = _client().describe_execution(executionArn=execution_arn)
@@ -137,8 +145,8 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "stages": _default_stages(status),
         "domain": domain,
         "artifacts": artifacts,
-        "startedAt": response.get("startDate", datetime.now(timezone.utc)).isoformat(),
-        "completedAt": response.get("stopDate").isoformat() if response.get("stopDate") else None,
+        "startedAt": _isoformat(response.get("startDate")),
+        "completedAt": _isoformat(response.get("stopDate")),
     }
 
 

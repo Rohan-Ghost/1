@@ -228,13 +228,15 @@ def handler(event, context):
         if method == "GET" and route == "deploy_status" and route_param:
             stored = get_deployment(route_param)
             execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(route_param)
-            try:
-                deployment = describe_deployment(execution_arn)
-                return _response(200, {"success": True, "deployment": deployment})
-            except Exception:
-                if stored:
-                    return _response(200, {"success": True, "deployment": stored})
-                raise
+            deployment = describe_deployment(execution_arn)
+            if stored:
+                deployment = {
+                    **stored,
+                    **deployment,
+                    "domain": {**(stored.get("domain") or {}), **(deployment.get("domain") or {})},
+                    "artifacts": {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})},
+                }
+            return _response(200, {"success": True, "deployment": deployment})
 
         return _response(404, {"error": f"No route for {method} {route}"})
 
