@@ -5,6 +5,7 @@
   'use strict';
 
   const DEFAULT_API_URL = 'https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com/prod';
+  const FALLBACK_RAZORPAY_KEY_ID = 'rzp_test_TJLXeQ9lhCbg0O';
 
   function getApiUrl() {
     if (global.ZapporaAPIConfig) {
@@ -28,6 +29,57 @@
       throw new Error('Selected plan has an invalid price.');
     }
     return plan;
+  }
+
+  function normalizeOrderResponse(body) {
+    if (!body || typeof body !== 'object') return {};
+    if (typeof body.body === 'string') {
+      try {
+        return JSON.parse(body.body);
+      } catch {
+        return body;
+      }
+    }
+    if (body.body && typeof body.body === 'object') {
+      return body.body;
+    }
+    return body;
+  }
+
+  function resolveRazorpayKey(order) {
+    const fromOrder = order?.key || order?.razorpayKey || order?.razorpay_key_id;
+    if (fromOrder) return fromOrder;
+    if (global.ZapporaAWSConfig?.razorpay?.keyId) {
+      return global.ZapporaAWSConfig.razorpay.keyId;
+    }
+    return FALLBACK_RAZORPAY_KEY_ID;
+  }
+
+  function resolveOrderId(order) {
+    return order?.id || order?.order_id || order?.razorpay_order_id || '';
+  }
+
+  function resolveOrderAmount(order, plan) {
+    const amount = Number(order?.amount ?? order?.plan?.amount ?? plan?.amountPaise);
+    return Number.isFinite(amount) ? amount : 0;
+  }
+
+  function assertCheckoutReady(order, plan) {
+    const key = resolveRazorpayKey(order);
+    const orderId = resolveOrderId(order);
+    const amount = resolveOrderAmount(order, plan);
+
+    if (!key) {
+      throw new Error('Razorpay is not configured. Payment key is missing from the server response.');
+    }
+    if (!orderId) {
+      throw new Error('Payment order could not be created. Please try again.');
+    }
+    if (!amount) {
+      throw new Error('Payment amount is invalid. Please reselect your plan.');
+    }
+
+    return { key, orderId, amount };
   }
 
   function verifyOrderMatchesPlan(order, plan) {
@@ -74,8 +126,9 @@
       throw error;
     }
 
-    verifyOrderMatchesPlan(body, snapshot);
-    return body;
+    const order = normalizeOrderResponse(body);
+    verifyOrderMatchesPlan(order, snapshot);
+    return order;
   }
 
   function openCheckout(order, options) {
@@ -84,15 +137,16 @@
     }
 
     const plan = options?.plan || {};
+    const checkoutReady = assertCheckoutReady(order, plan);
     const description = plan.planName
       ? `${plan.planName} Plan — ${plan.priceLabel || ''}${plan.period || '/month'}`
       : 'Zappora Subscription';
 
     const checkout = new global.Razorpay({
-      key: order.key,
-      amount: order.amount,
-      currency: order.currency || 'INR',
-      order_id: order.id || order.order_id,
+      key: checkoutReady.key,
+      amount: checkoutReady.amount,
+      currency: order.currency || plan.currency || 'INR',
+      order_id: checkoutReady.orderId,
       name: 'Zappora',
       description,
       image: options?.logoUrl || undefined,

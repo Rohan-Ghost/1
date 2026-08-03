@@ -36,6 +36,9 @@
       appClientId: '3g82kingkpkr5r3tiavl3ar6p6',
       domain: 'https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com',
     },
+    razorpay: {
+      keyId: 'rzp_test_TJLXeQ9lhCbg0O',
+    },
   };
 
   function deepMerge(target, source) {

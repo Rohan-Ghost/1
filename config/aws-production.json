@@ -39,5 +39,8 @@
   },
   "cors": {
     "allowedOrigin": "https://zappora.co"
+  },
+  "razorpay": {
+    "keyId": "rzp_test_TJLXeQ9lhCbg0O"
   }
 }

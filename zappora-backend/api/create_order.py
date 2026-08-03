@@ -415,6 +415,8 @@ def lambda_handler(event, context):  # noqa: C901
     response_body = {
         **order,
         "key": ENV["RAZORPAY_KEY_ID"],
+        "razorpayKey": ENV["RAZORPAY_KEY_ID"],
+        "order_id": order["id"],
         "plan": {
             "planId": plan["plan_id"],
             "planName": plan["plan_name"],
