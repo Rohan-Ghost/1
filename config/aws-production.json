@@ -1,0 +1,43 @@
+{
+  "region": "us-east-1",
+  "productionUrl": "https://zappora.co",
+  "apiGateway": {
+    "name": "Razorpay-Webhook-API",
+    "id": "jwhezs3ubc",
+    "baseUrl": "https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com",
+    "stage": "prod"
+  },
+  "previewApiGateway": {
+    "id": "z3z8pdtgt5",
+    "baseUrl": "https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api"
+  },
+  "stepFunctions": {
+    "previewPipeline": "sf1-zappora-preview-pipeline-final",
+    "productionDeployment": "sf2-production-deployment"
+  },
+  "dynamodb": {
+    "earlyAccessTable": "zappora-early-access",
+    "deploymentsTable": "zappora-deployments",
+    "onboardingTable": "zappora-onboarding",
+    "plansTable": "zappora-plans",
+    "paymentsTable": "zappora-payments"
+  },
+  "cognito": {
+    "region": "us-east-1",
+    "userPoolId": "us-east-1_QV5rdAsN8",
+    "appClientId": "3g82kingkpkr5r3tiavl3ar6p6",
+    "domain": "https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com"
+  },
+  "amplify": {
+    "appId": "d20kfrefzf4l9a"
+  },
+  "cloudFront": {
+    "distributionIds": ["E3QNG00FON1BAQ", "ER5V9LFDEN3K4"]
+  },
+  "route53": {
+    "hostedZoneId": "Z03371671AGZU0W8II65W"
+  },
+  "cors": {
+    "allowedOrigin": "https://zappora.co"
+  }
+}

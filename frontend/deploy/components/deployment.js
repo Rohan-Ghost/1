@@ -55,8 +55,9 @@
       },
       assets: storedContext?.assets || generatedAssets || collectAssets(),
       deploymentSettings: storedContext?.deploymentSettings || deploymentSettings || {
-        region: 'ap-south-1',
+        region: 'us-east-1',
         environment: 'production',
+        amplifyAppId: 'd20kfrefzf4l9a',
       },
     };
 

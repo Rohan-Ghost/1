@@ -1,0 +1,154 @@
+"""
+Step Functions integration for Zappora production pipelines.
+
+- sf1-zappora-preview-pipeline-final  → app preview generation
+- sf2-production-deployment           → post-payment production deployment
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+import boto3
+from botocore.exceptions import ClientError
+
+from services.aws_resources import state_machine_arn
+
+
+def _client():
+    return boto3.client("stepfunctions")
+
+
+def _sanitize_execution_name(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "-", value)[:64]
+    return cleaned or f"deploy-{uuid.uuid4().hex[:12]}"
+
+
+def start_preview_pipeline(payload: Dict[str, Any], execution_name: Optional[str] = None) -> Dict[str, Any]:
+    name = _sanitize_execution_name(execution_name or f"preview-{uuid.uuid4().hex[:12]}")
+    response = _client().start_execution(
+        stateMachineArn=state_machine_arn("preview"),
+        name=name,
+        input=json.dumps(payload),
+    )
+    return {
+        "executionArn": response["executionArn"],
+        "startDate": response["startDate"].isoformat(),
+        "deploymentId": name,
+        "jobId": name,
+    }
+
+
+def start_production_deployment(payload: Dict[str, Any], execution_name: Optional[str] = None) -> Dict[str, Any]:
+    name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
+    response = _client().start_execution(
+        stateMachineArn=state_machine_arn("production"),
+        name=name,
+        input=json.dumps(payload),
+    )
+    return {
+        "executionArn": response["executionArn"],
+        "startDate": response["startDate"].isoformat(),
+        "deploymentId": name,
+    }
+
+
+def _parse_output(raw_output: str) -> Dict[str, Any]:
+    if not raw_output:
+        return {}
+    try:
+        parsed = json.loads(raw_output)
+        return parsed if isinstance(parsed, dict) else {"value": parsed}
+    except json.JSONDecodeError:
+        return {"raw": raw_output}
+
+
+def _default_stages(status: str) -> List[Dict[str, Any]]:
+    labels = [
+        ("workspace", "Workspace Created"),
+        ("subscription", "Subscription Verified"),
+        ("tenant", "Tenant Created"),
+        ("step_functions", "AWS Step Functions Started"),
+        ("amplify", "Amplify Ready"),
+        ("lambda", "Lambda Ready"),
+        ("dynamo", "DynamoDB Ready"),
+        ("cloudfront", "CloudFront Ready"),
+    ]
+    stages: List[Dict[str, Any]] = []
+    for stage_id, label in labels:
+        if status == "SUCCEEDED":
+            stage_status = "completed"
+            percent = 100
+        elif status == "FAILED":
+            stage_status = "failed" if stage_id == "cloudfront" else "completed"
+            percent = 100 if stage_status == "completed" else 0
+        elif status == "RUNNING":
+            stage_status = "in_progress" if stage_id == "step_functions" else (
+                "completed" if labels.index((stage_id, label)) < 3 else "pending"
+            )
+            percent = 45 if stage_status == "in_progress" else (100 if stage_status == "completed" else 0)
+        else:
+            stage_status = "pending"
+            percent = 0
+        stages.append({"id": stage_id, "label": label, "status": stage_status, "percent": percent})
+    return stages
+
+
+def describe_deployment(execution_arn: str) -> Dict[str, Any]:
+    try:
+        response = _client().describe_execution(executionArn=execution_arn)
+    except ClientError as exc:
+        raise RuntimeError(exc.response["Error"]["Message"]) from exc
+
+    status = response.get("status", "UNKNOWN")
+    output = _parse_output(response.get("output") or "")
+    deployment_id = execution_arn.rsplit(":", 1)[-1]
+
+    mapped_status = {
+        "RUNNING": "deploying",
+        "SUCCEEDED": "ready",
+        "FAILED": "failed",
+        "TIMED_OUT": "failed",
+        "ABORTED": "failed",
+    }.get(status, "queued")
+
+    percent = 100 if mapped_status == "ready" else (65 if mapped_status == "deploying" else 0)
+    artifacts = {
+        "websiteUrl": output.get("websiteUrl") or output.get("liveUrl") or output.get("url") or "",
+        "dashboardUrl": output.get("dashboardUrl") or "/dashboard/dashboard.html",
+        "amplifyAppId": output.get("amplifyAppId") or "",
+    }
+    domain = {
+        "liveDomain": output.get("liveDomain") or output.get("domain") or artifacts["websiteUrl"],
+        "apiUrl": output.get("apiUrl") or "",
+    }
+
+    return {
+        "deploymentId": deployment_id,
+        "id": deployment_id,
+        "executionArn": execution_arn,
+        "status": mapped_status,
+        "percent": percent,
+        "estimatedSecondsRemaining": 0 if mapped_status == "ready" else 120,
+        "stages": _default_stages(status),
+        "domain": domain,
+        "artifacts": artifacts,
+        "startedAt": response.get("startDate", datetime.now(timezone.utc)).isoformat(),
+        "completedAt": response.get("stopDate").isoformat() if response.get("stopDate") else None,
+    }
+
+
+def resolve_execution_arn(deployment_id: str) -> str:
+    if deployment_id.startswith("arn:aws:states:"):
+        return deployment_id
+
+    from services.aws_resources import region as aws_region, state_machine_name
+
+    acct = boto3.client("sts").get_caller_identity()["Account"]
+    region = aws_region()
+    machine = state_machine_name("production")
+    return f"arn:aws:states:{region}:{acct}:execution:{machine}:{deployment_id}"

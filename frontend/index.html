@@ -443,11 +443,18 @@
 
 <div id="authToast" class="fixed right-4 bottom-4 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[110]">Success!</div>
 
+<script src="config/aws-production.js"></script>
 <script>
 const CONFIG = {
-    apiBase:          'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
-    cognitoDomain:    'https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com',
-    cognitoClientId:  '3g82kingkpkr5r3tiavl3ar6p6',
+    apiBase: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewGenerateUrl())
+        ? window.ZapporaAWSConfig.getPreviewApiBase()
+        : 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
+    cognitoDomain: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.cognito)
+        ? window.ZapporaAWSConfig.cognito.domain
+        : 'https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com',
+    cognitoClientId: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.cognito)
+        ? window.ZapporaAWSConfig.cognito.appClientId
+        : '3g82kingkpkr5r3tiavl3ar6p6',
 };
 
 const TOAST_DURATION_MS = 3000;

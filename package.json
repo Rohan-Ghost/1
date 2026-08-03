@@ -4,6 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "sandbox": "ampx sandbox",
+    "sandbox:once": "ampx sandbox --once",
+    "seed:plans": "python -m infra.seed_plans",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

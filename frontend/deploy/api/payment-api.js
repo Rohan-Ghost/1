@@ -4,10 +4,20 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_API_URL = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com';
+  const DEFAULT_API_URL = 'https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com/prod';
 
   function getApiUrl() {
-    return global.ZAPPORA_PAYMENTS_API_URL || DEFAULT_API_URL;
+    if (global.ZapporaAPIConfig) {
+      return global.ZapporaAPIConfig.getApiUrl();
+    }
+    return global.ZAPPORA_API_URL || DEFAULT_API_URL;
+  }
+
+  function getPaymentsUrl() {
+    if (global.ZapporaAPIConfig) {
+      return global.ZapporaAPIConfig.getPaymentsUrl();
+    }
+    return `${getApiUrl()}/payments/create-order`;
   }
 
   function assertPlanSnapshot(plan) {
@@ -41,7 +51,7 @@
       throw new Error('Authentication required to start checkout.');
     }
 
-    const response = await fetch(`${getApiUrl()}/payments/create-order`, {
+    const response = await fetch(getPaymentsUrl(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

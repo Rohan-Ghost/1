@@ -1282,6 +1282,8 @@
     render();
 
     try {
+      const payload = buildDeploymentPayload();
+
       const trial = await global.ZapporaDeployAPI.startTrial({
         planId: state.selectedPlan.planId,
         planName: state.selectedPlan.planName,
@@ -1296,26 +1298,30 @@
         invoicePreference: state.billing.invoicePreference || 'gst-ready',
       });
 
-      const workspaceResult = await global.ZapporaDeployAPI.saveOnboarding(buildDeploymentPayload());
+      const workspaceResult = await global.ZapporaDeployAPI.saveOnboarding(payload);
       const deploymentResult = await global.ZapporaDeployAPI.createDeployment({
-        ...buildDeploymentPayload(),
+        ...payload,
         workspace: workspaceResult?.workspace || state.workspace,
         organization: workspaceResult?.organization || state.organization,
         subscription: trial?.subscription || trial?.billing || null,
       });
 
       const deployment = deploymentResult.deployment;
+      const deploymentId = deployment.deploymentId || deployment.id;
+
       saveState({
         deployment: {
           ...deployment,
-          id: deployment.deploymentId || deployment.id,
+          id: deploymentId,
           percent: deployment.percent || 0,
           stages: deployment.stages || [],
           estimatedSecondsRemaining: deployment.estimatedSecondsRemaining || 180,
         },
       });
+
+      notify('');
       render();
-      startPolling(deployment.deploymentId || deployment.id);
+      startPolling(deploymentId);
     } catch (error) {
       notify(error.message || 'Deployment could not be started after payment.', 'error');
     }

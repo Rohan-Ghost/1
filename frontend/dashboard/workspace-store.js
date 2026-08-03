@@ -4,7 +4,6 @@ const DASHBOARD_KEY = 'zappora_dashboard_state';
 const ONBOARDING_KEY = 'zappora_onboarding_runtime';
 const ONBOARDING_API_KEY = 'zappora_onboarding_state';
 const BILLING_KEY = 'zappora_billing';
-const DEPLOYMENTS_KEY = 'zappora_deployments';
 
 function safeRead(storage, key) {
   try {
@@ -69,9 +68,12 @@ export function loadWorkspaceState() {
   const onboardingRuntime = safeRead(sessionStorage, ONBOARDING_KEY);
   const onboardingSaved = safeRead(sessionStorage, ONBOARDING_API_KEY);
   const billingSelection = safeRead(sessionStorage, BILLING_KEY);
-  const deployments = safeRead(localStorage, DEPLOYMENTS_KEY) || [];
-
   const onboarding = onboardingRuntime || onboardingSaved || {};
+  const deployments = dashboardState?.deployment
+    ? [normalizeDeployment(dashboardState.deployment)]
+    : onboarding.deployment?.id || onboarding.deployment?.deploymentId
+      ? [normalizeDeployment(onboarding.deployment)]
+      : [];
   const workspace = {
     ...buildDefaultWorkspace(user),
     ...(dashboardState?.workspace || {}),

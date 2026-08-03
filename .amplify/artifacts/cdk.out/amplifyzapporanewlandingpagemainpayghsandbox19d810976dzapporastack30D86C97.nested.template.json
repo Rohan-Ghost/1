@@ -1,0 +1,3058 @@
+{
+ "Description": "{\"createdOn\":\"Windows\",\"createdBy\":\"AmplifySandbox\",\"createdWith\":\"1.22.0\",\"stackType\":\"custom\",\"metadata\":{}}",
+ "Resources": {
+  "EarlyAccess697D4DF5": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "email",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "email",
+      "KeyType": "HASH"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/EarlyAccess/Resource"
+   }
+  },
+  "Deployments7DB91225": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "deployment_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "deployment_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/Deployments/Resource"
+   }
+  },
+  "OnboardingFB9AFC44": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "workspace_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "workspace_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/Onboarding/Resource"
+   }
+  },
+  "Plans9BAA8338": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "plan_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "plan_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/Plans/Resource"
+   }
+  },
+  "Payments130453D3": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "payment_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "payment_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/Payments/Resource"
+   }
+  },
+  "DeployWorkerFunctionServiceRole817F9360": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/DeployWorkerFunction/ServiceRole/Resource"
+   }
+  },
+  "DeployWorkerFunctionServiceRoleDefaultPolicyF330339C": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "DeployWorkerFunctionServiceRoleDefaultPolicyF330339C",
+    "Roles": [
+     {
+      "Ref": "DeployWorkerFunctionServiceRole817F9360"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/DeployWorkerFunction/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "DeployWorkerFunction21137282": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "b2d1f8563a2d40bb4de22dc7c553f03aad1713259ec72d05e07e9d2298d7637b.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "DEPLOYMENTS_TABLE": {
+       "Ref": "Deployments7DB91225"
+      }
+     }
+    },
+    "Handler": "workers.deploy_worker.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "DeployWorkerFunctionServiceRole817F9360",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.10",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ],
+    "Timeout": 300
+   },
+   "DependsOn": [
+    "DeployWorkerFunctionServiceRoleDefaultPolicyF330339C",
+    "DeployWorkerFunctionServiceRole817F9360"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/DeployWorkerFunction/Resource",
+    "aws:asset:path": "asset.b2d1f8563a2d40bb4de22dc7c553f03aad1713259ec72d05e07e9d2298d7637b",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ZapporaApiFunctionServiceRoleA95CE985": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApiFunction/ServiceRole/Resource"
+   }
+  },
+  "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "EarlyAccess697D4DF5",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "EarlyAccess697D4DF5",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "OnboardingFB9AFC44",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "OnboardingFB9AFC44",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Plans9BAA8338",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Plans9BAA8338",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Payments130453D3",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Payments130453D3",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": "lambda:InvokeFunction",
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "DeployWorkerFunction21137282",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "DeployWorkerFunction21137282",
+             "Arn"
+            ]
+           },
+           ":*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26",
+    "Roles": [
+     {
+      "Ref": "ZapporaApiFunctionServiceRoleA95CE985"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApiFunction/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ZapporaApiFunctionADA99F24": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "b2d1f8563a2d40bb4de22dc7c553f03aad1713259ec72d05e07e9d2298d7637b.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "EarlyAccess697D4DF5"
+      },
+      "DEPLOYMENTS_TABLE": {
+       "Ref": "Deployments7DB91225"
+      },
+      "ONBOARDING_TABLE": {
+       "Ref": "OnboardingFB9AFC44"
+      },
+      "PLANS_TABLE": {
+       "Ref": "Plans9BAA8338"
+      },
+      "PAYMENTS_TABLE": {
+       "Ref": "Payments130453D3"
+      },
+      "COGNITO_USER_POOL_ID": "us-east-1_QV5rdAsN8",
+      "COGNITO_REGION": "us-east-1",
+      "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
+      "ALLOWED_ORIGIN": "https://zappora.co",
+      "DEPLOY_WORKER_FUNCTION_NAME": {
+       "Ref": "DeployWorkerFunction21137282"
+      },
+      "RAZORPAY_KEY_ID": "rzp_test_TJLXeQ9lhCbg0O",
+      "RAZORPAY_KEY_SECRET": "nwe3LuXCq4KVVLCPpMjM56g4"
+     }
+    },
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionServiceRoleA95CE985",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.10",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ],
+    "Timeout": 30
+   },
+   "DependsOn": [
+    "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26",
+    "ZapporaApiFunctionServiceRoleA95CE985"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApiFunction/Resource",
+    "aws:asset:path": "asset.b2d1f8563a2d40bb4de22dc7c553f03aad1713259ec72d05e07e9d2298d7637b",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ZapporaApi6FEE34BB": {
+   "Type": "AWS::ApiGateway::RestApi",
+   "Properties": {
+    "Name": "ZapporaApi",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Resource"
+   }
+  },
+  "ZapporaApiCloudWatchRole044897C4": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "apigateway.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/CloudWatchRole/Resource"
+   }
+  },
+  "ZapporaApiAccountDC442067": {
+   "Type": "AWS::ApiGateway::Account",
+   "Properties": {
+    "CloudWatchRoleArn": {
+     "Fn::GetAtt": [
+      "ZapporaApiCloudWatchRole044897C4",
+      "Arn"
+     ]
+    }
+   },
+   "DependsOn": [
+    "ZapporaApi6FEE34BB"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Account"
+   }
+  },
+  "ZapporaApiDeploymentDB0E859409cdda9271bad9df60d9acbe58eed89e": {
+   "Type": "AWS::ApiGateway::Deployment",
+   "Properties": {
+    "Description": "Automatically created by the RestApi construct",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "DependsOn": [
+    "ZapporaApiapiOPTIONS35F84494",
+    "ZapporaApiapi47C3CD85",
+    "ZapporaApiapiv1billingcontactsalesOPTIONS8A3BEAEE",
+    "ZapporaApiapiv1billingcontactsalesPOST62A1CA1E",
+    "ZapporaApiapiv1billingcontactsales97495C19",
+    "ZapporaApiapiv1billingOPTIONS0109FE78",
+    "ZapporaApiapiv1billingAFCE6803",
+    "ZapporaApiapiv1billingtrialOPTIONSFC260D53",
+    "ZapporaApiapiv1billingtrialPOST9BF250BB",
+    "ZapporaApiapiv1billingtrialD1C0309D",
+    "ZapporaApiapiv1deploydeploymentIdGET790CEA51",
+    "ZapporaApiapiv1deploydeploymentIdOPTIONS572789F5",
+    "ZapporaApiapiv1deploydeploymentId72EB23CC",
+    "ZapporaApiapiv1deployOPTIONS13487371",
+    "ZapporaApiapiv1deployPOST66810A7E",
+    "ZapporaApiapiv1deploy4290805C",
+    "ZapporaApiapiv1domainsOPTIONS2DDAF6BC",
+    "ZapporaApiapiv1domains9176CC3A",
+    "ZapporaApiapiv1domainsvalidateOPTIONSA9C29C15",
+    "ZapporaApiapiv1domainsvalidatePOST16F77EDF",
+    "ZapporaApiapiv1domainsvalidate9E83D7FA",
+    "ZapporaApiapiv1onboardingOPTIONSB76BC6F5",
+    "ZapporaApiapiv1onboardingPOST2FC4CF33",
+    "ZapporaApiapiv1onboarding685A3754",
+    "ZapporaApiapiv1OPTIONSA24BEF2F",
+    "ZapporaApiapiv19E43B459",
+    "ZapporaApiOPTIONS883634A8",
+    "ZapporaApipaymentscreateorderOPTIONS42AC7CFB",
+    "ZapporaApipaymentscreateorderPOSTA2C5F7A4",
+    "ZapporaApipaymentscreateorder3CAC29D1",
+    "ZapporaApipaymentsOPTIONSFCF48F80",
+    "ZapporaApipaymentsE437D9DF",
+    "ZapporaApisignupOPTIONS07AE4AEC",
+    "ZapporaApisignupPOST0D357AFC",
+    "ZapporaApisignup6E10B26E"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Deployment/Resource",
+    "aws:cdk:do-not-refactor": true
+   }
+  },
+  "ZapporaApiDeploymentStageprod7FD14B3F": {
+   "Type": "AWS::ApiGateway::Stage",
+   "Properties": {
+    "DeploymentId": {
+     "Ref": "ZapporaApiDeploymentDB0E859409cdda9271bad9df60d9acbe58eed89e"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    },
+    "StageName": "prod",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "DependsOn": [
+    "ZapporaApiAccountDC442067"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/DeploymentStage.prod/Resource"
+   }
+  },
+  "ZapporaApiOPTIONS883634A8": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Fn::GetAtt": [
+      "ZapporaApi6FEE34BB",
+      "RootResourceId"
+     ]
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApisignup6E10B26E": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "ZapporaApi6FEE34BB",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "signup",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/signup/Resource"
+   }
+  },
+  "ZapporaApisignupOPTIONS07AE4AEC": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApisignup6E10B26E"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/signup/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApisignupPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTsignup1C8E4213": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/signup"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/signup/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..signup"
+   }
+  },
+  "ZapporaApisignupPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTsignupCA1B3087": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/signup"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/signup/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..signup"
+   }
+  },
+  "ZapporaApisignupPOST0D357AFC": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApisignup6E10B26E"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/signup/POST/Resource"
+   }
+  },
+  "ZapporaApiapi47C3CD85": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "ZapporaApi6FEE34BB",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "api",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/Resource"
+   }
+  },
+  "ZapporaApiapiOPTIONS35F84494": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapi47C3CD85"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv19E43B459": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapi47C3CD85"
+    },
+    "PathPart": "v1",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/Resource"
+   }
+  },
+  "ZapporaApiapiv1OPTIONSA24BEF2F": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv19E43B459"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1onboarding685A3754": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv19E43B459"
+    },
+    "PathPart": "onboarding",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/onboarding/Resource"
+   }
+  },
+  "ZapporaApiapiv1onboardingOPTIONSB76BC6F5": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1onboarding685A3754"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/onboarding/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1onboardingPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1onboarding67A09117": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/api/v1/onboarding"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/onboarding/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.onboarding"
+   }
+  },
+  "ZapporaApiapiv1onboardingPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1onboarding698E98C3": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/api/v1/onboarding"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/onboarding/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.onboarding"
+   }
+  },
+  "ZapporaApiapiv1onboardingPOST2FC4CF33": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1onboarding685A3754"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/onboarding/POST/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingAFCE6803": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv19E43B459"
+    },
+    "PathPart": "billing",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingOPTIONS0109FE78": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1billingAFCE6803"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingtrialD1C0309D": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv1billingAFCE6803"
+    },
+    "PathPart": "trial",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/trial/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingtrialOPTIONSFC260D53": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1billingtrialD1C0309D"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/trial/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingtrialPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1billingtrial389673EB": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/api/v1/billing/trial"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/trial/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.billing.trial"
+   }
+  },
+  "ZapporaApiapiv1billingtrialPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1billingtrial0A149217": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/api/v1/billing/trial"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/trial/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.billing.trial"
+   }
+  },
+  "ZapporaApiapiv1billingtrialPOST9BF250BB": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1billingtrialD1C0309D"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/trial/POST/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingcontactsales97495C19": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv1billingAFCE6803"
+    },
+    "PathPart": "contact-sales",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/contact-sales/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingcontactsalesOPTIONS8A3BEAEE": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1billingcontactsales97495C19"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/contact-sales/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1billingcontactsalesPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1billingcontactsalesBDB869E7": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/api/v1/billing/contact-sales"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/contact-sales/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.billing.contact-sales"
+   }
+  },
+  "ZapporaApiapiv1billingcontactsalesPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1billingcontactsalesC8A38058": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/api/v1/billing/contact-sales"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/contact-sales/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.billing.contact-sales"
+   }
+  },
+  "ZapporaApiapiv1billingcontactsalesPOST62A1CA1E": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1billingcontactsales97495C19"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/billing/contact-sales/POST/Resource"
+   }
+  },
+  "ZapporaApiapiv1domains9176CC3A": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv19E43B459"
+    },
+    "PathPart": "domains",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/Resource"
+   }
+  },
+  "ZapporaApiapiv1domainsOPTIONS2DDAF6BC": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1domains9176CC3A"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1domainsvalidate9E83D7FA": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv1domains9176CC3A"
+    },
+    "PathPart": "validate",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/validate/Resource"
+   }
+  },
+  "ZapporaApiapiv1domainsvalidateOPTIONSA9C29C15": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1domainsvalidate9E83D7FA"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/validate/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1domainsvalidatePOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1domainsvalidate93AAB86B": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/api/v1/domains/validate"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/validate/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.domains.validate"
+   }
+  },
+  "ZapporaApiapiv1domainsvalidatePOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1domainsvalidate31003D1B": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/api/v1/domains/validate"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/validate/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.domains.validate"
+   }
+  },
+  "ZapporaApiapiv1domainsvalidatePOST16F77EDF": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1domainsvalidate9E83D7FA"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/domains/validate/POST/Resource"
+   }
+  },
+  "ZapporaApiapiv1deploy4290805C": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv19E43B459"
+    },
+    "PathPart": "deploy",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/Resource"
+   }
+  },
+  "ZapporaApiapiv1deployOPTIONS13487371": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1deploy4290805C"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1deployPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1deploy12D1C38C": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/api/v1/deploy"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.deploy"
+   }
+  },
+  "ZapporaApiapiv1deployPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTapiv1deployB8C7A833": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/api/v1/deploy"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..api.v1.deploy"
+   }
+  },
+  "ZapporaApiapiv1deployPOST66810A7E": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1deploy4290805C"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/POST/Resource"
+   }
+  },
+  "ZapporaApiapiv1deploydeploymentId72EB23CC": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApiapiv1deploy4290805C"
+    },
+    "PathPart": "{deploymentId}",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/{deploymentId}/Resource"
+   }
+  },
+  "ZapporaApiapiv1deploydeploymentIdOPTIONS572789F5": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1deploydeploymentId72EB23CC"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/{deploymentId}/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApiapiv1deploydeploymentIdGETApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9GETapiv1deploydeploymentId2ED40C03": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/GET/api/v1/deploy/*"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/{deploymentId}/GET/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.GET..api.v1.deploy.{deploymentId}"
+   }
+  },
+  "ZapporaApiapiv1deploydeploymentIdGETApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9GETapiv1deploydeploymentIdE6313315": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/GET/api/v1/deploy/*"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/{deploymentId}/GET/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.GET..api.v1.deploy.{deploymentId}"
+   }
+  },
+  "ZapporaApiapiv1deploydeploymentIdGET790CEA51": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApiapiv1deploydeploymentId72EB23CC"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/api/v1/deploy/{deploymentId}/GET/Resource"
+   }
+  },
+  "ZapporaApipaymentsE437D9DF": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "ZapporaApi6FEE34BB",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "payments",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/Resource"
+   }
+  },
+  "ZapporaApipaymentsOPTIONSFCF48F80": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApipaymentsE437D9DF"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApipaymentscreateorder3CAC29D1": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "ZapporaApipaymentsE437D9DF"
+    },
+    "PathPart": "create-order",
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/create-order/Resource"
+   }
+  },
+  "ZapporaApipaymentscreateorderOPTIONS42AC7CFB": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "ZapporaApipaymentscreateorder3CAC29D1"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/create-order/OPTIONS/Resource"
+   }
+  },
+  "ZapporaApipaymentscreateorderPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTpaymentscreateorderFE32BEB9": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/",
+       {
+        "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+       },
+       "/POST/payments/create-order"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/create-order/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..payments.create-order"
+   }
+  },
+  "ZapporaApipaymentscreateorderPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9POSTpaymentscreateorderC89FE329": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "ZapporaApi6FEE34BB"
+       },
+       "/test-invoke-stage/POST/payments/create-order"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/create-order/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApi4F2CF2B9.POST..payments.create-order"
+   }
+  },
+  "ZapporaApipaymentscreateorderPOSTA2C5F7A4": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "ZapporaApipaymentscreateorder3CAC29D1"
+    },
+    "RestApiId": {
+     "Ref": "ZapporaApi6FEE34BB"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/ZapporaApi/Default/payments/create-order/POST/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/02O0W6DMAxFv6XvwVuh+wC6aW/bKrr3yiRemwIJws4QQvz7lNCpfbrHvva1c8iLHWw3OHKmTZO1tob5k1jIHAV1o3Dk02wmh503NczfWLekXn9cgkW12NUGYX4PTov1LlqPfKChs8zWu0VZ7GCu/Lqf9OBbq6c0l2hRXJyQmYShjKK4gH3QDckemRT29oxCI04wV8RS9jZl3bHU2gcn6o361k8dOYndh+ooeE4PrFAR+zBoSvEfJBdvonmjf/d2JPGy3Nvpxxhk3TnOfAXpgyzKeUNw5afffAfbF3jeXNnabAhObEdQrfoHpnFr2nsBAAA="
+   },
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-stack/CDKMetadata/Default"
+   },
+   "Condition": "CDKMetadataAvailable"
+  }
+ },
+ "Outputs": {
+  "ZapporaApiEndpoint0117A0D5": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "ZapporaApi6FEE34BB"
+      },
+      ".execute-api.",
+      {
+       "Ref": "AWS::Region"
+      },
+      ".",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+      },
+      "/"
+     ]
+    ]
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApiD09ADDE4Ref": {
+   "Value": {
+    "Ref": "ZapporaApi6FEE34BB"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporastackZapporaApiDeploymentStageprod6F3BE77ERef": {
+   "Value": {
+    "Ref": "ZapporaApiDeploymentStageprod7FD14B3F"
+   }
+  }
+ },
+ "Conditions": {
+  "CDKMetadataAvailable": {
+   "Fn::Or": [
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "af-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-3"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-south-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-3"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-4"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ca-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ca-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-northwest-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-central-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-south-2"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-3"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "il-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "sa-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-west-1"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Equals": [
+      {
+       "Ref": "AWS::Region"
+      },
+      "us-west-2"
+     ]
+    }
+   ]
+  }
+ }
+}

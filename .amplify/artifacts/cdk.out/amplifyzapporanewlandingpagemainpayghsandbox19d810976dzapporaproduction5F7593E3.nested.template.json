@@ -1,0 +1,3533 @@
+{
+ "Description": "{\"createdOn\":\"Windows\",\"createdBy\":\"AmplifySandbox\",\"createdWith\":\"1.22.0\",\"stackType\":\"custom\",\"metadata\":{}}",
+ "Resources": {
+  "EarlyAccess697D4DF5": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "email",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "email",
+      "KeyType": "HASH"
+     }
+    ],
+    "TableName": "zappora-early-access",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/EarlyAccess/Resource"
+   }
+  },
+  "Deployments7DB91225": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "deployment_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "deployment_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "TableName": "zappora-deployments",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/Deployments/Resource"
+   }
+  },
+  "OnboardingFB9AFC44": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "workspace_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "workspace_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "TableName": "zappora-onboarding",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/Onboarding/Resource"
+   }
+  },
+  "Plans9BAA8338": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "plan_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "plan_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "TableName": "zappora-plans",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/Plans/Resource"
+   }
+  },
+  "Payments130453D3": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "payment_id",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "razorpay_order_id",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "razorpay_payment_id",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "razorpay_order_id-index",
+      "KeySchema": [
+       {
+        "AttributeName": "razorpay_order_id",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     },
+     {
+      "IndexName": "razorpay_payment_id-index",
+      "KeySchema": [
+       {
+        "AttributeName": "razorpay_payment_id",
+        "KeyType": "HASH"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "ALL"
+      }
+     }
+    ],
+    "KeySchema": [
+     {
+      "AttributeName": "payment_id",
+      "KeyType": "HASH"
+     }
+    ],
+    "TableName": "zappora-payments",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/Payments/Resource"
+   }
+  },
+  "ProductionDeploymentSFRoleE3E9B7B4": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "states.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/ProductionDeploymentSF/Role/Resource"
+   }
+  },
+  "ProductionDeploymentSFDE4BBD0F": {
+   "Type": "AWS::StepFunctions::StateMachine",
+   "Properties": {
+    "DefinitionString": "{\"StartAt\":\"AcknowledgePaymentAndDeploy\",\"States\":{\"AcknowledgePaymentAndDeploy\":{\"Type\":\"Pass\",\"Comment\":\"Production deployment orchestration entry — extend with Amplify, CloudFront, Route53 tasks\",\"Result\":{\"status\":\"accepted\",\"message\":\"sf2-production-deployment execution started\"},\"ResultPath\":\"$.deploymentAck\",\"End\":true}},\"TimeoutSeconds\":7200}",
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "ProductionDeploymentSFRoleE3E9B7B4",
+      "Arn"
+     ]
+    },
+    "StateMachineName": "sf2-production-deployment",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "DependsOn": [
+    "ProductionDeploymentSFRoleE3E9B7B4"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/ProductionDeploymentSF/Resource"
+   }
+  },
+  "ZapporaApiFunctionServiceRoleA95CE985": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/ZapporaApiFunction/ServiceRole/Resource"
+   }
+  },
+  "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "EarlyAccess697D4DF5",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "EarlyAccess697D4DF5",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Deployments7DB91225",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "OnboardingFB9AFC44",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "OnboardingFB9AFC44",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Plans9BAA8338",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "Plans9BAA8338",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "Payments130453D3",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "Payments130453D3",
+             "Arn"
+            ]
+           },
+           "/index/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "Payments130453D3",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "Payments130453D3",
+             "Arn"
+            ]
+           },
+           "/index/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "states:StartExecution",
+        "states:DescribeExecution"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Ref": "ProductionDeploymentSFDE4BBD0F"
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Ref": "ProductionDeploymentSFDE4BBD0F"
+           },
+           ":*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26",
+    "Roles": [
+     {
+      "Ref": "ZapporaApiFunctionServiceRoleA95CE985"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/ZapporaApiFunction/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ZapporaApiFunctionADA99F24": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "d305ee9bc51080d83f8ad22b5d87653af9ff798d98473f4afb9f4783f9e3a66a.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "EarlyAccess697D4DF5"
+      },
+      "DEPLOYMENTS_TABLE": {
+       "Ref": "Deployments7DB91225"
+      },
+      "ONBOARDING_TABLE": {
+       "Ref": "OnboardingFB9AFC44"
+      },
+      "PLANS_TABLE": {
+       "Ref": "Plans9BAA8338"
+      },
+      "PAYMENTS_TABLE": {
+       "Ref": "Payments130453D3"
+      },
+      "COGNITO_USER_POOL_ID": "us-east-1_QV5rdAsN8",
+      "COGNITO_REGION": "us-east-1",
+      "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
+      "ALLOWED_ORIGIN": "https://zappora.co",
+      "PRODUCTION_STATE_MACHINE_ARN": {
+       "Ref": "ProductionDeploymentSFDE4BBD0F"
+      },
+      "PRODUCTION_STATE_MACHINE_NAME": {
+       "Fn::GetAtt": [
+        "ProductionDeploymentSFDE4BBD0F",
+        "Name"
+       ]
+      },
+      "AMPLIFY_APP_ID": "d20kfrefzf4l9ad",
+      "CLOUDFRONT_DISTRIBUTION_IDS": "E3QNG00FON1BAQ,ER5V9LFDEN3K4",
+      "ROUTE53_HOSTED_ZONE_ID": "Z03371671AGZU0W8II65W",
+      "RAZORPAY_KEY_ID": "rzp_test_TJLXeQ9lhCbg0O",
+      "RAZORPAY_KEY_SECRET": "nwe3LuXCq4KVVLCPpMjM56g4",
+      "RAZORPAY_WEBHOOK_SECRET": "nwe3LuXCq4KVVLCPpMjM56g4"
+     }
+    },
+    "Handler": "index.handler",
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionServiceRoleA95CE985",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.10",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ],
+    "Timeout": 30
+   },
+   "DependsOn": [
+    "ZapporaApiFunctionServiceRoleDefaultPolicy1DCAEE26",
+    "ZapporaApiFunctionServiceRoleA95CE985"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/ZapporaApiFunction/Resource",
+    "aws:asset:path": "asset.d305ee9bc51080d83f8ad22b5d87653af9ff798d98473f4afb9f4783f9e3a66a",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "RazorpayWebhookApi6772A076": {
+   "Type": "AWS::ApiGateway::RestApi",
+   "Properties": {
+    "Name": "Razorpay-Webhook-API",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Resource"
+   }
+  },
+  "RazorpayWebhookApiCloudWatchRoleAEBDE941": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "apigateway.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/CloudWatchRole/Resource"
+   }
+  },
+  "RazorpayWebhookApiAccount67BF4EFF": {
+   "Type": "AWS::ApiGateway::Account",
+   "Properties": {
+    "CloudWatchRoleArn": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApiCloudWatchRoleAEBDE941",
+      "Arn"
+     ]
+    }
+   },
+   "DependsOn": [
+    "RazorpayWebhookApi6772A076"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Account"
+   }
+  },
+  "RazorpayWebhookApiDeployment10428E2E1f9527ca4893d8520553dc33dfa8d674": {
+   "Type": "AWS::ApiGateway::Deployment",
+   "Properties": {
+    "Description": "Automatically created by the RestApi construct",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "DependsOn": [
+    "RazorpayWebhookApiapiOPTIONS67BF04F1",
+    "RazorpayWebhookApiapiD79764D4",
+    "RazorpayWebhookApiapiv1billingcontactsalesOPTIONS002BC733",
+    "RazorpayWebhookApiapiv1billingcontactsalesPOST2A4F9944",
+    "RazorpayWebhookApiapiv1billingcontactsalesD4D2D59C",
+    "RazorpayWebhookApiapiv1billingOPTIONSBF6B9697",
+    "RazorpayWebhookApiapiv1billing851EDBEF",
+    "RazorpayWebhookApiapiv1billingtrialOPTIONSE8CC3AD7",
+    "RazorpayWebhookApiapiv1billingtrialPOST5A77AF36",
+    "RazorpayWebhookApiapiv1billingtrialD8FCD756",
+    "RazorpayWebhookApiapiv1deploydeploymentIdGET8FA0691B",
+    "RazorpayWebhookApiapiv1deploydeploymentIdOPTIONSBFADDD3F",
+    "RazorpayWebhookApiapiv1deploydeploymentId1D74FF86",
+    "RazorpayWebhookApiapiv1deployOPTIONS23BD8872",
+    "RazorpayWebhookApiapiv1deployPOST7989B128",
+    "RazorpayWebhookApiapiv1deploy7BEFFAA7",
+    "RazorpayWebhookApiapiv1domainsOPTIONS079F38D0",
+    "RazorpayWebhookApiapiv1domains2D5AD560",
+    "RazorpayWebhookApiapiv1domainsvalidateOPTIONS3B4228AB",
+    "RazorpayWebhookApiapiv1domainsvalidatePOST13882D79",
+    "RazorpayWebhookApiapiv1domainsvalidate4A526E5C",
+    "RazorpayWebhookApiapiv1onboardingOPTIONS3C70E4D0",
+    "RazorpayWebhookApiapiv1onboardingPOST5FC7E9C7",
+    "RazorpayWebhookApiapiv1onboarding103BB803",
+    "RazorpayWebhookApiapiv1OPTIONS0F8490E8",
+    "RazorpayWebhookApiapiv116E69336",
+    "RazorpayWebhookApiOPTIONS254F6C85",
+    "RazorpayWebhookApipaymentscreateorderOPTIONS369115B0",
+    "RazorpayWebhookApipaymentscreateorderPOST35B9903A",
+    "RazorpayWebhookApipaymentscreateorder397883CB",
+    "RazorpayWebhookApipaymentsOPTIONSF67A59AA",
+    "RazorpayWebhookApipaymentsEE43EA3F",
+    "RazorpayWebhookApipaymentsverifyOPTIONSDFBA5D35",
+    "RazorpayWebhookApipaymentsverifyPOST87E886C6",
+    "RazorpayWebhookApipaymentsverifyFC25B61B",
+    "RazorpayWebhookApisignupOPTIONSA3EDF5AF",
+    "RazorpayWebhookApisignupPOSTFCADBCD4",
+    "RazorpayWebhookApisignup567F5274",
+    "RazorpayWebhookApiwebhooksOPTIONS34610C9A",
+    "RazorpayWebhookApiwebhooksrazorpayOPTIONSB431A87A",
+    "RazorpayWebhookApiwebhooksrazorpayPOSTC784BE75",
+    "RazorpayWebhookApiwebhooksrazorpayB6197F23",
+    "RazorpayWebhookApiwebhooks6AEAF4A7"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Deployment/Resource",
+    "aws:cdk:do-not-refactor": true
+   }
+  },
+  "RazorpayWebhookApiDeploymentStageprod70CC4BDE": {
+   "Type": "AWS::ApiGateway::Stage",
+   "Properties": {
+    "DeploymentId": {
+     "Ref": "RazorpayWebhookApiDeployment10428E2E1f9527ca4893d8520553dc33dfa8d674"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    },
+    "StageName": "prod",
+    "Tags": [
+     {
+      "Key": "amplify:deployment-type",
+      "Value": "sandbox"
+     },
+     {
+      "Key": "created-by",
+      "Value": "amplify"
+     }
+    ]
+   },
+   "DependsOn": [
+    "RazorpayWebhookApiAccount67BF4EFF"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/DeploymentStage.prod/Resource"
+   }
+  },
+  "RazorpayWebhookApiOPTIONS254F6C85": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApi6772A076",
+      "RootResourceId"
+     ]
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApisignup567F5274": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApi6772A076",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "signup",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/signup/Resource"
+   }
+  },
+  "RazorpayWebhookApisignupOPTIONSA3EDF5AF": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApisignup567F5274"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/signup/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApisignupPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTsignupD0CE267A": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/signup"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/signup/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..signup"
+   }
+  },
+  "RazorpayWebhookApisignupPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTsignup9D76AB2F": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/signup"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/signup/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..signup"
+   }
+  },
+  "RazorpayWebhookApisignupPOSTFCADBCD4": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApisignup567F5274"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/signup/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentsEE43EA3F": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApi6772A076",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "payments",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentsOPTIONSF67A59AA": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApipaymentsEE43EA3F"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentscreateorder397883CB": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApipaymentsEE43EA3F"
+    },
+    "PathPart": "create-order",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/create-order/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentscreateorderOPTIONS369115B0": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApipaymentscreateorder397883CB"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/create-order/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentscreateorderPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTpaymentscreateorder37713EC4": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/payments/create-order"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/create-order/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..payments.create-order"
+   }
+  },
+  "RazorpayWebhookApipaymentscreateorderPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTpaymentscreateorder5A14B22B": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/payments/create-order"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/create-order/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..payments.create-order"
+   }
+  },
+  "RazorpayWebhookApipaymentscreateorderPOST35B9903A": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApipaymentscreateorder397883CB"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/create-order/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentsverifyFC25B61B": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApipaymentsEE43EA3F"
+    },
+    "PathPart": "verify",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/verify/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentsverifyOPTIONSDFBA5D35": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApipaymentsverifyFC25B61B"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/verify/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApipaymentsverifyPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTpaymentsverifyF94899A3": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/payments/verify"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/verify/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..payments.verify"
+   }
+  },
+  "RazorpayWebhookApipaymentsverifyPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTpaymentsverify5A9C6A6A": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/payments/verify"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/verify/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..payments.verify"
+   }
+  },
+  "RazorpayWebhookApipaymentsverifyPOST87E886C6": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApipaymentsverifyFC25B61B"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/payments/verify/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiwebhooks6AEAF4A7": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApi6772A076",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "webhooks",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/Resource"
+   }
+  },
+  "RazorpayWebhookApiwebhooksOPTIONS34610C9A": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiwebhooks6AEAF4A7"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiwebhooksrazorpayB6197F23": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiwebhooks6AEAF4A7"
+    },
+    "PathPart": "razorpay",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/razorpay/Resource"
+   }
+  },
+  "RazorpayWebhookApiwebhooksrazorpayOPTIONSB431A87A": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiwebhooksrazorpayB6197F23"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/razorpay/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiwebhooksrazorpayPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTwebhooksrazorpay99051AEA": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/webhooks/razorpay"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/razorpay/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..webhooks.razorpay"
+   }
+  },
+  "RazorpayWebhookApiwebhooksrazorpayPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTwebhooksrazorpayE2879ACF": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/webhooks/razorpay"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/razorpay/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..webhooks.razorpay"
+   }
+  },
+  "RazorpayWebhookApiwebhooksrazorpayPOSTC784BE75": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiwebhooksrazorpayB6197F23"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/webhooks/razorpay/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiD79764D4": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "RazorpayWebhookApi6772A076",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "api",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiOPTIONS67BF04F1": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiD79764D4"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv116E69336": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiD79764D4"
+    },
+    "PathPart": "v1",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1OPTIONS0F8490E8": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv116E69336"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1onboarding103BB803": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv116E69336"
+    },
+    "PathPart": "onboarding",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/onboarding/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1onboardingOPTIONS3C70E4D0": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1onboarding103BB803"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/onboarding/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1onboardingPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1onboarding879FF54E": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/api/v1/onboarding"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/onboarding/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.onboarding"
+   }
+  },
+  "RazorpayWebhookApiapiv1onboardingPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1onboarding5891B99F": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/api/v1/onboarding"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/onboarding/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.onboarding"
+   }
+  },
+  "RazorpayWebhookApiapiv1onboardingPOST5FC7E9C7": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1onboarding103BB803"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/onboarding/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billing851EDBEF": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv116E69336"
+    },
+    "PathPart": "billing",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingOPTIONSBF6B9697": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1billing851EDBEF"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingtrialD8FCD756": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv1billing851EDBEF"
+    },
+    "PathPart": "trial",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/trial/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingtrialOPTIONSE8CC3AD7": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1billingtrialD8FCD756"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/trial/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingtrialPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1billingtrialEE3C07FC": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/api/v1/billing/trial"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/trial/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.billing.trial"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingtrialPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1billingtrial4F7C5252": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/api/v1/billing/trial"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/trial/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.billing.trial"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingtrialPOST5A77AF36": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1billingtrialD8FCD756"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/trial/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingcontactsalesD4D2D59C": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv1billing851EDBEF"
+    },
+    "PathPart": "contact-sales",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/contact-sales/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingcontactsalesOPTIONS002BC733": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1billingcontactsalesD4D2D59C"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/contact-sales/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingcontactsalesPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1billingcontactsalesDA8BE3D8": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/api/v1/billing/contact-sales"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/contact-sales/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.billing.contact-sales"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingcontactsalesPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1billingcontactsales5197CE82": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/api/v1/billing/contact-sales"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/contact-sales/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.billing.contact-sales"
+   }
+  },
+  "RazorpayWebhookApiapiv1billingcontactsalesPOST2A4F9944": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1billingcontactsalesD4D2D59C"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/billing/contact-sales/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1domains2D5AD560": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv116E69336"
+    },
+    "PathPart": "domains",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsOPTIONS079F38D0": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1domains2D5AD560"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsvalidate4A526E5C": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv1domains2D5AD560"
+    },
+    "PathPart": "validate",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/validate/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsvalidateOPTIONS3B4228AB": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1domainsvalidate4A526E5C"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/validate/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsvalidatePOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1domainsvalidate2B4E116A": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/api/v1/domains/validate"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/validate/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.domains.validate"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsvalidatePOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1domainsvalidateD705FE55": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/api/v1/domains/validate"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/validate/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.domains.validate"
+   }
+  },
+  "RazorpayWebhookApiapiv1domainsvalidatePOST13882D79": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1domainsvalidate4A526E5C"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/domains/validate/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploy7BEFFAA7": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv116E69336"
+    },
+    "PathPart": "deploy",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deployOPTIONS23BD8872": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1deploy7BEFFAA7"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deployPOSTApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1deploy093432EA": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/POST/api/v1/deploy"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/POST/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.deploy"
+   }
+  },
+  "RazorpayWebhookApiapiv1deployPOSTApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96POSTapiv1deployE8F45D13": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/POST/api/v1/deploy"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/POST/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.POST..api.v1.deploy"
+   }
+  },
+  "RazorpayWebhookApiapiv1deployPOST7989B128": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1deploy7BEFFAA7"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/POST/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploydeploymentId1D74FF86": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "RazorpayWebhookApiapiv1deploy7BEFFAA7"
+    },
+    "PathPart": "{deploymentId}",
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/{deploymentId}/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploydeploymentIdOPTIONSBFADDD3F": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,Authorization,X-Razorpay-Signature'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1deploydeploymentId1D74FF86"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/{deploymentId}/OPTIONS/Resource"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploydeploymentIdGETApiPermissionamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96GETapiv1deploydeploymentId1EADDBFD": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/",
+       {
+        "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+       },
+       "/GET/api/v1/deploy/*"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/{deploymentId}/GET/ApiPermission.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.GET..api.v1.deploy.{deploymentId}"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploydeploymentIdGETApiPermissionTestamplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96GETapiv1deploydeploymentId40209557": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ZapporaApiFunctionADA99F24",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RazorpayWebhookApi6772A076"
+       },
+       "/test-invoke-stage/GET/api/v1/deploy/*"
+      ]
+     ]
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/{deploymentId}/GET/ApiPermission.Test.amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiEE900F96.GET..api.v1.deploy.{deploymentId}"
+   }
+  },
+  "RazorpayWebhookApiapiv1deploydeploymentIdGET8FA0691B": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ZapporaApiFunctionADA99F24",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RazorpayWebhookApiapiv1deploydeploymentId1D74FF86"
+    },
+    "RestApiId": {
+     "Ref": "RazorpayWebhookApi6772A076"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/RazorpayWebhookApi/Default/api/v1/deploy/{deploymentId}/GET/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/02PwW4CMQxEv4V7cMtCPwBacaNFS+/Im5glsJussFO0ivLvVQIITvPGY42TCqr5AmYTvPJUm/O0sw3Eb2IhsxPUZ4VX3kczOuy9aSD+YtOR+jy4Akmx0HAITov1jiFukVntBIU2qI/WldVXn5TFHmLtby1Ft76zesz2Rkl12DcGIa7vzTl75S1destsvUuK53tkJmFYZlE8h1XQZ5IVMikcbItCVxwh1sSyHGy5+8Sl1j44UV80dH7syUmevridYPv4R0uqJvbhoqnUb0iO3uTwTo/0fqRwSs9xeWMusq7NOz9BhiBJOW8ITvz2Vy1g9gHvkxNbO70EJ7YnqG/6D0DyEOWtAQAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "amplify-zapporanewlandingpagemain-paygh-sandbox-19d810976d/zappora-production/CDKMetadata/Default"
+   },
+   "Condition": "CDKMetadataAvailable"
+  }
+ },
+ "Outputs": {
+  "RazorpayWebhookApiEndpointAF1E5303": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "RazorpayWebhookApi6772A076"
+      },
+      ".execute-api.",
+      {
+       "Ref": "AWS::Region"
+      },
+      ".",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+      },
+      "/"
+     ]
+    ]
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApi7A1EB149Ref": {
+   "Value": {
+    "Ref": "RazorpayWebhookApi6772A076"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionRazorpayWebhookApiDeploymentStageprod118A393CRef": {
+   "Value": {
+    "Ref": "RazorpayWebhookApiDeploymentStageprod70CC4BDE"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionProductionDeploymentSFE9413FF6Ref": {
+   "Value": {
+    "Ref": "ProductionDeploymentSFDE4BBD0F"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionPlansE2CA9B6ARef": {
+   "Value": {
+    "Ref": "Plans9BAA8338"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionPayments5F56037DRef": {
+   "Value": {
+    "Ref": "Payments130453D3"
+   }
+  },
+  "amplifyzapporanewlandingpagemainpayghsandbox19d810976dzapporaproductionDeployments88D97331Ref": {
+   "Value": {
+    "Ref": "Deployments7DB91225"
+   }
+  }
+ },
+ "Conditions": {
+  "CDKMetadataAvailable": {
+   "Fn::Or": [
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "af-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-3"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-south-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-3"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-4"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ca-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ca-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-northwest-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-central-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-south-2"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-3"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "il-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "sa-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-west-1"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Equals": [
+      {
+       "Ref": "AWS::Region"
+      },
+      "us-west-2"
+     ]
+    }
+   ]
+  }
+ }
+}
