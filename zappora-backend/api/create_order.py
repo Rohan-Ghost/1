@@ -138,15 +138,14 @@ def _validate_token(token: str, env: dict) -> dict:
         if matching_key is None:
             raise ValueError(f"No JWKS key found for kid={kid!r}.")
 
-        # Verify signature, issuer, expiry
+        # Verify signature, issuer, expiry.
+        # at_hash is only verifiable when the access token is also supplied — skip for API auth.
         claims = jwt.decode(
             token,
             matching_key,
             algorithms=["RS256"],
             issuer=issuer,
-            # For ID tokens, audience is the App Client ID.
-            # For Access tokens, the 'aud' claim is absent; use options to skip.
-            options={"verify_aud": False},
+            options={"verify_aud": False, "verify_at_hash": False},
         )
 
         # Manually enforce audience for ID tokens (token_use == "id")

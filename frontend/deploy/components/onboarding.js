@@ -1038,19 +1038,27 @@
   function persistStepValues(stepId) {
     const values = collectStepValues(stepId);
     if (stepId === 'workspace') {
+      const workspace = { ...state.workspace };
+      Object.entries(values).forEach(([key, value]) => {
+        if (value) workspace[key] = value;
+      });
       saveState({
         workspace: {
-          ...values,
-          slug: slugify(values.workspaceName),
-          workspaceId: `ws_${slugify(values.workspaceName)}`,
-          tenantId: `tenant_${slugify(values.businessName)}`,
-          organizationId: `org_${slugify(values.businessName)}`,
+          ...workspace,
+          slug: slugify(workspace.workspaceName),
+          workspaceId: workspace.workspaceId || `ws_${slugify(workspace.workspaceName)}`,
+          tenantId: workspace.tenantId || `tenant_${slugify(workspace.businessName)}`,
+          organizationId: workspace.organizationId || `org_${slugify(workspace.businessName)}`,
         },
       });
       return;
     }
     if (stepId === 'organization') {
-      saveState({ organization: values });
+      const organization = { ...state.organization };
+      Object.entries(values).forEach(([key, value]) => {
+        if (value) organization[key] = value;
+      });
+      saveState({ organization });
       return;
     }
     if (stepId === 'accounts') {
@@ -1081,21 +1089,21 @@
     switch (stepId) {
       case 'workspace':
         return {
-          workspaceName: getValue('workspace-name'),
-          businessName: getValue('workspace-business-name'),
-          businessCategory: getValue('workspace-category'),
-          country: getValue('workspace-country'),
-          timezone: getValue('workspace-timezone'),
-          currency: getValue('workspace-currency'),
-          language: getValue('workspace-language'),
+          workspaceName: getValueOrState('workspace-name', state.workspace.workspaceName),
+          businessName: getValueOrState('workspace-business-name', state.workspace.businessName),
+          businessCategory: getValueOrState('workspace-category', state.workspace.businessCategory),
+          country: getValueOrState('workspace-country', state.workspace.country),
+          timezone: getValueOrState('workspace-timezone', state.workspace.timezone),
+          currency: getValueOrState('workspace-currency', state.workspace.currency),
+          language: getValueOrState('workspace-language', state.workspace.language),
         };
       case 'organization':
         return {
-          companyName: getValue('org-company-name'),
-          gstNumber: getValue('org-gst-number'),
-          phone: getValue('org-phone'),
-          address: getValue('org-address'),
-          website: getValue('org-website'),
+          companyName: getValueOrState('org-company-name', state.organization.companyName),
+          gstNumber: getValueOrState('org-gst-number', state.organization.gstNumber),
+          phone: getValueOrState('org-phone', state.organization.phone),
+          address: getValueOrState('org-address', state.organization.address),
+          website: getValueOrState('org-website', state.organization.website),
         };
       case 'accounts':
         return {
@@ -1199,11 +1207,13 @@
   }
 
   async function handleDeploy() {
-    persistStepValues('workspace');
-    persistStepValues('organization');
-    persistStepValues('domain');
+    const payload = normalizeDeploymentPayload();
+    if (!payload.preview.previewUrl) {
+      notify('Preview URL is missing. Go back to preview and deploy again.', 'error');
+      return;
+    }
 
-    const token = AuthService.getIdToken();
+    const token = await AuthService.getApiToken();
     if (!token) {
       notify('Your session has expired. Please sign in again.', 'error');
       return;
@@ -1282,7 +1292,7 @@
     render();
 
     try {
-      const payload = buildDeploymentPayload();
+      const payload = normalizeDeploymentPayload();
 
       const trial = await global.ZapporaDeployAPI.startTrial({
         planId: state.selectedPlan.planId,
@@ -1328,17 +1338,7 @@
   }
 
   function buildDeploymentPayload() {
-    return {
-      preview: state.preview,
-      plan: state.selectedPlan,
-      workspace: state.workspace,
-      organization: state.organization,
-      platforms: state.platforms,
-      features: state.features,
-      domain: state.domain,
-      billing: state.billing,
-      developerAccounts: state.developerAccounts,
-    };
+    return normalizeDeploymentPayload();
   }
 
   function startPolling(deploymentId) {
@@ -1411,6 +1411,65 @@
   function getValue(id) {
     const element = overlay?.querySelector(`#${id}`);
     return element ? element.value.trim() : '';
+  }
+
+  function getValueOrState(id, fallback) {
+    const fromDom = getValue(id);
+    return fromDom || fallback || '';
+  }
+
+  function refreshPreviewContext() {
+    const latest = global.ZapporaDeployment?.getPreviewContext?.() || {};
+    if (!latest || !Object.keys(latest).length) return;
+    saveState({ preview: { ...state.preview, ...latest } });
+  }
+
+  function normalizeDeploymentPayload() {
+    refreshPreviewContext();
+
+    const preview = { ...(state.preview || {}) };
+    const workspace = { ...(state.workspace || {}) };
+    const organization = { ...(state.organization || {}) };
+
+    const appName = preview.appName
+      || workspace.workspaceName
+      || localStorage.getItem('zappora_app_name')
+      || 'My Workspace';
+
+    const businessName = workspace.businessName
+      || preview.businessConfiguration?.businessName
+      || appName;
+
+    const previewUrl = preview.previewUrl
+      || sessionStorage.getItem('deployment_preview')
+      || localStorage.getItem('zappora_preview_url')
+      || organization.website
+      || '';
+
+    workspace.workspaceName = workspace.workspaceName || appName;
+    workspace.businessName = workspace.businessName || businessName;
+    organization.companyName = organization.companyName || businessName || appName;
+
+    preview.appName = preview.appName || appName;
+    preview.previewUrl = previewUrl;
+    preview.prompt = preview.prompt || localStorage.getItem('zappora_app_prompt') || '';
+
+    if (!organization.phone) organization.phone = '0000000000';
+    if (!organization.address) organization.address = organization.companyName;
+
+    saveState({ preview, workspace, organization });
+
+    return {
+      preview,
+      plan: state.selectedPlan,
+      workspace,
+      organization,
+      platforms: state.platforms,
+      features: state.features,
+      domain: state.domain,
+      billing: state.billing,
+      developerAccounts: state.developerAccounts,
+    };
   }
 
   function estimateDeploymentTime() {

@@ -13,5 +13,22 @@ export const AuthService = Object.freeze({
   confirmSignup(email, code) { return userPool('ConfirmSignUp', { ClientId: CognitoConfig.clientId, Username: email, ConfirmationCode: code }); },
   forgotPassword(email) { return userPool('ForgotPassword', { ClientId: CognitoConfig.clientId, Username: email }); },
   confirmForgotPassword(email, code, password) { return userPool('ConfirmForgotPassword', { ClientId: CognitoConfig.clientId, Username: email, ConfirmationCode: code, Password: password }); },
-  resendVerificationCode(email) { return userPool('ResendConfirmationCode', { ClientId: CognitoConfig.clientId, Username: email }); }, refreshSession() { return TokenManager.refresh(); }, logout() { TokenManager.logout(); }, getCurrentUser() { return TokenManager.load()?.profile || null; }, isAuthenticated() { return Boolean(TokenManager.load()); }, getAccessToken() { return TokenManager.load()?.accessToken || null; }, getIdToken() { return TokenManager.load()?.idToken || null; },
+  resendVerificationCode(email) { return userPool('ResendConfirmationCode', { ClientId: CognitoConfig.clientId, Username: email }); },
+  async refreshSession() { return TokenManager.refresh(); },
+  async getApiToken() {
+    const saved = TokenManager.load();
+    if (saved?.accessToken) return saved.accessToken;
+    if (saved?.idToken) return saved.idToken;
+    try {
+      const refreshed = await TokenManager.refresh();
+      return refreshed.accessToken || refreshed.idToken || null;
+    } catch {
+      return null;
+    }
+  },
+  logout() { TokenManager.logout(); },
+  getCurrentUser() { return TokenManager.load()?.profile || null; },
+  isAuthenticated() { return Boolean(TokenManager.load()); },
+  getAccessToken() { return TokenManager.load()?.accessToken || null; },
+  getIdToken() { return TokenManager.load()?.idToken || null; },
 });

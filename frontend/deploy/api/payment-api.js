@@ -52,6 +52,9 @@
     if (global.ZapporaAWSConfig?.razorpay?.keyId) {
       return global.ZapporaAWSConfig.razorpay.keyId;
     }
+    if (global.ZAPPORA_RAZORPAY_KEY_ID) {
+      return global.ZAPPORA_RAZORPAY_KEY_ID;
+    }
     return FALLBACK_RAZORPAY_KEY_ID;
   }
 

@@ -10,19 +10,28 @@ def _required(payload: Dict[str, Any], fields: List[str]) -> None:
 
 
 def create_workspace(payload: Dict[str, Any]) -> Dict[str, Any]:
-    workspace = payload.get("workspace", {})
-    organization = payload.get("organization", {})
-    preview = payload.get("preview", {})
+    workspace = payload.get("workspace", {}) or {}
+    organization = payload.get("organization", {}) or {}
+    preview = payload.get("preview", {}) or {}
+
+    workspace_name = workspace.get("workspaceName") or preview.get("appName") or ""
+    business_name = workspace.get("businessName") or preview.get("businessConfiguration", {}).get("businessName") or workspace_name
+    company_name = organization.get("companyName") or business_name or workspace_name
+    preview_url = preview.get("previewUrl") or organization.get("website") or ""
 
     _required(
         {
-            "workspaceName": workspace.get("workspaceName"),
-            "businessName": workspace.get("businessName"),
-            "companyName": organization.get("companyName"),
-            "previewUrl": preview.get("previewUrl"),
+            "workspaceName": workspace_name,
+            "businessName": business_name,
+            "companyName": company_name,
+            "previewUrl": preview_url,
         },
         ["workspaceName", "businessName", "companyName", "previewUrl"],
     )
+
+    workspace = {**workspace, "workspaceName": workspace_name, "businessName": business_name}
+    organization = {**organization, "companyName": company_name}
+    preview = {**preview, "previewUrl": preview_url, "appName": preview.get("appName") or workspace_name}
 
     workspace_id = workspace.get("workspaceId") or f"ws_{uuid.uuid4().hex[:12]}"
     tenant_id = workspace.get("tenantId") or f"tenant_{uuid.uuid4().hex[:12]}"
