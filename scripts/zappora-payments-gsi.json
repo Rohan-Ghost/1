@@ -1,0 +1,12 @@
+[
+  {
+    "IndexName": "by-order",
+    "KeySchema": [{ "AttributeName": "razorpay_order_id", "KeyType": "HASH" }],
+    "Projection": { "ProjectionType": "ALL" }
+  },
+  {
+    "IndexName": "by-razorpay-payment",
+    "KeySchema": [{ "AttributeName": "razorpay_payment_id", "KeyType": "HASH" }],
+    "Projection": { "ProjectionType": "ALL" }
+  }
+]

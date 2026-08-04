@@ -94,7 +94,7 @@ def table_name(key: str) -> str:
     defaults = load_production_config().get("dynamodb", {})
     fallback = {
         "plans": defaults.get("plansTable", "Plans"),
-        "payments": defaults.get("paymentsTable", "Payments"),
+        "payments": defaults.get("paymentsTable", "zappora-payments"),
     }
     return fallback.get(key, "")
 

@@ -1,8 +1,10 @@
-"""DynamoDB helpers for payments table (legacy Payments schema + zappora-payments)."""
+"""DynamoDB access for table zappora-payments (production payment records)."""
 
 from __future__ import annotations
 
+import json
 import os
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -10,134 +12,209 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.aws_resources import table_name
+from services.payments_schema import (
+    GSI_BY_ORDER,
+    GSI_BY_RAZORPAY_PAYMENT,
+    STATUS_CAPTURED,
+    STATUS_PENDING,
+    TABLE_NAME_DEFAULT,
+)
 
 
-def _uses_legacy_payments_schema() -> bool:
-    table = (table_name("payments") or os.environ.get("PAYMENTS_TABLE") or "").strip()
-    return table.lower() == "payments"
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
-def _payment_id_key() -> str:
-    return "paymentId" if _uses_legacy_payments_schema() else "payment_id"
+def _table_name() -> str:
+    name = table_name("payments") or os.environ.get("PAYMENTS_TABLE") or TABLE_NAME_DEFAULT
+    if not name:
+        raise RuntimeError("PAYMENTS_TABLE is not configured.")
+    return name
 
 
 def _table():
-    name = table_name("payments") or os.environ.get("PAYMENTS_TABLE")
-    if not name:
-        raise RuntimeError("PAYMENTS_TABLE is not configured.")
-    return boto3.resource("dynamodb").Table(name)
+    return boto3.resource("dynamodb").Table(_table_name())
 
 
-def _record_payment_id(record: Dict[str, Any]) -> str:
-    return str(record.get(_payment_id_key()) or record.get("payment_id") or record.get("paymentId") or "")
+def new_payment_id() -> str:
+    return f"pay_{uuid.uuid4().hex[:12]}"
 
 
-def _order_id_field() -> str:
-    return "orderId" if _uses_legacy_payments_schema() else "razorpay_order_id"
+def _normalize_record(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Expose stable snake_case keys for application code."""
+    return {
+        **item,
+        "payment_id": item.get("payment_id"),
+        "razorpay_order_id": item.get("razorpay_order_id"),
+        "razorpay_payment_id": item.get("razorpay_payment_id"),
+        "execution_arn": item.get("execution_arn"),
+        "deployment_id": item.get("deployment_id"),
+        "user_id": item.get("user_id"),
+        "plan_id": item.get("plan_id"),
+        "status": item.get("status"),
+        "amount_paise": item.get("amount_paise"),
+    }
 
 
-def _razorpay_payment_field() -> str:
-    return "razorpayPaymentId" if _uses_legacy_payments_schema() else "razorpay_payment_id"
+def save_pending_payment(
+    user_id: str,
+    plan: Dict[str, Any],
+    razorpay_order_id: str,
+    amount_paise: int,
+    currency: str,
+    receipt: str,
+    payment_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Create a pending payment row when Razorpay order is created."""
+    payment_id = payment_id or new_payment_id()
+    now = _now_iso()
+    item = {
+        "payment_id": payment_id,
+        "status": STATUS_PENDING,
+        "amount_paise": int(amount_paise),
+        "currency": currency or "INR",
+        "plan_id": plan.get("plan_id") or plan.get("planId"),
+        "plan_name": plan.get("plan_name") or plan.get("planName") or "",
+        "user_id": user_id,
+        "razorpay_order_id": razorpay_order_id,
+        "receipt": receipt,
+        "provider": "razorpay",
+        "created_at": now,
+        "updated_at": now,
+    }
+    _table().put_item(Item=item)
+    return _normalize_record(item)
 
 
 def get_by_order_id(razorpay_order_id: str) -> Optional[Dict[str, Any]]:
     if not razorpay_order_id:
         return None
-    order_field = _order_id_field()
     try:
         response = _table().query(
-            IndexName="razorpay_order_id-index",
+            IndexName=GSI_BY_ORDER,
             KeyConditionExpression="razorpay_order_id = :oid",
             ExpressionAttributeValues={":oid": razorpay_order_id},
             Limit=1,
         )
     except ClientError:
         response = _table().scan(
-            FilterExpression=f"{order_field} = :oid",
+            FilterExpression="razorpay_order_id = :oid",
             ExpressionAttributeValues={":oid": razorpay_order_id},
             Limit=1,
         )
     items = response.get("Items", [])
-    if not items:
-        return None
-    record = items[0]
-    # Normalize for callers expecting snake_case helpers.
-    if _uses_legacy_payments_schema():
-        record = {
-            **record,
-            "payment_id": record.get("paymentId"),
-            "razorpay_order_id": record.get("orderId"),
-            "razorpay_payment_id": record.get("razorpayPaymentId"),
-            "execution_arn": record.get("executionArn") or record.get("execution_arn"),
-            "deployment_id": record.get("deploymentId") or record.get("deployment_id"),
-        }
-    return record
+    return _normalize_record(items[0]) if items else None
 
 
-def get_by_payment_id(razorpay_payment_id: str) -> Optional[Dict[str, Any]]:
+def get_by_razorpay_payment_id(razorpay_payment_id: str) -> Optional[Dict[str, Any]]:
     if not razorpay_payment_id:
         return None
-    payment_field = _razorpay_payment_field()
     try:
         response = _table().query(
-            IndexName="razorpay_payment_id-index",
+            IndexName=GSI_BY_RAZORPAY_PAYMENT,
             KeyConditionExpression="razorpay_payment_id = :pid",
             ExpressionAttributeValues={":pid": razorpay_payment_id},
             Limit=1,
         )
     except ClientError:
         response = _table().scan(
-            FilterExpression=f"{payment_field} = :pid",
+            FilterExpression="razorpay_payment_id = :pid",
             ExpressionAttributeValues={":pid": razorpay_payment_id},
             Limit=1,
         )
     items = response.get("Items", [])
-    if not items:
-        return None
-    record = items[0]
-    if _uses_legacy_payments_schema():
-        record = {
-            **record,
-            "payment_id": record.get("paymentId"),
-            "razorpay_order_id": record.get("orderId"),
-            "razorpay_payment_id": record.get("razorpayPaymentId"),
-            "execution_arn": record.get("executionArn") or record.get("execution_arn"),
-            "deployment_id": record.get("deploymentId") or record.get("deployment_id"),
-        }
-    return record
+    return _normalize_record(items[0]) if items else None
 
 
-def update_payment_record(payment_id: str, updates: Dict[str, Any]) -> None:
-    legacy = _uses_legacy_payments_schema()
-    key_name = _payment_id_key()
-    mapped_updates = dict(updates)
-    if legacy:
-        if "razorpay_payment_id" in mapped_updates:
-            mapped_updates["razorpayPaymentId"] = mapped_updates.pop("razorpay_payment_id")
-        if "updated_at" in mapped_updates:
-            mapped_updates["updatedAt"] = mapped_updates.pop("updated_at")
-        if "execution_arn" in mapped_updates:
-            mapped_updates["executionArn"] = mapped_updates.pop("execution_arn")
-        if "deployment_id" in mapped_updates:
-            mapped_updates["deploymentId"] = mapped_updates.pop("deployment_id")
-        if "status" in mapped_updates and isinstance(mapped_updates["status"], str):
-            mapped_updates["status"] = mapped_updates["status"].upper()
-
+def update_payment(payment_id: str, updates: Dict[str, Any]) -> None:
+    if not payment_id:
+        raise ValueError("payment_id is required.")
+    updates = {**updates, "updated_at": _now_iso()}
     names: Dict[str, str] = {}
     values: Dict[str, Any] = {}
     parts = []
-    for index, (key, value) in enumerate(mapped_updates.items()):
+    for index, (key, value) in enumerate(updates.items()):
         name_token = f"#n{index}"
         value_token = f":v{index}"
         names[name_token] = key
         values[value_token] = value
         parts.append(f"{name_token} = {value_token}")
     _table().update_item(
-        Key={key_name: payment_id},
+        Key={"payment_id": payment_id},
         UpdateExpression="SET " + ", ".join(parts),
         ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
     )
+
+
+def mark_captured(
+    payment_id: str,
+    razorpay_payment_id: str,
+    source: str = "checkout",
+    extra: Optional[Dict[str, Any]] = None,
+) -> None:
+    payload = {
+        "status": STATUS_CAPTURED,
+        "razorpay_payment_id": razorpay_payment_id,
+        "captured_at": _now_iso(),
+        "capture_source": source,
+    }
+    if extra:
+        payload.update(extra)
+    update_payment(payment_id, payload)
+
+
+def link_deployment(payment_id: str, deployment_id: str, execution_arn: str) -> None:
+    update_payment(
+        payment_id,
+        {
+            "deployment_id": deployment_id,
+            "execution_arn": execution_arn,
+            "status": STATUS_CAPTURED,
+        },
+    )
+
+
+def payment_already_deployed(razorpay_order_id: str) -> Optional[Dict[str, str]]:
+    record = get_by_order_id(razorpay_order_id)
+    if not record:
+        return None
+    execution_arn = record.get("execution_arn")
+    deployment_id = record.get("deployment_id")
+    if execution_arn and deployment_id:
+        return {"executionArn": execution_arn, "deploymentId": deployment_id}
+    return None
+
+
+def record_webhook_event(
+    razorpay_payment_id: str,
+    event_type: str,
+    payload: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Attach webhook metadata to an existing payment row."""
+    record = get_by_razorpay_payment_id(razorpay_payment_id) or get_by_order_id(
+        (payload.get("payload") or {}).get("payment", {}).get("entity", {}).get("order_id") or ""
+    )
+    if not record:
+        return None
+    update_payment(
+        record["payment_id"],
+        {
+            "webhook_event": event_type,
+            "webhook_received_at": _now_iso(),
+            "webhook_payload": json.dumps(payload),
+        },
+    )
+    return record
+
+
+# Backwards-compatible aliases used elsewhere in the codebase
+def update_payment_record(payment_id: str, updates: Dict[str, Any]) -> None:
+    update_payment(payment_id, updates)
+
+
+def get_by_payment_id(razorpay_payment_id: str) -> Optional[Dict[str, Any]]:
+    return get_by_razorpay_payment_id(razorpay_payment_id)
 
 
 def build_pending_payment_record(
@@ -149,27 +226,23 @@ def build_pending_payment_record(
     currency: str,
     receipt: str,
 ) -> Dict[str, Any]:
-    if _uses_legacy_payments_schema():
-        return {
-            "paymentId": payment_id,
-            "orderId": order_id,
-            "userId": user_sub,
-            "planId": plan["plan_id"],
-            "amount": amount_paise,
-            "currency": currency,
-            "status": "PENDING",
-            "createdAt": datetime.now(timezone.utc).isoformat(),
-            "receipt": receipt,
-        }
+    """Build a pending payment item (does not write to DynamoDB)."""
+    now = _now_iso()
     return {
         "payment_id": payment_id,
+        "status": STATUS_PENDING,
+        "amount_paise": int(amount_paise),
+        "currency": currency or "INR",
+        "plan_id": plan.get("plan_id") or plan.get("planId"),
+        "plan_name": plan.get("plan_name") or plan.get("planName") or "",
+        "user_id": user_sub,
         "razorpay_order_id": order_id,
-        "user_sub": user_sub,
-        "plan_id": plan["plan_id"],
-        "plan_name": plan["plan_name"],
-        "amount": amount_paise,
-        "currency": currency,
         "receipt": receipt,
-        "status": "pending",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "provider": "razorpay",
+        "created_at": now,
+        "updated_at": now,
     }
+
+
+def put_payment(item: Dict[str, Any]) -> None:
+    _table().put_item(Item=item)

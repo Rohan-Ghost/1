@@ -7,10 +7,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from services.payment_store import get_by_order_id, update_payment_record
+from services.payment_store import get_by_order_id, mark_captured
 
 
 def verify_checkout_signature(order_id: str, payment_id: str, signature: str, secret: str) -> bool:
@@ -35,13 +34,11 @@ def confirm_payment(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     record = get_by_order_id(order_id)
     if record:
-        update_payment_record(
+        mark_captured(
             record["payment_id"],
-            {
-                "status": "captured",
-                "razorpay_payment_id": payment_id,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            },
+            payment_id,
+            source="checkout",
+            extra={"checkout_verified": True},
         )
 
     return {

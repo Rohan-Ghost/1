@@ -6,7 +6,7 @@ $ApiId = "umb7hbo965"
 $LambdaName = "Order-Creation-Lambda"
 $LambdaArn = "arn:aws:lambda:us-east-1:386441242657:function:Order-Creation-Lambda"
 $RoleName = "Order-Creation-Lambda-role-7imqerpa"
-$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$Root = Split-Path -Parent $PSScriptRoot
 
 Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Account --output text)
 

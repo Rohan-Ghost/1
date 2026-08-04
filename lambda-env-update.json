@@ -10,7 +10,7 @@
     "COGNITO_USER_POOL_ID": "us-east-1_QV5rdAsN8",
     "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
     "PLANS_TABLE": "Plans",
-    "PAYMENTS_TABLE": "Payments",
+    "PAYMENTS_TABLE": "zappora-payments",
     "DEPLOYMENTS_TABLE": "zappora-deployments",
     "ONBOARDING_TABLE": "zappora-onboarding",
     "TABLE_NAME": "EarlyAccessSignups-dev",

@@ -8,10 +8,16 @@ import hashlib
 import hmac
 import json
 import os
-from datetime import datetime, timezone
 from typing import Any, Dict
 
-from services.payment_store import get_by_order_id, get_by_payment_id, update_payment_record
+from services.payment_store import (
+    get_by_order_id,
+    get_by_razorpay_payment_id,
+    mark_captured,
+    new_payment_id,
+    put_payment,
+    record_webhook_event,
+)
 from services.step_functions_service import start_production_deployment
 
 
@@ -48,7 +54,7 @@ def _build_deployment_payload(event_payload: Dict[str, Any], payment_entity: Dic
         "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),
         "cloudFrontDistributionIds": os.environ.get("CLOUDFRONT_DISTRIBUTION_IDS", "").split(","),
         "route53HostedZoneId": os.environ.get("ROUTE53_HOSTED_ZONE_ID", ""),
-        "confirmedAt": datetime.now(timezone.utc).isoformat(),
+        "confirmedAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
     }
 
 
@@ -59,7 +65,9 @@ def handle_payment_captured(event_payload: Dict[str, Any]) -> Dict[str, Any]:
     if not razorpay_payment_id:
         raise ValueError("Webhook payload missing payment id.")
 
-    existing = get_by_payment_id(razorpay_payment_id) or get_by_order_id(razorpay_order_id or "")
+    record_webhook_event(razorpay_payment_id, event_payload.get("event", "payment.captured"), event_payload)
+
+    existing = get_by_razorpay_payment_id(razorpay_payment_id) or get_by_order_id(razorpay_order_id or "")
     if existing and existing.get("execution_arn") and existing.get("deployment_id"):
         return {
             "success": True,
@@ -75,15 +83,33 @@ def handle_payment_captured(event_payload: Dict[str, Any]) -> Dict[str, Any]:
     )
 
     if existing:
-        update_payment_record(
+        mark_captured(
             existing["payment_id"],
+            razorpay_payment_id,
+            source="webhook",
+            extra={
+                "deployment_id": execution["deploymentId"],
+                "execution_arn": execution["executionArn"],
+            },
+        )
+    else:
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        put_payment(
             {
+                "payment_id": new_payment_id(),
                 "status": "captured",
                 "razorpay_payment_id": razorpay_payment_id,
-                "execution_arn": execution["executionArn"],
+                "razorpay_order_id": razorpay_order_id,
                 "deployment_id": execution["deploymentId"],
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            },
+                "execution_arn": execution["executionArn"],
+                "capture_source": "webhook",
+                "provider": "razorpay",
+                "amount_paise": payment_entity.get("amount"),
+                "currency": payment_entity.get("currency") or "INR",
+                "created_at": now,
+                "updated_at": now,
+                "captured_at": now,
+            }
         )
 
     return {

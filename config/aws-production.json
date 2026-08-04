@@ -27,7 +27,7 @@
     "deploymentsTable": "zappora-deployments",
     "onboardingTable": "zappora-onboarding",
     "plansTable": "Plans",
-    "paymentsTable": "Payments"
+    "paymentsTable": "zappora-payments"
   },
   "cognito": {
     "region": "us-east-1",

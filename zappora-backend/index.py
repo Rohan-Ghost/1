@@ -140,19 +140,14 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
     save_deployment(execution["deploymentId"], deployment, {**payload, "executionArn": execution["executionArn"]})
 
     if order_id:
-        from services.payment_store import get_by_order_id, update_payment_record
-        from datetime import datetime, timezone
+        from services.payment_store import get_by_order_id, link_deployment
 
         record = get_by_order_id(order_id)
         if record:
-            update_payment_record(
+            link_deployment(
                 record["payment_id"],
-                {
-                    "execution_arn": execution["executionArn"],
-                    "deployment_id": execution["deploymentId"],
-                    "status": "captured",
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                },
+                execution["deploymentId"],
+                execution["executionArn"],
             )
 
     return deployment
