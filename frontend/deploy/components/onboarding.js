@@ -1286,7 +1286,7 @@
     } catch (error) {
       if (error.status === 401) {
         notify('Your session has expired. Please sign in again.', 'error');
-      } else if (error.status === 404) {
+      } else if (error.status === 404 && /plan/i.test(error.message || '')) {
         notify('Selected plan was not found. Please contact support.', 'error');
       } else {
         notify(error.message || 'Could not start checkout. Please try again.', 'error');

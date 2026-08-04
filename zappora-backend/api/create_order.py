@@ -241,7 +241,7 @@ def _save_pending_payment(payments_table_name: str, payment_record: dict) -> Non
     except ClientError as exc:
         _log("error", "DYNAMO_PAYMENT_SAVE", "DynamoDB error saving payment", error=str(exc))
         raise RuntimeError(f"DynamoDB error saving payment: {exc.response['Error']['Message']}") from exc
-    _log("info", "DYNAMO_PAYMENT_SAVED", "Pending payment saved", payment_id=payment_record["payment_id"])
+    _log("info", "DYNAMO_PAYMENT_SAVED", "Pending payment saved", payment_id=payment_record.get(pid_key))
 
 
 # ---------------------------------------------------------------------------
