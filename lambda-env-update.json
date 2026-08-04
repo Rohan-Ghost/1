@@ -11,6 +11,7 @@
     "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
     "PLANS_TABLE": "Plans",
     "PAYMENTS_TABLE": "zappora-payments",
+    "SF2_TRIGGER_BUS_NAME": "sf2-trigger",
     "DEPLOYMENTS_TABLE": "zappora-deployments",
     "ONBOARDING_TABLE": "zappora-onboarding",
     "TABLE_NAME": "EarlyAccessSignups-dev",

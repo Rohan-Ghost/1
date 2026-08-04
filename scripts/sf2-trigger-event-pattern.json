@@ -1,0 +1,4 @@
+{
+  "source": ["zappora.payments"],
+  "detail-type": ["SF2DeploymentRequested"]
+}

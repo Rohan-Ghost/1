@@ -17,6 +17,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.aws_resources import state_machine_arn
+from services.eventbridge_service import emit_sf2_deployment_requested
 
 
 def _client():
@@ -44,6 +45,7 @@ def start_preview_pipeline(payload: Dict[str, Any], execution_name: Optional[str
 
 
 def start_production_deployment(payload: Dict[str, Any], execution_name: Optional[str] = None) -> Dict[str, Any]:
+    """Direct Step Functions start — used by sf2-trigger Lambda consumer."""
     name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
     response = _client().start_execution(
         stateMachineArn=state_machine_arn("production"),
@@ -54,6 +56,31 @@ def start_production_deployment(payload: Dict[str, Any], execution_name: Optiona
         "executionArn": response["executionArn"],
         "startDate": response["startDate"].isoformat(),
         "deploymentId": name,
+    }
+
+
+def request_production_deployment(
+    payload: Dict[str, Any],
+    execution_name: Optional[str] = None,
+    payment_id: Optional[str] = None,
+    razorpay_order_id: Optional[str] = None,
+    razorpay_payment_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Emit EventBridge event on sf2-trigger bus (async Step Functions start)."""
+    name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
+    event = emit_sf2_deployment_requested(
+        sf_payload=payload,
+        execution_name=name,
+        payment_id=payment_id,
+        razorpay_order_id=razorpay_order_id,
+        razorpay_payment_id=razorpay_payment_id,
+    )
+    return {
+        "deploymentId": name,
+        "executionArn": resolve_execution_arn(name),
+        "eventId": event.get("eventId"),
+        "triggeredVia": "eventbridge",
+        "eventBus": event.get("eventBus"),
     }
 
 
@@ -130,6 +157,22 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     try:
         response = _client().describe_execution(executionArn=execution_arn)
     except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code in ("ExecutionDoesNotExist", "ResourceNotFoundException"):
+            deployment_id = execution_arn.rsplit(":", 1)[-1]
+            return {
+                "deploymentId": deployment_id,
+                "id": deployment_id,
+                "executionArn": execution_arn,
+                "status": "queued",
+                "percent": 2,
+                "estimatedSecondsRemaining": 180,
+                "stages": _default_stages("RUNNING"),
+                "domain": {"liveDomain": "", "apiUrl": ""},
+                "artifacts": {"websiteUrl": "", "dashboardUrl": "/dashboard/dashboard.html", "amplifyAppId": ""},
+                "startedAt": None,
+                "completedAt": None,
+            }
         raise RuntimeError(exc.response["Error"]["Message"]) from exc
 
     status = response.get("status", "UNKNOWN")

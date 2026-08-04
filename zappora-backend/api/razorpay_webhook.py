@@ -1,5 +1,5 @@
 """
-Razorpay webhook — payment.captured triggers sf2-production-deployment.
+Razorpay webhook — payment.captured triggers sf2 via EventBridge bus sf2-trigger.
 """
 
 from __future__ import annotations
@@ -11,14 +11,13 @@ import os
 from typing import Any, Dict
 
 from services.payment_store import (
+    ensure_captured_payment,
     get_by_order_id,
     get_by_razorpay_payment_id,
-    mark_captured,
-    new_payment_id,
-    put_payment,
+    mark_sf2_triggered,
     record_webhook_event,
 )
-from services.step_functions_service import start_production_deployment
+from services.step_functions_service import request_production_deployment
 
 
 def _log(level: str, message: str, **fields: Any) -> None:
@@ -68,54 +67,46 @@ def handle_payment_captured(event_payload: Dict[str, Any]) -> Dict[str, Any]:
     record_webhook_event(razorpay_payment_id, event_payload.get("event", "payment.captured"), event_payload)
 
     existing = get_by_razorpay_payment_id(razorpay_payment_id) or get_by_order_id(razorpay_order_id or "")
-    if existing and existing.get("execution_arn") and existing.get("deployment_id"):
+    if existing and existing.get("deployment_id"):
+        execution_arn = existing.get("execution_arn")
+        if not execution_arn:
+            from services.step_functions_service import resolve_execution_arn
+
+            execution_arn = resolve_execution_arn(existing["deployment_id"])
         return {
             "success": True,
             "deploymentId": existing["deployment_id"],
-            "executionArn": existing["execution_arn"],
+            "executionArn": execution_arn,
             "duplicate": True,
         }
 
-    deployment_payload = _build_deployment_payload(event_payload, payment_entity)
-    execution = start_production_deployment(
-        deployment_payload,
-        execution_name=f"pay-{razorpay_payment_id[-16:]}",
+    notes = payment_entity.get("notes") or {}
+    record = ensure_captured_payment(
+        razorpay_order_id=razorpay_order_id or "",
+        razorpay_payment_id=razorpay_payment_id,
+        source="webhook",
+        plan_id=notes.get("plan_id") or notes.get("planId"),
+        amount_paise=payment_entity.get("amount"),
+        currency=payment_entity.get("currency"),
     )
 
-    if existing:
-        mark_captured(
-            existing["payment_id"],
-            razorpay_payment_id,
-            source="webhook",
-            extra={
-                "deployment_id": execution["deploymentId"],
-                "execution_arn": execution["executionArn"],
-            },
-        )
-    else:
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
-        put_payment(
-            {
-                "payment_id": new_payment_id(),
-                "status": "captured",
-                "razorpay_payment_id": razorpay_payment_id,
-                "razorpay_order_id": razorpay_order_id,
-                "deployment_id": execution["deploymentId"],
-                "execution_arn": execution["executionArn"],
-                "capture_source": "webhook",
-                "provider": "razorpay",
-                "amount_paise": payment_entity.get("amount"),
-                "currency": payment_entity.get("currency") or "INR",
-                "created_at": now,
-                "updated_at": now,
-                "captured_at": now,
-            }
-        )
+    deployment_payload = _build_deployment_payload(event_payload, payment_entity)
+    execution_name = f"pay-{razorpay_payment_id[-16:]}"
+    execution = request_production_deployment(
+        deployment_payload,
+        execution_name=execution_name,
+        payment_id=record.get("payment_id"),
+        razorpay_order_id=razorpay_order_id,
+        razorpay_payment_id=razorpay_payment_id,
+    )
+    mark_sf2_triggered(record["payment_id"], execution["deploymentId"], execution.get("eventId"))
 
     return {
         "success": True,
         "deploymentId": execution["deploymentId"],
         "executionArn": execution["executionArn"],
+        "triggeredVia": execution.get("triggeredVia"),
+        "eventId": execution.get("eventId"),
     }
 
 

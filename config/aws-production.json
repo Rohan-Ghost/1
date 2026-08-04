@@ -29,6 +29,13 @@
     "plansTable": "Plans",
     "paymentsTable": "zappora-payments"
   },
+  "eventBridge": {
+    "sf2TriggerBusName": "sf2-trigger",
+    "sf2TriggerRuleName": "sf2-trigger-rule",
+    "sf2TriggerLambdaName": "sf2-trigger",
+    "sf2EventSource": "zappora.payments",
+    "sf2DetailType": "SF2DeploymentRequested"
+  },
   "cognito": {
     "region": "us-east-1",
     "userPoolId": "us-east-1_QV5rdAsN8",

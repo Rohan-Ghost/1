@@ -32,7 +32,7 @@ from services.onboarding_service import save_onboarding
 from services.step_functions_service import (
     describe_deployment,
     resolve_execution_arn,
-    start_production_deployment,
+    request_production_deployment,
 )
 
 
@@ -125,7 +125,21 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
         "cloudFrontDistributionIds": os.environ.get("CLOUDFRONT_DISTRIBUTION_IDS", "E3QNG00FON1BAQ,ER5V9LFDEN3K4").split(","),
         "route53HostedZoneId": os.environ.get("ROUTE53_HOSTED_ZONE_ID", "Z03371671AGZU0W8II65W"),
     }
-    execution = start_production_deployment(sf_payload)
+    razorpay_payment_id = payment.get("razorpayPaymentId") or ""
+    execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else None
+
+    from services.payment_store import get_by_order_id, mark_sf2_triggered
+
+    payment_record = get_by_order_id(order_id or "") if order_id else None
+    execution = request_production_deployment(
+        sf_payload,
+        execution_name=execution_name,
+        payment_id=(payment_record or {}).get("payment_id"),
+        razorpay_order_id=order_id,
+        razorpay_payment_id=razorpay_payment_id or None,
+    )
+    if payment_record:
+        mark_sf2_triggered(payment_record["payment_id"], execution["deploymentId"], execution.get("eventId"))
     deployment = create_deployment(payload)["deployment"]
     deployment.update(
         {
@@ -138,17 +152,6 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
         }
     )
     save_deployment(execution["deploymentId"], deployment, {**payload, "executionArn": execution["executionArn"]})
-
-    if order_id:
-        from services.payment_store import get_by_order_id, link_deployment
-
-        record = get_by_order_id(order_id)
-        if record:
-            link_deployment(
-                record["payment_id"],
-                execution["deploymentId"],
-                execution["executionArn"],
-            )
 
     return deployment
 

@@ -179,11 +179,74 @@ def payment_already_deployed(razorpay_order_id: str) -> Optional[Dict[str, str]]
     record = get_by_order_id(razorpay_order_id)
     if not record:
         return None
-    execution_arn = record.get("execution_arn")
     deployment_id = record.get("deployment_id")
-    if execution_arn and deployment_id:
-        return {"executionArn": execution_arn, "deploymentId": deployment_id}
-    return None
+    if not deployment_id:
+        return None
+    execution_arn = record.get("execution_arn")
+    if not execution_arn:
+        from services.step_functions_service import resolve_execution_arn
+
+        execution_arn = resolve_execution_arn(deployment_id)
+    return {"executionArn": execution_arn, "deploymentId": deployment_id}
+
+
+def ensure_captured_payment(
+    razorpay_order_id: str,
+    razorpay_payment_id: str,
+    source: str = "checkout",
+    extra: Optional[Dict[str, Any]] = None,
+    plan_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    amount_paise: Optional[int] = None,
+    currency: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Return payment row from DynamoDB; create captured record if missing."""
+    record = get_by_order_id(razorpay_order_id) or get_by_razorpay_payment_id(razorpay_payment_id)
+    if record:
+        if record.get("status") != STATUS_CAPTURED:
+            mark_captured(record["payment_id"], razorpay_payment_id, source, extra)
+            record = get_by_order_id(razorpay_order_id) or get_by_razorpay_payment_id(razorpay_payment_id)
+        return record
+
+    now = _now_iso()
+    payment_id = new_payment_id()
+    item = {
+        "payment_id": payment_id,
+        "status": STATUS_CAPTURED,
+        "razorpay_order_id": razorpay_order_id,
+        "razorpay_payment_id": razorpay_payment_id,
+        "capture_source": source,
+        "provider": "razorpay",
+        "created_at": now,
+        "updated_at": now,
+        "captured_at": now,
+    }
+    if plan_id:
+        item["plan_id"] = plan_id
+    if user_id:
+        item["user_id"] = user_id
+    if amount_paise is not None:
+        item["amount_paise"] = int(amount_paise)
+    if currency:
+        item["currency"] = currency
+    if extra:
+        item.update(extra)
+    put_payment(item)
+    return _normalize_record(item)
+
+
+def mark_sf2_triggered(
+    payment_id: str,
+    execution_name: str,
+    event_id: Optional[str] = None,
+) -> None:
+    updates: Dict[str, Any] = {
+        "deployment_id": execution_name,
+        "sf_triggered_at": _now_iso(),
+    }
+    if event_id:
+        updates["sf_trigger_event_id"] = event_id
+    update_payment(payment_id, updates)
 
 
 def record_webhook_event(
