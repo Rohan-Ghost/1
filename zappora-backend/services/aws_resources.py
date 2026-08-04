@@ -57,6 +57,10 @@ def state_machine_arn(kind: str) -> str:
     if explicit:
         return explicit
 
+    cfg = load_production_config().get("stepFunctions", {})
+    if kind == "production" and cfg.get("productionDeploymentArn"):
+        return cfg["productionDeploymentArn"]
+
     acct = account_id()
     if not acct:
         sts = __import__("boto3").client("sts")
@@ -64,6 +68,15 @@ def state_machine_arn(kind: str) -> str:
 
     name = state_machine_name(kind)
     return f"arn:aws:states:{region()}:{acct}:stateMachine:{name}"
+
+
+def state_machine_account_id(kind: str = "production") -> str:
+    arn = state_machine_arn(kind)
+    parts = arn.split(":")
+    if len(parts) > 4:
+        return parts[4]
+    sts = __import__("boto3").client("sts")
+    return sts.get_caller_identity()["Account"]
 
 
 def table_name(key: str) -> str:
@@ -80,8 +93,8 @@ def table_name(key: str) -> str:
 
     defaults = load_production_config().get("dynamodb", {})
     fallback = {
-        "plans": defaults.get("plansTable", "plans"),
-        "payments": defaults.get("paymentsTable", "payments"),
+        "plans": defaults.get("plansTable", "Plans"),
+        "payments": defaults.get("paymentsTable", "Payments"),
     }
     return fallback.get(key, "")
 

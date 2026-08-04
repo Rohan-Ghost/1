@@ -4,7 +4,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_API_URL = 'https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com/prod';
+  const DEFAULT_API_URL = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com';
   const FALLBACK_RAZORPAY_KEY_ID = 'rzp_test_TJLXeQ9lhCbg0O';
 
   function getApiUrl() {

@@ -1,0 +1,21 @@
+{
+  "Variables": {
+    "ALLOWED_ORIGIN": "https://zappora.co",
+    "AMPLIFY_APP_ID": "d20kfrefzf4l9a",
+    "ROUTE53_HOSTED_ZONE_ID": "Z03371671AGZU0W8II65W",
+    "CLOUDFRONT_DISTRIBUTION_IDS": "E3QNG00FON1BAQ,ER5V9LFDEN3K4",
+    "PRODUCTION_STATE_MACHINE_NAME": "sf2-production-deployment",
+    "PRODUCTION_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
+    "COGNITO_REGION": "us-east-1",
+    "COGNITO_USER_POOL_ID": "us-east-1_QV5rdAsN8",
+    "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
+    "PLANS_TABLE": "Plans",
+    "PAYMENTS_TABLE": "Payments",
+    "DEPLOYMENTS_TABLE": "zappora-deployments",
+    "ONBOARDING_TABLE": "zappora-onboarding",
+    "TABLE_NAME": "EarlyAccessSignups-dev",
+    "RAZORPAY_KEY_ID": "rzp_test_TJLXeQ9lhCbg0O",
+    "RAZORPAY_KEY_SECRET": "nwe3LuXCq4KVVLCPpMjM56g4",
+    "RAZORPAY_WEBHOOK_SECRET": "ZapporaTest001"
+  }
+}

@@ -10,9 +10,11 @@
     productionUrl: 'https://zappora.co',
     apiGateway: {
       name: 'Razorpay-Webhook-API',
-      id: 'jwhezs3ubc',
-      baseUrl: 'https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com',
-      stage: 'prod',
+      id: 'umb7hbo965',
+      type: 'HTTP',
+      baseUrl: 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com',
+      stage: '$default',
+      accountId: '386441242657',
     },
     previewApi: {
       baseUrl: 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
@@ -55,8 +57,9 @@
   }
 
   const config = deepMerge(BASE, global.ZAPPORA_AWS_OVERRIDES || {});
-  const stage = String(config.apiGateway.stage || 'prod').replace(/^\//, '');
-  const apiRoot = `${String(config.apiGateway.baseUrl).replace(/\/$/, '')}/${stage}`;
+  const stage = String(config.apiGateway.stage || '$default').replace(/^\//, '');
+  const base = String(config.apiGateway.baseUrl).replace(/\/$/, '');
+  const apiRoot = stage === '$default' ? base : `${base}/${stage}`;
 
   global.ZapporaAWSConfig = Object.freeze({
     ...config,

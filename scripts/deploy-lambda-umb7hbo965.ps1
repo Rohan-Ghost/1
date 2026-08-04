@@ -1,0 +1,35 @@
+# Deploy zappora-backend to Order-Creation-Lambda (HTTP API umb7hbo965, account 386441242657).
+# Usage: $env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-lambda-umb7hbo965.ps1
+
+$ErrorActionPreference = "Stop"
+$Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
+$Region = "us-east-1"
+$LambdaFunctionName = if ($env:ZAPPORA_LAMBDA_NAME) { $env:ZAPPORA_LAMBDA_NAME } else { "Order-Creation-Lambda" }
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$Backend = Join-Path $Root "zappora-backend"
+$Package = Join-Path $Backend "package"
+$Zip = Join-Path $Backend "lambda.zip"
+$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+
+Write-Host "Building Lambda package..."
+$python = "python"
+if (Test-Path "C:\Users\paygh\AppData\Local\Python\bin\python.exe") {
+    $python = "C:\Users\paygh\AppData\Local\Python\bin\python.exe"
+}
+
+& $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
+Copy-Item -Recurse -Force (Join-Path $Backend "api"), (Join-Path $Backend "services") -Destination $Package
+Copy-Item -Force (Join-Path $Backend "index.py") -Destination $Package
+
+if (Test-Path $Zip) { Remove-Item $Zip -Force }
+Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
+
+$Key = "lambda/zappora-unified-$(Get-Date -Format 'yyyyMMddHHmmss').zip"
+Write-Host "Uploading to s3://$Bucket/$Key ..."
+aws s3 cp $Zip "s3://$Bucket/$Key" --profile $Profile --region $Region
+Write-Host "Updating Lambda $LambdaFunctionName ..."
+aws lambda update-function-code --function-name $LambdaFunctionName --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile
+aws lambda wait function-updated --function-name $LambdaFunctionName --region $Region --profile $Profile
+
+Write-Host "Done. API base: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"
+Write-Host "Webhook: https://umb7hbo965.execute-api.us-east-1.amazonaws.com/webhooks/razorpay"

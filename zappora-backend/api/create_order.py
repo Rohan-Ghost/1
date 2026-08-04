@@ -36,6 +36,7 @@ from jose import JWTError, jwt
 from jose.backends import RSAKey
 import urllib.request
 
+from services.payment_store import build_pending_payment_record
 from services.plans_catalog import get_plan as get_catalog_plan, normalize_plan_id
 
 # ---------------------------------------------------------------------------
@@ -209,7 +210,8 @@ def _resolve_plan(plans_table_name: str | None, plan_id: str) -> dict:
         try:
             dynamodb = boto3.resource("dynamodb")
             table = dynamodb.Table(plans_table_name)
-            response = table.get_item(Key={"plan_id": normalized_id})
+            plan_key = "planId" if plans_table_name.strip().lower() == "plans" else "plan_id"
+            response = table.get_item(Key={plan_key: normalized_id})
             item = response.get("Item")
             if item:
                 _log("info", "DYNAMO_PLAN_FOUND", "DynamoDB metadata found", plan_id=normalized_id)
@@ -230,7 +232,8 @@ def _resolve_plan(plans_table_name: str | None, plan_id: str) -> dict:
 
 def _save_pending_payment(payments_table_name: str, payment_record: dict) -> None:
     """Persist a pending payment record to DynamoDB."""
-    _log("info", "DYNAMO_PAYMENT_SAVE", "Saving pending payment", payment_id=payment_record["payment_id"])
+    pid_key = "paymentId" if payments_table_name.strip().lower() == "payments" else "payment_id"
+    _log("info", "DYNAMO_PAYMENT_SAVE", "Saving pending payment", payment_id=payment_record.get(pid_key))
     dynamodb = boto3.resource("dynamodb")
     table = dynamodb.Table(payments_table_name)
     try:
@@ -392,18 +395,15 @@ def lambda_handler(event, context):  # noqa: C901
         return _response(500, {"error": str(exc)})
 
     # ── DynamoDB: save pending payment record ─────────────────────────────
-    payment_record = {
-        "payment_id": f"pay_{uuid.uuid4().hex[:12]}",
-        "razorpay_order_id": order["id"],
-        "user_sub": user_sub,
-        "plan_id": plan["plan_id"],
-        "plan_name": plan["plan_name"],
-        "amount": amount_paise,
-        "currency": currency,
-        "receipt": receipt,
-        "status": "pending",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
+    payment_record = build_pending_payment_record(
+        f"pay_{uuid.uuid4().hex[:12]}",
+        order["id"],
+        user_sub,
+        plan,
+        amount_paise,
+        currency,
+        receipt,
+    )
     try:
         _save_pending_payment(ENV["PAYMENTS_TABLE"], payment_record)
     except RuntimeError as exc:
@@ -426,5 +426,5 @@ def lambda_handler(event, context):  # noqa: C901
         },
     }
     _log("info", "RETURNING_RESPONSE", "Order creation successful",
-         order_id=order["id"], payment_id=payment_record["payment_id"])
+         order_id=order["id"], payment_id=payment_record.get("paymentId") or payment_record.get("payment_id"))
     return _response(200, response_body)

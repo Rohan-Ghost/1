@@ -1,11 +1,17 @@
 {
   "region": "us-east-1",
   "productionUrl": "https://zappora.co",
+  "accountId": "386441242657",
   "apiGateway": {
     "name": "Razorpay-Webhook-API",
-    "id": "jwhezs3ubc",
-    "baseUrl": "https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com",
-    "stage": "prod"
+    "id": "umb7hbo965",
+    "type": "HTTP",
+    "baseUrl": "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
+    "stage": "$default"
+  },
+  "lambda": {
+    "unifiedApiFunction": "Order-Creation-Lambda",
+    "unifiedApiRole": "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
   },
   "previewApiGateway": {
     "id": "z3z8pdtgt5",
@@ -13,14 +19,15 @@
   },
   "stepFunctions": {
     "previewPipeline": "sf1-zappora-preview-pipeline-final",
-    "productionDeployment": "sf2-production-deployment"
+    "productionDeployment": "sf2-production-deployment",
+    "productionDeploymentArn": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
   },
   "dynamodb": {
-    "earlyAccessTable": "zappora-early-access",
+    "earlyAccessTable": "EarlyAccessSignups-dev",
     "deploymentsTable": "zappora-deployments",
     "onboardingTable": "zappora-onboarding",
-    "plansTable": "zappora-plans",
-    "paymentsTable": "zappora-payments"
+    "plansTable": "Plans",
+    "paymentsTable": "Payments"
   },
   "cognito": {
     "region": "us-east-1",

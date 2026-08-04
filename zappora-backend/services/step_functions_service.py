@@ -174,9 +174,9 @@ def resolve_execution_arn(deployment_id: str) -> str:
     if deployment_id.startswith("arn:aws:states:"):
         return deployment_id
 
-    from services.aws_resources import region as aws_region, state_machine_name
+    from services.aws_resources import region as aws_region, state_machine_account_id, state_machine_name
 
-    acct = boto3.client("sts").get_caller_identity()["Account"]
+    acct = state_machine_account_id("production")
     region = aws_region()
     machine = state_machine_name("production")
     return f"arn:aws:states:{region}:{acct}:execution:{machine}:{deployment_id}"

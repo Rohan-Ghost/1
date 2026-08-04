@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "states:StartExecution",
+        "states:DescribeExecution"
+      ],
+      "Resource": [
+        "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
+        "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*"
+      ]
+    }
+  ]
+}

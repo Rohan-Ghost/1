@@ -1,13 +1,13 @@
 /**
  * Zappora API configuration — set window.ZAPPORA_API_URL before loading other API scripts.
  *
- * Example (production):
- *   <script>window.ZAPPORA_API_URL = 'https://xxxx.execute-api.us-east-1.amazonaws.com/prod';</script>
+ * Example (production — HTTP API umb7hbo965):
+ *   <script>window.ZAPPORA_API_URL = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/prod';</script>
  */
 (function (global) {
   'use strict';
 
-  const DEFAULT_API_URL = 'https://jwhezs3ubc.execute-api.us-east-1.amazonaws.com/prod';
+  const DEFAULT_API_URL = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com';
 
   function getApiUrl() {
     if (global.ZapporaAWSConfig) {
