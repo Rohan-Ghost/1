@@ -1,5 +1,5 @@
 """
-Razorpay webhook — payment.captured triggers sf2 via EventBridge bus sf2-trigger.
+Razorpay webhook — payment.captured writes DynamoDB; EventBridge Pipe starts sf2.
 """
 
 from __future__ import annotations
@@ -11,13 +11,12 @@ import os
 from typing import Any, Dict
 
 from services.payment_store import (
-    ensure_captured_payment,
+    capture_with_deploy_payload,
     get_by_order_id,
     get_by_razorpay_payment_id,
-    mark_sf2_triggered,
     record_webhook_event,
 )
-from services.step_functions_service import request_production_deployment
+from services.step_functions_service import resolve_execution_arn
 
 
 def _log(level: str, message: str, **fields: Any) -> None:
@@ -68,11 +67,7 @@ def handle_payment_captured(event_payload: Dict[str, Any]) -> Dict[str, Any]:
 
     existing = get_by_razorpay_payment_id(razorpay_payment_id) or get_by_order_id(razorpay_order_id or "")
     if existing and existing.get("deployment_id"):
-        execution_arn = existing.get("execution_arn")
-        if not execution_arn:
-            from services.step_functions_service import resolve_execution_arn
-
-            execution_arn = resolve_execution_arn(existing["deployment_id"])
+        execution_arn = existing.get("execution_arn") or resolve_execution_arn(existing["deployment_id"])
         return {
             "success": True,
             "deploymentId": existing["deployment_id"],
@@ -81,32 +76,24 @@ def handle_payment_captured(event_payload: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     notes = payment_entity.get("notes") or {}
-    record = ensure_captured_payment(
+    deployment_payload = _build_deployment_payload(event_payload, payment_entity)
+    record = capture_with_deploy_payload(
         razorpay_order_id=razorpay_order_id or "",
         razorpay_payment_id=razorpay_payment_id,
+        deploy_payload=deployment_payload,
         source="webhook",
         plan_id=notes.get("plan_id") or notes.get("planId"),
         amount_paise=payment_entity.get("amount"),
         currency=payment_entity.get("currency"),
     )
 
-    deployment_payload = _build_deployment_payload(event_payload, payment_entity)
     execution_name = f"pay-{razorpay_payment_id[-16:]}"
-    execution = request_production_deployment(
-        deployment_payload,
-        execution_name=execution_name,
-        payment_id=record.get("payment_id"),
-        razorpay_order_id=razorpay_order_id,
-        razorpay_payment_id=razorpay_payment_id,
-    )
-    mark_sf2_triggered(record["payment_id"], execution["deploymentId"], execution.get("eventId"))
-
     return {
         "success": True,
-        "deploymentId": execution["deploymentId"],
-        "executionArn": execution["executionArn"],
-        "triggeredVia": execution.get("triggeredVia"),
-        "eventId": execution.get("eventId"),
+        "deploymentId": execution_name,
+        "executionArn": resolve_execution_arn(execution_name),
+        "queued": True,
+        "paymentId": record.get("payment_id"),
     }
 
 

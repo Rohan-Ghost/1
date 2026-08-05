@@ -9,7 +9,11 @@ import hmac
 import os
 from typing import Any, Dict, Optional
 
-from services.payment_store import ensure_captured_payment, get_by_order_id
+from services.payment_store import (
+    confirm_and_queue_deploy,
+    get_by_order_id,
+    mark_verified_checkout,
+)
 
 
 def verify_checkout_signature(order_id: str, payment_id: str, signature: str, secret: str) -> bool:
@@ -18,25 +22,27 @@ def verify_checkout_signature(order_id: str, payment_id: str, signature: str, se
     return hmac.compare_digest(digest, signature)
 
 
+def _require_secret() -> str:
+    secret = os.environ.get("RAZORPAY_KEY_SECRET", "")
+    if not secret:
+        raise RuntimeError("RAZORPAY_KEY_SECRET is not configured.")
+    return secret
+
+
 def confirm_payment(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Verify checkout signature and mark payment verified (does not start sf2)."""
     order_id = str(payload.get("razorpayOrderId", "")).strip()
     payment_id = str(payload.get("razorpayPaymentId", "")).strip()
     signature = str(payload.get("razorpaySignature", "")).strip()
     if not order_id or not payment_id or not signature:
         raise ValueError("razorpayOrderId, razorpayPaymentId, and razorpaySignature are required.")
 
-    secret = os.environ.get("RAZORPAY_KEY_SECRET", "")
-    if not secret:
-        raise RuntimeError("RAZORPAY_KEY_SECRET is not configured.")
-
-    if not verify_checkout_signature(order_id, payment_id, signature, secret):
+    if not verify_checkout_signature(order_id, payment_id, signature, _require_secret()):
         raise ValueError("Payment signature verification failed.")
 
-    record = ensure_captured_payment(
-        razorpay_order_id=order_id,
-        razorpay_payment_id=payment_id,
-        source="checkout",
-        extra={"checkout_verified": True},
+    record = mark_verified_checkout(
+        order_id,
+        payment_id,
         plan_id=payload.get("planId"),
         user_id=payload.get("userId"),
     )
@@ -47,8 +53,37 @@ def confirm_payment(payload: Dict[str, Any]) -> Dict[str, Any]:
         "paymentId": record.get("payment_id"),
         "razorpayOrderId": order_id,
         "razorpayPaymentId": payment_id,
+        "status": record.get("status"),
         "executionArn": record.get("execution_arn"),
         "deploymentId": record.get("deployment_id"),
+    }
+
+
+def confirm_and_queue_deploy_from_checkout(
+    payload: Dict[str, Any],
+    deploy_payload: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Verify signature, write captured + deploy_payload to DynamoDB (pipe → sf2)."""
+    order_id = str(payload.get("razorpayOrderId", "")).strip()
+    payment_id = str(payload.get("razorpayPaymentId", "")).strip()
+    signature = str(payload.get("razorpaySignature", "")).strip()
+    if not order_id or not payment_id or not signature:
+        raise ValueError("razorpayOrderId, razorpayPaymentId, and razorpaySignature are required.")
+
+    if not verify_checkout_signature(order_id, payment_id, signature, _require_secret()):
+        raise ValueError("Payment signature verification failed.")
+
+    result = confirm_and_queue_deploy(order_id, payment_id, deploy_payload)
+    return {
+        "success": True,
+        "verified": True,
+        "paymentId": result.get("payment_id"),
+        "razorpayOrderId": order_id,
+        "razorpayPaymentId": payment_id,
+        "deploymentId": result.get("deployment_id"),
+        "executionArn": result.get("execution_arn"),
+        "duplicate": result.get("duplicate", False),
+        "queued": result.get("queued", True),
     }
 
 

@@ -1,0 +1,10 @@
+{
+  "eventName": ["INSERT", "MODIFY"],
+  "dynamodb": {
+    "NewImage": {
+      "status": {
+        "S": ["captured"]
+      }
+    }
+  }
+}

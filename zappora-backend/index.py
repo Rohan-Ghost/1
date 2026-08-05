@@ -24,7 +24,10 @@ import boto3
 from api.billing import activate_trial, contact_sales
 from api.create_order import lambda_handler as create_order_handler
 from api.domains import validate_domain
-from api.payment_confirm import confirm_payment, payment_already_deployed
+from api.payment_confirm import (
+    confirm_and_queue_deploy_from_checkout,
+    payment_already_deployed,
+)
 from api.projects import create_deployment, create_workspace
 from api.razorpay_webhook import lambda_handler as razorpay_webhook_handler
 from services.deployments_service import get_deployment, save_deployment
@@ -32,7 +35,6 @@ from services.onboarding_service import save_onboarding
 from services.step_functions_service import (
     describe_deployment,
     resolve_execution_arn,
-    request_production_deployment,
 )
 
 
@@ -125,33 +127,30 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
         "cloudFrontDistributionIds": os.environ.get("CLOUDFRONT_DISTRIBUTION_IDS", "E3QNG00FON1BAQ,ER5V9LFDEN3K4").split(","),
         "route53HostedZoneId": os.environ.get("ROUTE53_HOSTED_ZONE_ID", "Z03371671AGZU0W8II65W"),
     }
-    razorpay_payment_id = payment.get("razorpayPaymentId") or ""
-    execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else None
 
-    from services.payment_store import get_by_order_id, mark_sf2_triggered
+    checkout = {
+        "razorpayOrderId": payment.get("razorpayOrderId"),
+        "razorpayPaymentId": payment.get("razorpayPaymentId"),
+        "razorpaySignature": payment.get("razorpaySignature"),
+    }
+    queued = confirm_and_queue_deploy_from_checkout(checkout, sf_payload)
 
-    payment_record = get_by_order_id(order_id or "") if order_id else None
-    execution = request_production_deployment(
-        sf_payload,
-        execution_name=execution_name,
-        payment_id=(payment_record or {}).get("payment_id"),
-        razorpay_order_id=order_id,
-        razorpay_payment_id=razorpay_payment_id or None,
-    )
-    if payment_record:
-        mark_sf2_triggered(payment_record["payment_id"], execution["deploymentId"], execution.get("eventId"))
     deployment = create_deployment(payload)["deployment"]
     deployment.update(
         {
-            "deploymentId": execution["deploymentId"],
-            "id": execution["deploymentId"],
-            "executionArn": execution["executionArn"],
-            "status": "deploying",
-            "percent": 5,
+            "deploymentId": queued["deploymentId"],
+            "id": queued["deploymentId"],
+            "executionArn": queued["executionArn"],
+            "status": "queued",
+            "percent": 2,
             "estimatedSecondsRemaining": 180,
         }
     )
-    save_deployment(execution["deploymentId"], deployment, {**payload, "executionArn": execution["executionArn"]})
+    save_deployment(
+        queued["deploymentId"],
+        deployment,
+        {**payload, "executionArn": queued["executionArn"]},
+    )
 
     return deployment
 
@@ -172,6 +171,8 @@ def handler(event, context):
 
         if method == "POST" and route == "/payments/verify":
             body = _parse_body(event)
+            from api.payment_confirm import confirm_payment
+
             result = confirm_payment(body)
             return _response(200, result)
 
@@ -210,17 +211,13 @@ def handler(event, context):
                 "planId": (body.get("plan") or {}).get("planId"),
             }
             if payment.get("razorpayPaymentId"):
-                try:
-                    confirm_payment(
-                        {
-                            "razorpayPaymentId": payment["razorpayPaymentId"],
-                            "razorpayOrderId": payment["razorpayOrderId"],
-                            "razorpaySignature": payment["razorpaySignature"],
-                        }
-                    )
-                except ValueError as exc:
-                    return _response(400, {"error": str(exc)})
-            deployment = _start_production_pipeline(body, payment)
+                billing = body.get("billing") or {}
+                if not payment.get("razorpaySignature"):
+                    payment["razorpaySignature"] = billing.get("razorpaySignature")
+            try:
+                deployment = _start_production_pipeline(body, payment)
+            except ValueError as exc:
+                return _response(400, {"error": str(exc)})
             return _response(200, {"success": True, "deployment": deployment})
 
         if method == "GET" and route == "deploy_status" and route_param:

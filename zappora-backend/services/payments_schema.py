@@ -10,8 +10,12 @@ Global secondary indexes
 
 Status lifecycle (lowercase strings)
   pending   → order created, checkout not finished
-  captured  → Razorpay payment confirmed
+  verified  → Razorpay checkout signature verified (no deploy yet)
+  captured  → payment confirmed + deploy_payload saved (triggers sf2 via DynamoDB stream)
   failed    → checkout or webhook failure (optional)
+
+Fields
+  deploy_payload  → JSON string: Step Functions input (required before sf2 pipe fires)
 """
 
 from __future__ import annotations
@@ -24,5 +28,6 @@ GSI_BY_ORDER: Final[str] = "by-order"
 GSI_BY_RAZORPAY_PAYMENT: Final[str] = "by-razorpay-payment"
 
 STATUS_PENDING: Final[str] = "pending"
+STATUS_VERIFIED: Final[str] = "verified"
 STATUS_CAPTURED: Final[str] = "captured"
 STATUS_FAILED: Final[str] = "failed"

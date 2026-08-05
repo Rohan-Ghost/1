@@ -1,0 +1,5 @@
+{
+  "LambdaFunctionParameters": {
+    "InvocationType": "FIRE_AND_FORGET"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "DynamoDBStreamParameters": {
+    "StartingPosition": "LATEST",
+    "BatchSize": 1,
+    "MaximumBatchingWindowInSeconds": 0
+  },
+  "FilterCriteria": {
+    "Filters": [
+      {
+        "Pattern": "{\"eventName\":[\"INSERT\",\"MODIFY\"],\"dynamodb\":{\"NewImage\":{\"status\":{\"S\":[\"captured\"]}}}}"
+      }
+    ]
+  }
+}

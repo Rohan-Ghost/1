@@ -17,7 +17,6 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.aws_resources import state_machine_arn
-from services.eventbridge_service import emit_sf2_deployment_requested
 
 
 def _client():
@@ -56,31 +55,6 @@ def start_production_deployment(payload: Dict[str, Any], execution_name: Optiona
         "executionArn": response["executionArn"],
         "startDate": response["startDate"].isoformat(),
         "deploymentId": name,
-    }
-
-
-def request_production_deployment(
-    payload: Dict[str, Any],
-    execution_name: Optional[str] = None,
-    payment_id: Optional[str] = None,
-    razorpay_order_id: Optional[str] = None,
-    razorpay_payment_id: Optional[str] = None,
-) -> Dict[str, Any]:
-    """Emit EventBridge event on sf2-trigger bus (async Step Functions start)."""
-    name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
-    event = emit_sf2_deployment_requested(
-        sf_payload=payload,
-        execution_name=name,
-        payment_id=payment_id,
-        razorpay_order_id=razorpay_order_id,
-        razorpay_payment_id=razorpay_payment_id,
-    )
-    return {
-        "deploymentId": name,
-        "executionArn": resolve_execution_arn(name),
-        "eventId": event.get("eventId"),
-        "triggeredVia": "eventbridge",
-        "eventBus": event.get("eventBus"),
     }
 
 
