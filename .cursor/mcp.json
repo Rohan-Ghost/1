@@ -3,13 +3,13 @@
     "zappora-ec2": {
       "url": "http://18.204.55.246/mcp",
       "headers": {
-        "Authorization": "Bearer ${27c28416c3a240e1b588ba019879c4d8e8897d1110b743cba962f41c49a628fb}"
+        "Authorization": "Bearer ${ZAPPORA_MCP_API_KEY}"
       }
     },
     "aws-documentation": {
       "url": "http://18.204.55.246/aws-docs/mcp",
       "headers": {
-        "Authorization": "Bearer ${27c28416c3a240e1b588ba019879c4d8e8897d1110b743cba962f41c49a628fb}"
+        "Authorization": "Bearer ${ZAPPORA_MCP_API_KEY}"
       }
     }
   }
