@@ -1,0 +1,55 @@
+map_hash_bucket_size 128;
+
+map $http_authorization $mcp_auth_ok {
+    default 0;
+    "Bearer __MCP_API_KEY__" 1;
+}
+
+server {
+    listen 80;
+    server_name 18.204.55.246;
+
+    client_max_body_size 10m;
+
+    location /health {
+        proxy_pass http://127.0.0.1:3000/health;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /mcp {
+        if ($mcp_auth_ok = 0) {
+            return 401;
+        }
+
+        proxy_pass http://127.0.0.1:3000/mcp;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location /aws-docs/mcp {
+        if ($mcp_auth_ok = 0) {
+            return 401;
+        }
+
+        proxy_pass http://127.0.0.1:8000/mcp;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}

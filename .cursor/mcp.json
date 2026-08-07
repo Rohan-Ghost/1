@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "zappora-ec2": {
+      "url": "http://18.204.55.246/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:ZAPPORA_MCP_API_KEY}"
+      }
+    },
+    "aws-documentation": {
+      "url": "http://18.204.55.246/aws-docs/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:ZAPPORA_MCP_API_KEY}"
+      }
+    }
+  }
+}

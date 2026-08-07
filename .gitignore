@@ -1,4 +1,6 @@
 node_modules/
+*.pem
+infra/mcp/nginx/zappora-mcp.conf
 .amplify-hosting/
 amplify_outputs.json
 .env
