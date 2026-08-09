@@ -19,27 +19,18 @@ services:
         max-size: "10m"
         max-file: "5"
 
-  aws-docs-mcp:
-    image: supercorp/supergateway:uvx
-    container_name: aws-docs-mcp
+  aws-docs-gateway:
+    build:
+      context: ./aws-docs-gateway
+      dockerfile: Dockerfile
+    container_name: aws-docs-gateway
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       FASTMCP_LOG_LEVEL: ERROR
       AWS_DOCUMENTATION_PARTITION: aws
-    command:
-      - --stdio
-      - uvx awslabs.aws-documentation-mcp-server@latest
-      - --outputTransport
-      - streamableHttp
-      - --stateful
-      - --sessionTimeout
-      - "3600000"
-      - --port
-      - "8000"
-      - --streamableHttpPath
-      - /mcp
+      ALLOWED_HOSTS: 18.204.55.246,localhost,127.0.0.1
     networks:
       - mcp-network
     logging:

@@ -38,7 +38,7 @@ $NginxRendered = Join-Path $RepoRoot "infra\mcp\nginx\zappora-mcp.conf"
 (Get-Content $NginxTemplate -Raw).Replace("__MCP_API_KEY__", $apiKey) | Set-Content $NginxRendered -NoNewline
 
 Write-Host "Syncing MCP stack to EC2..."
-ssh @SshArgs $Ec2Host "sudo mkdir -p $RemoteMcp/gateway/logs $RemoteMcp/nginx"
+ssh @SshArgs $Ec2Host "sudo mkdir -p $RemoteMcp/gateway/logs $RemoteMcp/nginx $RemoteMcp/aws-docs-gateway"
 scp @SshArgs -r (Join-Path $RepoRoot "infra\mcp\gateway\src") "${Ec2Host}:/tmp/mcp-gateway-src"
 scp @SshArgs (Join-Path $RepoRoot "infra\mcp\gateway\package.json") "${Ec2Host}:/tmp/mcp-gateway-package.json"
 scp @SshArgs (Join-Path $RepoRoot "infra\mcp\gateway\package-lock.json") "${Ec2Host}:/tmp/mcp-gateway-package-lock.json"
@@ -47,6 +47,11 @@ scp @SshArgs (Join-Path $RepoRoot "infra\mcp\gateway\Dockerfile") "${Ec2Host}:/t
 scp @SshArgs $EnvFile "${Ec2Host}:/tmp/mcp-gateway.env"
 scp @SshArgs (Join-Path $RepoRoot "infra\mcp\docker-compose.yml") "${Ec2Host}:/tmp/mcp-docker-compose.yml"
 scp @SshArgs $NginxRendered "${Ec2Host}:/tmp/zappora-mcp.conf"
+scp @SshArgs -r (Join-Path $RepoRoot "infra\mcp\aws-docs-gateway\src") "${Ec2Host}:/tmp/mcp-aws-docs-src"
+scp @SshArgs (Join-Path $RepoRoot "infra\mcp\aws-docs-gateway\package.json") "${Ec2Host}:/tmp/mcp-aws-docs-package.json"
+scp @SshArgs (Join-Path $RepoRoot "infra\mcp\aws-docs-gateway\package-lock.json") "${Ec2Host}:/tmp/mcp-aws-docs-package-lock.json"
+scp @SshArgs (Join-Path $RepoRoot "infra\mcp\aws-docs-gateway\tsconfig.json") "${Ec2Host}:/tmp/mcp-aws-docs-tsconfig.json"
+scp @SshArgs (Join-Path $RepoRoot "infra\mcp\aws-docs-gateway\Dockerfile") "${Ec2Host}:/tmp/mcp-aws-docs-Dockerfile"
 
 Write-Host "Installing on EC2..."
 $RemoteScript = @'
@@ -62,6 +67,15 @@ sudo cp /tmp/mcp-gateway-Dockerfile /opt/mcp/gateway/Dockerfile
 sudo cp /tmp/mcp-gateway.env /opt/mcp/gateway/.env
 sudo chown -R root:root /opt/mcp/gateway
 
+sudo rm -rf /opt/mcp/aws-docs-gateway/src
+sudo mkdir -p /opt/mcp/aws-docs-gateway
+sudo cp -r /tmp/mcp-aws-docs-src /opt/mcp/aws-docs-gateway/src
+sudo cp /tmp/mcp-aws-docs-package.json /opt/mcp/aws-docs-gateway/package.json
+sudo cp /tmp/mcp-aws-docs-package-lock.json /opt/mcp/aws-docs-gateway/package-lock.json
+sudo cp /tmp/mcp-aws-docs-tsconfig.json /opt/mcp/aws-docs-gateway/tsconfig.json
+sudo cp /tmp/mcp-aws-docs-Dockerfile /opt/mcp/aws-docs-gateway/Dockerfile
+sudo chown -R root:root /opt/mcp/aws-docs-gateway
+
 sudo docker network inspect mcp-network >/dev/null 2>&1 || sudo docker network create mcp-network
 
 sudo apt-get update -qq
@@ -74,11 +88,14 @@ sudo systemctl enable nginx
 sudo systemctl restart nginx
 
 cd /opt/mcp
-sudo docker compose build gateway
-sudo docker compose up -d gateway aws-docs-mcp
+sudo docker rm -f aws-docs-mcp 2>/dev/null || true
+sudo docker compose build gateway aws-docs-gateway
+sudo docker compose up -d gateway aws-docs-gateway --remove-orphans
 
-sleep 10
+sleep 15
 curl -fsS http://127.0.0.1:3000/health
+echo
+curl -fsS http://127.0.0.1:8000/health
 echo
 curl -fsS http://127.0.0.1/health
 echo
