@@ -7,10 +7,15 @@
       }
     },
     "aws-documentation": {
-      "url": "http://18.204.55.246/aws-docs/mcp",
-      "headers": {
-        "Authorization": "Bearer ${ZAPPORA_MCP_API_KEY}"
-      }
+      "command": "npx",
+      "args": [
+        "-y",
+        "supergateway",
+        "--streamableHttp",
+        "http://18.204.55.246/aws-docs/mcp",
+        "--oauth2Bearer",
+        "${ZAPPORA_MCP_API_KEY}"
+      ]
     }
   }
 }

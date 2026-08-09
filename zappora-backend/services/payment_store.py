@@ -20,6 +20,7 @@ from services.payments_schema import (
     STATUS_VERIFIED,
     TABLE_NAME_DEFAULT,
 )
+from services.step_functions_service import resolve_execution_arn
 
 
 def _now_iso() -> str:
@@ -230,8 +231,6 @@ def confirm_and_queue_deploy(
     deploy_json = json.dumps(deploy_payload, default=str)
     execution_name = f"pay-{razorpay_payment_id[-16:]}"
 
-    from services.step_functions_service import resolve_execution_arn
-
     if existing:
         update_payment(
             existing["payment_id"],
@@ -264,12 +263,22 @@ def confirm_and_queue_deploy(
             }
         )
 
-    execution_arn = resolve_execution_arn(execution_name)
+    record = get_by_payment_id_internal(payment_id) or {}
+    from services.sf2_trigger_service import trigger_sf2_for_payment
+
+    execution = trigger_sf2_for_payment(record, trigger="api_deploy")
+    if execution:
+        return {
+            "payment_id": payment_id,
+            "deployment_id": execution["deploymentId"],
+            "execution_arn": execution["executionArn"],
+            "queued": True,
+        }
 
     return {
         "payment_id": payment_id,
         "deployment_id": execution_name,
-        "execution_arn": execution_arn,
+        "execution_arn": resolve_execution_arn(execution_name),
         "queued": True,
     }
 
@@ -344,29 +353,34 @@ def capture_with_deploy_payload(
                 "capture_source": source,
             },
         )
-        return get_by_order_id(razorpay_order_id) or existing
+        record = get_by_order_id(razorpay_order_id) or existing
+    else:
+        payment_id = new_payment_id()
+        item = {
+            "payment_id": payment_id,
+            "status": STATUS_CAPTURED,
+            "razorpay_order_id": razorpay_order_id,
+            "razorpay_payment_id": razorpay_payment_id,
+            "deploy_payload": deploy_json,
+            "capture_source": source,
+            "provider": "razorpay",
+            "created_at": now,
+            "updated_at": now,
+            "captured_at": now,
+        }
+        if plan_id:
+            item["plan_id"] = plan_id
+        if amount_paise is not None:
+            item["amount_paise"] = int(amount_paise)
+        if currency:
+            item["currency"] = currency
+        put_payment(item)
+        record = _normalize_record(item)
 
-    payment_id = new_payment_id()
-    item = {
-        "payment_id": payment_id,
-        "status": STATUS_CAPTURED,
-        "razorpay_order_id": razorpay_order_id,
-        "razorpay_payment_id": razorpay_payment_id,
-        "deploy_payload": deploy_json,
-        "capture_source": source,
-        "provider": "razorpay",
-        "created_at": now,
-        "updated_at": now,
-        "captured_at": now,
-    }
-    if plan_id:
-        item["plan_id"] = plan_id
-    if amount_paise is not None:
-        item["amount_paise"] = int(amount_paise)
-    if currency:
-        item["currency"] = currency
-    put_payment(item)
-    return _normalize_record(item)
+    from services.sf2_trigger_service import trigger_sf2_for_payment
+
+    trigger_sf2_for_payment(record, trigger=source)
+    return record
 
 
 def mark_sf2_triggered(

@@ -33,6 +33,9 @@ services:
       - uvx awslabs.aws-documentation-mcp-server@latest
       - --outputTransport
       - streamableHttp
+      - --stateful
+      - --sessionTimeout
+      - "3600000"
       - --port
       - "8000"
       - --streamableHttpPath

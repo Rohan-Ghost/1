@@ -1,0 +1,14 @@
+{
+  "eventName": "MODIFY",
+  "dynamodb": {
+    "NewImage": {
+      "payment_id": { "S": "pay_999930e3533e" },
+      "status": { "S": "captured" },
+      "razorpay_payment_id": { "S": "pay_TNdiCfkV6CPSDF" },
+      "razorpay_order_id": { "S": "order_TNdi0yuFuben9P" },
+      "deploy_payload": {
+        "S": "{\"source\":\"api_deploy\",\"payment\":{\"razorpayPaymentId\":\"pay_TNdiCfkV6CPSDF\"}}"
+      }
+    }
+  }
+}

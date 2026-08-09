@@ -1,0 +1,13 @@
+{
+  "DynamoDBStreamParameters": {
+    "BatchSize": 1,
+    "MaximumBatchingWindowInSeconds": 0
+  },
+  "FilterCriteria": {
+    "Filters": [
+      {
+        "Pattern": "{\"eventName\":[\"INSERT\",\"MODIFY\"]}"
+      }
+    ]
+  }
+}

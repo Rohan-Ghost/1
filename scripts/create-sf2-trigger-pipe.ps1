@@ -64,7 +64,7 @@ if (-not $pipeExists) {
         --source $streamArn `
         --source-parameters $sourceParams `
         --target $LambdaArn `
-        --target-parameters "LambdaFunctionParameters={InvocationType=FIRE_AND_FORGET}" `
+        --target-parameters "LambdaFunctionParameters={InvocationType=REQUEST_RESPONSE}" `
         --desired-state RUNNING `
         --log-configuration "CloudwatchLogsLogDestination={LogGroupArn=arn:aws:logs:us-east-1:${AccountId}:log-group:/aws/vendedlogs/pipes/sf2-trigger-pipe},Level=INFO"
 } else {
@@ -74,7 +74,7 @@ if (-not $pipeExists) {
         --source $streamArn `
         --source-parameters $sourceParams `
         --target $LambdaArn `
-        --target-parameters "LambdaFunctionParameters={InvocationType=FIRE_AND_FORGET}" `
+        --target-parameters "LambdaFunctionParameters={InvocationType=REQUEST_RESPONSE}" `
         --desired-state RUNNING
 }
 

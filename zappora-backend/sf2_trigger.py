@@ -9,46 +9,13 @@ from typing import Any, Dict, List, Optional
 
 from boto3.dynamodb.types import TypeDeserializer
 
-from services.payment_store import link_deployment
-from services.step_functions_service import start_production_deployment
+from services.sf2_trigger_service import trigger_sf2_for_payment
 
 _DESERIALIZER = TypeDeserializer()
 
 
 def _deserialize_stream_image(image: Dict[str, Any]) -> Dict[str, Any]:
     return {key: _DESERIALIZER.deserialize(value) for key, value in image.items()}
-
-
-def _parse_deploy_payload(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    raw = record.get("deploy_payload")
-    if not raw:
-        return None
-    if isinstance(raw, dict):
-        return raw
-    try:
-        parsed = json.loads(raw)
-        return parsed if isinstance(parsed, dict) else None
-    except json.JSONDecodeError:
-        return None
-
-
-def _should_start_sf2(record: Dict[str, Any]) -> bool:
-    if record.get("status") != "captured":
-        return False
-    if not record.get("deploy_payload"):
-        return False
-    if record.get("execution_arn"):
-        return False
-    if record.get("sf_triggered_at"):
-        return False
-    return True
-
-
-def _execution_name(record: Dict[str, Any]) -> str:
-    razorpay_payment_id = str(record.get("razorpay_payment_id") or "")
-    if razorpay_payment_id:
-        return f"pay-{razorpay_payment_id[-16:]}"
-    return f"pay-{str(record.get('payment_id', ''))[-16:]}"
 
 
 def _process_stream_record(stream_record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -58,26 +25,16 @@ def _process_stream_record(stream_record: Dict[str, Any]) -> Optional[Dict[str, 
         return None
 
     record = _deserialize_stream_image(new_image)
-    if not _should_start_sf2(record):
+    execution = trigger_sf2_for_payment(record, trigger="dynamodb_stream_pipe")
+    if not execution:
         return None
-
-    sf_payload = _parse_deploy_payload(record)
-    if not sf_payload:
-        return None
-
-    execution_name = _execution_name(record)
-    execution = start_production_deployment(sf_payload, execution_name=execution_name)
-
-    payment_id = record.get("payment_id")
-    if payment_id:
-        link_deployment(payment_id, execution["deploymentId"], execution["executionArn"])
 
     result = {
         "success": True,
         "deploymentId": execution["deploymentId"],
         "executionArn": execution["executionArn"],
-        "paymentId": payment_id,
-        "trigger": "dynamodb_stream_pipe",
+        "paymentId": execution.get("paymentId"),
+        "trigger": execution.get("trigger", "dynamodb_stream_pipe"),
     }
     print(json.dumps({"level": "info", "message": "SF2_PIPE_STARTED", **result}))
     return result

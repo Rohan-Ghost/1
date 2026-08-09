@@ -1,0 +1,29 @@
+---
+description: Zappora AWS account and region for all infrastructure work
+alwaysApply: true
+---
+
+# Zappora AWS Account
+
+For **all** Zappora-related AWS work (console, CLI, scripts, MCP, debugging, deployments):
+
+- **Account ID:** `386441242657`
+- **Region:** `us-east-1`
+- **CLI profile:** `zappora` (when available)
+
+## Rules
+
+- Never assume another AWS account (e.g. personal/sandbox) for Zappora resources.
+- Before checking DynamoDB, Lambda, Step Functions, EventBridge, or API Gateway, confirm the active account is `386441242657`.
+- Source of truth for resource names: `config/aws-production.json`.
+
+## Key resources
+
+| Resource | Name |
+|----------|------|
+| Payments table | `zappora-payments` |
+| Production Step Function | `sf2-production-deployment` |
+| API Lambda | `Order-Creation-Lambda` |
+| HTTP API | `umb7hbo965` |
+
+If a resource appears empty or missing, verify the signed-in AWS account first.
