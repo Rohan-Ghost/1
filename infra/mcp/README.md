@@ -32,19 +32,7 @@ $env:ZAPPORA_MCP_API_KEY = "<value from infra/mcp/gateway/.env>"
 
 2. Reload MCP in Cursor (Settings → MCP). Config is in `.cursor/mcp.json`.
 
-**Note:** `aws-documentation` uses a local `npx supergateway` bridge because the remote
-supergateway container must run in `--stateful` mode for direct Streamable HTTP from Cursor.
-Stateless mode returns HTTP 405 on SSE GET requests. After deploying with `--stateful`
-(see `docker-compose.yml`), you can switch `aws-documentation` back to a direct URL:
-
-```json
-"aws-documentation": {
-  "url": "http://18.204.55.246/aws-docs/mcp",
-  "headers": {
-    "Authorization": "Bearer ${ZAPPORA_MCP_API_KEY}"
-  }
-}
-```
+Both MCP servers connect to EC2 (`18.204.55.246`, instance `i-0094a28b426e66728`) over Streamable HTTP. The AWS docs container runs supergateway in `--stateful` mode (see `docker-compose.yml`).
 
 ## Deploy / update
 
