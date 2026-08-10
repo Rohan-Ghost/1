@@ -1065,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const name = document.getElementById('signupName').value.trim();
         const email = document.getElementById('signupEmail').value.trim();
         const password = document.getElementById('signupPassword').value;
-        window.AuthService?.signup(name, email, password)
+        window.AuthService?.signup(email, password, name)
             .then(() => showAuthToast('Check your email to complete sign up.'))
             .catch(err => showAuthToast(err?.message || 'Sign up failed.'));
         closeModal('signupModal');
