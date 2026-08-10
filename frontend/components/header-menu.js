@@ -88,15 +88,27 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
   return { open, close, toggle, position: schedulePosition };
 }
 
+/** Name and email block for account menus. */
+export function buildAccountIdentity(user) {
+  const fragment = document.createDocumentFragment();
+  const name = document.createElement('p');
+  name.className = 'zappora-header__menu-name';
+  name.textContent = user.name;
+  fragment.append(name);
+  if (user.email) {
+    const email = document.createElement('p');
+    email.className = 'zappora-header__menu-email';
+    email.textContent = user.email;
+    fragment.append(email);
+  }
+  return fragment;
+}
+
 /** Inline account links for the mobile drawer (no nested dropdown). */
 export function buildMobileAccountSection(user, logoutButton, links) {
   const section = document.createElement('div');
   section.className = 'zappora-header__mobile-account';
-
-  const identity = document.createElement('p');
-  identity.className = 'zappora-header__mobile-account-email';
-  identity.textContent = user.email || user.name;
-  section.append(identity);
+  section.append(buildAccountIdentity(user));
 
   const nav = document.createElement('nav');
   nav.setAttribute('aria-label', 'Account navigation');

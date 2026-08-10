@@ -169,12 +169,23 @@ body.zappora-deploy .zappora-header__drawer nav {
 }
 
 .zappora-header__menu p {
-  margin: 6px 8px 10px;
-  color: #675a78;
-  font: 400 0.78rem Inter, sans-serif;
+  margin: 0 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.zappora-header__menu-name {
+  margin-top: 6px;
+  margin-bottom: 2px;
+  color: #2b2039;
+  font: 600 0.87rem Poppins, Inter, sans-serif;
+}
+
+.zappora-header__menu-email {
+  margin-bottom: 10px;
+  color: #675a78;
+  font: 400 0.78rem Inter, sans-serif;
 }
 
 .zappora-header__menu a,
@@ -255,14 +266,13 @@ body.zappora-deploy .zappora-header__drawer nav {
   border-top: 1px solid rgba(71, 48, 145, 0.1);
 }
 
-.zappora-header__mobile-account-email {
-  margin: 0 0 0.5rem;
+.zappora-header__mobile-account .zappora-header__menu-name,
+.zappora-header__mobile-account .zappora-header__menu-email {
   padding: 0 12px;
-  color: #675a78;
-  font: 400 0.78rem Inter, sans-serif;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.zappora-header__mobile-account .zappora-header__menu-email {
+  margin-bottom: 0.5rem;
 }
 
 .zappora-header__mobile-account nav {

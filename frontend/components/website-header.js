@@ -1,6 +1,6 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
 import { getAccountLinks } from './dashboard-paths.js';
-import { attachAccountMenu, buildMobileAccountSection } from './header-menu.js';
+import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
 
 /** Initialise one website header instance without introducing global state. */
 export function initialiseHeader(host) {
@@ -73,9 +73,7 @@ function userMenu(user, links) {
   const menu = document.createElement('div');
   menu.className = 'zappora-header__menu';
   menu.hidden = true;
-  const identity = document.createElement('p');
-  identity.textContent = user.email || user.name;
-  menu.append(identity);
+  menu.append(buildAccountIdentity(user));
   links.forEach((item) => {
     const link = document.createElement('a');
     link.textContent = item.label;
