@@ -1,0 +1,25 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Sf2DeployQueueConsume",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes",
+        "sqs:ChangeMessageVisibility"
+      ],
+      "Resource": "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy.fifo"
+    },
+    {
+      "Sid": "Sf2DeployQueueSend",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage", "sqs:GetQueueUrl"],
+      "Resource": [
+        "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy.fifo",
+        "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy-dlq.fifo"
+      ]
+    }
+  ]
+}

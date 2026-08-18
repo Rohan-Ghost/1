@@ -1,0 +1,56 @@
+{
+  "Comment": "CloudFront cache policy for Zappora static preview and generated app assets",
+  "CachePolicy": {
+    "Name": "zappora-static-preview-cache",
+    "Comment": "Long TTL for versioned static assets; short TTL for HTML entry points",
+    "DefaultTTL": 86400,
+    "MaxTTL": 31536000,
+    "MinTTL": 0,
+    "ParametersInCacheKeyAndForwardedToOrigin": {
+      "EnableAcceptEncodingGzip": true,
+      "EnableAcceptEncodingBrotli": true,
+      "HeadersConfig": {
+        "HeaderBehavior": "none"
+      },
+      "CookiesConfig": {
+        "CookieBehavior": "none"
+      },
+      "QueryStringsConfig": {
+        "QueryStringBehavior": "whitelist",
+        "QueryStrings": {
+          "Quantity": 1,
+          "Items": ["v"]
+        }
+      }
+    }
+  },
+  "Behaviors": {
+    "staticAssets": {
+      "PathPattern": "/assets/*",
+      "CachePolicyId": "658327ea-f89d-4fab-a63d-7e88639e58f6",
+      "Comment": "Use AWS Managed-CachingOptimized for JS/CSS/images; override via create script"
+    },
+    "previewArtifacts": {
+      "PathPattern": "/preview/*",
+      "DefaultTTL": 300,
+      "MaxTTL": 3600,
+      "Comment": "Preview builds — 5 min default, bust with ?v= query param"
+    },
+    "generatedApps": {
+      "PathPattern": "/apps/*",
+      "DefaultTTL": 3600,
+      "MaxTTL": 86400,
+      "Comment": "Tenant generated app static files"
+    }
+  },
+  "OriginShield": {
+    "Enabled": true,
+    "Region": "us-east-1"
+  },
+  "ResponseHeaders": {
+    "staticAssets": "Cache-Control: public, max-age=31536000, immutable",
+    "previewHtml": "Cache-Control: public, max-age=300, stale-while-revalidate=60",
+    "apiResponses": "Cache-Control: no-store"
+  },
+  "DistributionIds": ["E3QNG00FON1BAQ", "ER5V9LFDEN3K4"]
+}

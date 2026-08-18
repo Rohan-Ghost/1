@@ -1,0 +1,131 @@
+"""
+Shared HTTP router for Zappora Lambda handlers.
+
+Domain handlers register routes; each Lambda entry point passes a service name
+and allowed route prefixes so blast radius stays bounded per function.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+Handler = Callable[[Dict[str, Any], Any], Dict[str, Any]]
+
+_ROUTES: Dict[Tuple[str, str], Handler] = {}
+
+
+def register(method: str, path: str, handler: Handler) -> None:
+    _ROUTES[(method.upper(), _normalize_path(path))] = handler
+
+
+def _cors_headers() -> Dict[str, str]:
+    return {
+        "Access-Control-Allow-Origin": os.environ.get("ALLOWED_ORIGIN", "*"),
+        "Access-Control-Allow-Headers": "Content-Type,Authorization",
+        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    }
+
+
+def response(status_code: int, body: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "statusCode": status_code,
+        "headers": {**_cors_headers(), "Content-Type": "application/json"},
+        "body": json.dumps(body),
+    }
+
+
+def parse_body(event: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        return json.loads(event.get("body") or "{}")
+    except json.JSONDecodeError as exc:
+        raise ValueError("Request body must be valid JSON.") from exc
+
+
+def method_of(event: Dict[str, Any]) -> str:
+    return (
+        event.get("httpMethod")
+        or (event.get("requestContext") or {}).get("http", {}).get("method", "")
+    ).upper()
+
+
+def _normalize_path(path: str) -> str:
+    return path.rstrip("/") or "/"
+
+
+def path_of(event: Dict[str, Any]) -> str:
+    raw = event.get("path") or event.get("rawPath") or ""
+    stage = (event.get("requestContext") or {}).get("stage")
+    if stage and raw.startswith(f"/{stage}/"):
+        raw = raw[len(stage) + 1 :]
+    return _normalize_path(raw)
+
+
+def match_route(event: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
+    """Return (method, route_key, path_param) where route_key is the registered path."""
+    method = method_of(event)
+    path = path_of(event)
+
+    deploy_match = re.match(r"^/api/v1/deploy/([^/]+)$", path)
+    if deploy_match:
+        return method, "deploy_status", deploy_match.group(1)
+
+    return method, path, None
+
+
+def dispatch(
+    event: Dict[str, Any],
+    context: Any,
+    *,
+    service: str,
+    allowed_prefixes: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    method, route_key, route_param = match_route(event)
+
+    if method == "OPTIONS":
+        return response(204, {})
+
+    if allowed_prefixes and not _route_allowed(route_key, allowed_prefixes):
+        return response(404, {"error": f"No route for {method} {route_key}"})
+
+    handler = _ROUTES.get((method, route_key))
+    if not handler:
+        return response(404, {"error": f"No route for {method} {route_key}"})
+
+    event = {**event, "_route_param": route_param, "_route_key": route_key}
+
+    start = __import__("time").perf_counter()
+    try:
+        result = handler(event, context)
+    except ValueError as exc:
+        result = response(400, {"error": str(exc)})
+    except KeyError as exc:
+        result = response(404, {"error": str(exc)})
+    except Exception as exc:
+        result = response(500, {"error": str(exc)})
+
+    from services.metrics_service import emit_request_metric
+
+    latency_ms = (__import__("time").perf_counter() - start) * 1000
+    status_code = int(result.get("statusCode", 500))
+    emit_request_metric(
+        service=service,
+        route=route_key,
+        method=method,
+        latency_ms=latency_ms,
+        status_code=status_code,
+    )
+    return result
+
+
+def _route_allowed(route_key: str, prefixes: List[str]) -> bool:
+    if route_key in prefixes:
+        return True
+    for prefix in prefixes:
+        if prefix.endswith("*") and route_key.startswith(prefix[:-1]):
+            return True
+        if route_key.startswith(prefix.rstrip("/")):
+            return True
+    return False

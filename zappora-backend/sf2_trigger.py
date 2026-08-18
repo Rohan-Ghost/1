@@ -1,5 +1,8 @@
 """
-EventBridge Pipe consumer — starts sf2 when zappora-payments has status=captured + deploy_payload.
+EventBridge Pipe / DynamoDB stream consumer.
+
+Enqueues sf2 deploy jobs to SQS instead of starting Step Functions inline,
+so payment capture stays fast and sf2 gets backpressure + DLQ protection.
 """
 
 from __future__ import annotations
@@ -9,7 +12,8 @@ from typing import Any, Dict, List, Optional
 
 from boto3.dynamodb.types import TypeDeserializer
 
-from services.sf2_trigger_service import trigger_sf2_for_payment
+from services.sf2_trigger_service import should_start_sf2, trigger_sf2_for_payment
+from services.sqs_service import enqueue_sf2_deploy
 
 _DESERIALIZER = TypeDeserializer()
 
@@ -25,6 +29,29 @@ def _process_stream_record(stream_record: Dict[str, Any]) -> Optional[Dict[str, 
         return None
 
     record = _deserialize_stream_image(new_image)
+    if not should_start_sf2(record):
+        return None
+
+    payment_id = record.get("payment_id")
+    razorpay_payment_id = str(record.get("razorpay_payment_id") or "")
+
+    queued = enqueue_sf2_deploy(
+        payment_id=payment_id,
+        razorpay_payment_id=razorpay_payment_id,
+        trigger="dynamodb_stream_pipe",
+    )
+    if queued.get("queued"):
+        result = {
+            "success": True,
+            "paymentId": payment_id,
+            "trigger": "dynamodb_stream_pipe",
+            "sqs": True,
+            "messageId": queued.get("message_id"),
+            "duplicate": queued.get("duplicate", False),
+        }
+        print(json.dumps({"level": "info", "message": "SF2_PIPE_ENQUEUED", **result}))
+        return result
+
     execution = trigger_sf2_for_payment(record, trigger="dynamodb_stream_pipe")
     if not execution:
         return None

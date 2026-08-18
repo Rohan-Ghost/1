@@ -18,8 +18,8 @@ if (Test-Path "C:\Users\paygh\AppData\Local\Python\bin\python.exe") {
 }
 
 & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
-Copy-Item -Recurse -Force (Join-Path $Backend "api"), (Join-Path $Backend "services") -Destination $Package
-Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "sf2_trigger.py") -Destination $Package
+Copy-Item -Recurse -Force (Join-Path $Backend "api"), (Join-Path $Backend "services"), (Join-Path $Backend "agents"), (Join-Path $Backend "handlers") -Destination $Package
+Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
 
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
 Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force

@@ -201,6 +201,49 @@ def get_by_payment_id_internal(payment_id: str) -> Optional[Dict[str, Any]]:
     return _normalize_record(item) if item else None
 
 
+def _queue_sf2_deploy(
+    payment_id: str,
+    razorpay_payment_id: str,
+    deploy_payload: Dict[str, Any],
+    trigger: str,
+) -> Dict[str, Any]:
+    """Enqueue sf2 job via SQS; fall back to direct trigger when queue is not configured."""
+    from services.sqs_service import enqueue_sf2_deploy
+
+    queued = enqueue_sf2_deploy(
+        payment_id=payment_id,
+        razorpay_payment_id=razorpay_payment_id,
+        trigger=trigger,
+        deploy_payload=deploy_payload,
+    )
+    if queued.get("queued"):
+        execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
+        return {
+            "queued": True,
+            "deployment_id": execution_name,
+            "execution_arn": resolve_execution_arn(execution_name),
+            "sqs_message_id": queued.get("message_id"),
+            "duplicate": queued.get("duplicate", False),
+        }
+
+    from services.sf2_trigger_service import trigger_sf2_for_payment
+
+    record = get_by_payment_id_internal(payment_id) or {}
+    execution = trigger_sf2_for_payment(record, trigger=trigger)
+    if execution:
+        return {
+            "queued": True,
+            "deployment_id": execution["deploymentId"],
+            "execution_arn": execution["executionArn"],
+        }
+    execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
+    return {
+        "queued": True,
+        "deployment_id": execution_name,
+        "execution_arn": resolve_execution_arn(execution_name),
+    }
+
+
 def confirm_and_queue_deploy(
     razorpay_order_id: str,
     razorpay_payment_id: str,
@@ -263,23 +306,13 @@ def confirm_and_queue_deploy(
             }
         )
 
-    record = get_by_payment_id_internal(payment_id) or {}
-    from services.sf2_trigger_service import trigger_sf2_for_payment
-
-    execution = trigger_sf2_for_payment(record, trigger="api_deploy")
-    if execution:
-        return {
-            "payment_id": payment_id,
-            "deployment_id": execution["deploymentId"],
-            "execution_arn": execution["executionArn"],
-            "queued": True,
-        }
-
+    queued = _queue_sf2_deploy(payment_id, razorpay_payment_id, deploy_payload, trigger="api_deploy")
     return {
         "payment_id": payment_id,
-        "deployment_id": execution_name,
-        "execution_arn": resolve_execution_arn(execution_name),
+        "deployment_id": queued["deployment_id"],
+        "execution_arn": queued["execution_arn"],
         "queued": True,
+        "duplicate": queued.get("duplicate", False),
     }
 
 
@@ -377,9 +410,12 @@ def capture_with_deploy_payload(
         put_payment(item)
         record = _normalize_record(item)
 
-    from services.sf2_trigger_service import trigger_sf2_for_payment
-
-    trigger_sf2_for_payment(record, trigger=source)
+    _queue_sf2_deploy(
+        record["payment_id"],
+        razorpay_payment_id,
+        deploy_payload,
+        trigger=source,
+    )
     return record
 
 

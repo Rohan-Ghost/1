@@ -1,0 +1,7 @@
+{
+  "Environment": "production",
+  "Service": "zappora",
+  "TenantTier": "platform",
+  "Project": "zappora-saas",
+  "ManagedBy": "scripts/apply-cost-tags.ps1"
+}
