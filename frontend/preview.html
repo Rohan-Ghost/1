@@ -154,12 +154,6 @@
         <div class="ide-url-bar" id="preview-url">Connecting pipeline...</div>
         <div id="preview-updated" class="text-[10px] text-gray-500 hidden sm:block">Ready</div>
 
-        <div class="ide-mode-group" role="tablist" aria-label="Preview mode">
-            <button type="button" class="ide-mode-btn" id="mode-site" data-preview-mode="site" role="tab">Marketing Site</button>
-            <button type="button" class="ide-mode-btn active" id="mode-app" data-preview-mode="app" role="tab">App Login &amp; Dashboard</button>
-        </div>
-        <div class="ide-sep"></div>
-
         <div class="ide-device-group" id="preview-device-group">
             <button class="ide-device-btn" id="dev-mobile" onclick="setPreviewWidth('mobile')" title="Mobile View">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
@@ -189,15 +183,10 @@
         </button>
     </div>
 
-    <div id="preview-workspace" class="mode-app">
+    <div id="preview-workspace">
     <div class="preview-stage" id="preview-site-stage">
         <div class="preview-container" id="preview-container">
             <div class="iframe-wrapper">
-
-                <div class="preview-site-notice" id="preview-site-notice" hidden>
-                    <span>Login &amp; dashboard in the AI site are visual only. Use <strong>App Login &amp; Dashboard</strong> for the working demo.</span>
-                    <button type="button" onclick="setPreviewMode('app')">Open App Dashboard</button>
-                </div>
 
                 <!-- Spinner loader (used during polling/loading) -->
                 <div id="terminal-loader" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
@@ -253,16 +242,11 @@
             </div>
         </div>
     </div>
-
-    <div class="app-shell-mount" id="preview-app-shell-mount" hidden></div>
     </div><!-- /preview-workspace -->
 
 </div><!-- /workspace -->
 
 <script src="config/aws-production.js"></script>
-<script src="preview/preview-mock-data.js"></script>
-<script src="preview/preview-runtime.js"></script>
-<script src="preview/preview-app-shell.js"></script>
 <script>
     const API_STATUS_BASE  = (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
         ? window.ZapporaAWSConfig.getPreviewStatusUrl()
@@ -271,72 +255,44 @@
     const POLL_INTERVAL_MS  = 5000;
 
     let activePollInterval = null;
-    let previewAppShell = null;
-    let previewMode = storageGet('zappora_preview_mode') || 'app';
+    let lastOriginalPreviewUrl = '';
 
-    function setPreviewMode(mode) {
-        previewMode = mode === 'site' ? 'site' : 'app';
-        storageSet('zappora_preview_mode', previewMode);
-
-        const workspace = document.getElementById('preview-workspace');
-        workspace?.classList.toggle('mode-app', previewMode === 'app');
-        workspace?.classList.toggle('mode-site', previewMode === 'site');
-
-        document.getElementById('mode-app')?.classList.toggle('active', previewMode === 'app');
-        document.getElementById('mode-site')?.classList.toggle('active', previewMode === 'site');
-
-        const siteNotice = document.getElementById('preview-site-notice');
-        const deviceGroup = document.getElementById('preview-device-group');
-        const shellMount = document.getElementById('preview-app-shell-mount');
-
-        if (previewMode === 'app') {
-            if (siteNotice) siteNotice.hidden = true;
-            if (deviceGroup) deviceGroup.style.display = 'none';
-            if (shellMount) {
-                shellMount.hidden = false;
-                previewAppShell?.show();
-            }
-        } else {
-            if (siteNotice) siteNotice.hidden = false;
-            if (deviceGroup) deviceGroup.style.display = '';
-            if (shellMount) {
-                shellMount.hidden = true;
-                previewAppShell?.hide();
-            }
-        }
+    function inferPreviewCategory(prompt) {
+        const lower = String(prompt || '').toLowerCase();
+        if (lower.includes('salon') || lower.includes('spa') || lower.includes('beauty')) return 'Beauty & Wellness';
+        if (lower.includes('hvac') || lower.includes('labour') || lower.includes('technician')) return 'Field Services';
+        if (lower.includes('restaurant') || lower.includes('food')) return 'Food & Beverage';
+        if (lower.includes('gym') || lower.includes('fitness')) return 'Fitness';
+        return 'Business Services';
     }
 
-    function initPreviewRuntime() {
-        if (!window.ZapporaPreviewRuntime) return null;
-        const state = window.ZapporaPreviewRuntime.loadState();
+    function buildProxiedPreviewUrl(previewUrl) {
+        const proxyBase = window.ZapporaAWSConfig?.getPreviewProxyUrl?.();
+        if (!proxyBase) return previewUrl;
+
+        const appName = localStorage.getItem('zappora_app_name') || '';
+        const prompt = localStorage.getItem('zappora_app_prompt') || '';
+        const params = new URLSearchParams({
+            url: previewUrl,
+            appName,
+            prompt,
+            color: localStorage.getItem('zappora_app_color') || '#8a3293',
+            jobId: storageGet('zappora_job_id') || '',
+            category: inferPreviewCategory(prompt),
+        });
+        return `${proxyBase}?${params.toString()}`;
+    }
+
+    function initPreviewChrome(previewUrl) {
         const goLiveBar = document.getElementById('preview-go-live-bar');
         const goLiveTitle = document.getElementById('preview-go-live-title');
-        const appName = localStorage.getItem('zappora_app_name') || state.business?.name || 'Your app';
+        const appName = localStorage.getItem('zappora_app_name') || 'Your app';
 
         if (goLiveTitle) {
             goLiveTitle.textContent = `${appName} is ready — make it production with Zappora`;
         }
-        if (goLiveBar) goLiveBar.hidden = previewMode !== 'site';
-
-        if (window.ZapporaPreviewAppShell) {
-            previewAppShell = window.ZapporaPreviewAppShell.mount('#preview-app-shell-mount');
-            previewAppShell?.show();
-        }
-
-        setPreviewMode(previewMode);
-        return state;
-    }
-
-    function bridgePreviewIframe() {
-        const iframe = document.getElementById('zp-preview-frame');
-        if (!iframe?.contentWindow || !window.ZapporaPreviewRuntime) return;
-        const state = window.ZapporaPreviewRuntime.loadState();
-        iframe.contentWindow.postMessage({
-            protocol: window.ZapporaPreviewRuntime.PROTOCOL,
-            type: 'runtime.ready',
-            business: state.business,
-            previewMode: true,
-        }, '*');
+        if (goLiveBar) goLiveBar.hidden = false;
+        if (previewUrl) lastOriginalPreviewUrl = previewUrl;
     }
 
     /* ─────────────────────────────────────────────
@@ -464,22 +420,29 @@
         if (!iframe || !previewUrl) return;
 
         setIframeError(false);
-        setTerminalLoader(true, "Rendering Viewport Canvas", "Mapping structure assets...");
+        setTerminalLoader(true, "Rendering Viewport Canvas", "Wiring login and dashboard...");
         iframe.classList.add('opacity-0');
         if (urlLabel) urlLabel.textContent = previewUrl;
 
-        const cacheBust = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+        const proxiedUrl = buildProxiedPreviewUrl(previewUrl);
+        const cacheBust = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
 
         iframe.onload = () => {
             setTerminalLoader(false);
             iframe.classList.remove('opacity-0');
             storageSet('zappora_preview_url', previewUrl);
-            initPreviewRuntime();
-            bridgePreviewIframe();
+            initPreviewChrome(previewUrl);
             const updatedEl = document.getElementById('preview-updated');
             if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
         };
 
+        iframe.onerror = () => {
+            if (iframe.dataset.fallbackApplied === '1') return;
+            iframe.dataset.fallbackApplied = '1';
+            iframe.src = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+        };
+
+        iframe.dataset.fallbackApplied = '0';
         iframe.src = cacheBust;
     }
 
@@ -585,8 +548,8 @@
        TOOLBAR ACTIONS
     ───────────────────────────────────────────── */
     function openPreviewNewTab() {
-        const src = document.getElementById('zp-preview-frame').src;
-        if (src) window.open(src, '_blank');
+        const src = lastOriginalPreviewUrl || storageGet('zappora_preview_url');
+        if (src) window.open(buildProxiedPreviewUrl(src), '_blank');
     }
 
     function copyPreviewUrl() {
@@ -628,11 +591,7 @@
             }
         });
 
-        document.querySelectorAll('[data-preview-mode]').forEach((button) => {
-            button.addEventListener('click', () => setPreviewMode(button.dataset.previewMode));
-        });
-
-        const appName = localStorage.getItem('zappora_app_name'); // identity key — intentionally localStorage
+        const appName = localStorage.getItem('zappora_app_name');
         if (appName) document.getElementById('workspace-title').textContent = `${appName} — Preview Workspace`;
 
         const savedJobId   = storageGet('zappora_job_id');
@@ -643,7 +602,6 @@
         } else if (savedPreview) {
             setStatus("LIVE");
             loadPreviewFrame(savedPreview);
-            initPreviewRuntime();
         } else {
             // FIX: show a proper screen with a Back button instead of a dead spinner
             showNoContext();

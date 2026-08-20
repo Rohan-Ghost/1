@@ -25,17 +25,32 @@
     }
   }
 
+  function resolveRole(email, state) {
+    const normalized = String(email || '').toLowerCase().trim();
+    const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
+    if (matched) return matched.role;
+
+    if (/^(admin|owner|manager)@/.test(normalized) || normalized.includes('@admin.')) {
+      return 'owner';
+    }
+    if (/^staff@/.test(normalized)) {
+      return 'staff';
+    }
+    return 'customer';
+  }
+
   function buildConfigFromStorage() {
-    const businessConfig = safeParse(readStorage('zappora_business_config'));
+    const inline = global.__ZAPPORA_PREVIEW_CONFIG__ || {};
+    const businessConfig = safeParse(readStorage('zappora_business_config')) || inline.businessConfiguration;
     return {
-      appName: readStorage('zappora_app_name') || businessConfig?.businessName,
-      prompt: readStorage('zappora_app_prompt') || '',
-      color: readStorage('zappora_app_color') || '#8a3293',
-      jobId: readStorage('zappora_job_id') || readStorage('zappora_preview_url') || '',
-      previewUrl: readStorage('zappora_preview_url') || '',
+      appName: inline.appName || readStorage('zappora_app_name') || businessConfig?.businessName,
+      prompt: inline.prompt || readStorage('zappora_app_prompt') || '',
+      color: inline.color || readStorage('zappora_app_color') || '#8a3293',
+      jobId: inline.jobId || readStorage('zappora_job_id') || readStorage('zappora_preview_url') || '',
+      previewUrl: inline.previewUrl || readStorage('zappora_preview_url') || '',
       businessConfiguration: businessConfig || {
-        businessName: readStorage('zappora_app_name') || 'My Business',
-        businessCategory: global.ZapporaPreviewMockData?.inferCategory(readStorage('zappora_app_prompt')),
+        businessName: inline.appName || readStorage('zappora_app_name') || 'My Business',
+        businessCategory: global.ZapporaPreviewMockData?.inferCategory(inline.prompt || readStorage('zappora_app_prompt')),
       },
     };
   }
@@ -67,19 +82,22 @@
       throw new Error('Use password "demo" for preview login.');
     }
 
-    const matched = state.users.find(
-      (item) => item.email.toLowerCase() === String(email || '').toLowerCase()
-    );
-    const user = matched || {
-      id: 'demo-user',
-      role: 'owner',
-      email: String(email || 'owner@demo.app'),
-      name: String(email || 'owner@demo.app').split('@')[0] || 'Demo Owner',
-      password: 'demo',
+    const normalized = String(email || '').toLowerCase().trim();
+    const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
+    const role = resolveRole(normalized, state);
+    const displayName = matched?.name
+      || normalized.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+      || 'User';
+
+    const user = {
+      id: matched?.id || `user-${normalized}`,
+      role,
+      email: normalized,
+      name: displayName,
     };
 
     state.auth = {
-      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      user,
       token: `mock-${user.id}`,
     };
     persistState(state);

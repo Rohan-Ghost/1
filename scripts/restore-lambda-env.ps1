@@ -8,6 +8,7 @@ $AwsConfig = Get-Content (Join-Path $Root "config\aws-production.json") -Raw | C
 
 $vars = @{
     ALLOWED_ORIGIN = "https://zappora.co"
+    ZAPPORA_FRONTEND_URL = "https://zappora.co"
     METRICS_NAMESPACE = "Zappora/API"
     PAYMENTS_TABLE = $AwsConfig.dynamodb.paymentsTable
     DEPLOYMENTS_TABLE = $AwsConfig.dynamodb.deploymentsTable

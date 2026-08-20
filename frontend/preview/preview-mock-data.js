@@ -140,6 +140,13 @@
     }));
   }
 
+  function slugify(name) {
+    return String(name || 'mybusiness')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '')
+      .slice(0, 16) || 'mybusiness';
+  }
+
   function buildDataset(config) {
     const appName = config.appName || config.businessConfiguration?.businessName || 'My Business';
     const prompt = config.prompt || '';
@@ -165,8 +172,15 @@
         currency: 'INR',
       },
       users: [
-        { id: 'owner-1', role: 'owner', email: 'owner@demo.app', name: 'Demo Owner', password: 'demo' },
-        { id: 'staff-1', role: 'staff', email: 'staff@demo.app', name: staff[0]?.name || 'Staff Member', password: 'demo' },
+        { id: 'owner-1', role: 'owner', email: `admin@${slugify(appName)}.in`, name: 'Business Admin', password: 'demo' },
+        { id: 'staff-1', role: 'staff', email: `staff@${slugify(appName)}.in`, name: staff[0]?.name || 'Staff Member', password: 'demo' },
+        ...customers.slice(0, 2).map((customer, index) => ({
+          id: `customer-user-${index + 1}`,
+          role: 'customer',
+          email: `${customer.name.toLowerCase().replace(/\s+/g, '.')}@customer.in`,
+          name: customer.name,
+          password: 'demo',
+        })),
       ],
       services,
       staff,

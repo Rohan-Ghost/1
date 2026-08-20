@@ -45,6 +45,7 @@ $routeMap = @{
     "POST /webhooks/razorpay" = $billingInt
     "POST /api/v1/billing/trial" = $billingInt
     "POST /api/v1/billing/contact-sales" = $billingInt
+    "GET /api/v1/preview/proxy" = $previewInt
     "POST /api/v1/preview" = $previewInt
     "POST /api/v1/preview/generate" = $previewInt
     "POST /api/v1/onboarding" = $deployInt

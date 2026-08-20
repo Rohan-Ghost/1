@@ -81,6 +81,9 @@
     getPreviewGenerateUrl() {
       return `${this.getPreviewApiBase()}/generate`;
     },
+    getPreviewProxyUrl() {
+      return `${this.getDeployApiBase()}/preview/proxy`;
+    },
   });
 
   if (!global.ZAPPORA_API_URL) {
