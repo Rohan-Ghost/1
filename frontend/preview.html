@@ -132,19 +132,6 @@
         }
         .ide-action-btn:hover { background: #21262d; color: #c9d1d9; border-color: #30363d; }
         .ide-action-btn.danger:hover { background: #3d1010; color: #f85149; border-color: #6e1a1a; }
-        .ide-auth-group {
-            display: flex; align-items: center; gap: 6px; flex-shrink: 0;
-        }
-        .ide-auth-btn {
-            height: 32px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 600;
-            cursor: pointer; border: 1px solid #30363d; background: #21262d; color: #e6edf3;
-            transition: background 0.15s, border-color 0.15s;
-        }
-        .ide-auth-btn:hover { background: #30363d; border-color: #484f58; }
-        .ide-auth-btn--primary {
-            border-color: #7c3aed; background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff;
-        }
-        .ide-auth-btn--primary:hover { filter: brightness(1.08); }
         #preview-bridge-warning {
             display: none; flex-shrink: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
             color: #fbbf24; background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.25);
@@ -185,12 +172,7 @@
             </button>
         </div>
         <div class="ide-sep"></div>
-        <div class="ide-auth-group" id="preview-auth-group" aria-label="Preview app actions">
-            <button type="button" class="ide-auth-btn" onclick="sendPreviewAction('login')" title="Sign in to preview app">Log in</button>
-            <button type="button" class="ide-auth-btn ide-auth-btn--primary" onclick="sendPreviewAction('dashboard')" title="Open preview dashboard">Dashboard</button>
-        </div>
         <span id="preview-bridge-warning" title="Preview runtime not detected — try Force Hot Reload">Runtime offline</span>
-        <div class="ide-sep"></div>
         <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         </button>
@@ -273,7 +255,9 @@
 
 <script src="config/aws-production.js"></script>
 <script>
-    const API_STATUS_BASE  = (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
+    const API_STATUS_BASE  = (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getUnifiedPreviewStatusUrl)
+        ? window.ZapporaAWSConfig.getUnifiedPreviewStatusUrl()
+        : (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
         ? window.ZapporaAWSConfig.getPreviewStatusUrl()
         : 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
     const MAX_POLL_ATTEMPTS = 60;
@@ -292,7 +276,6 @@
     }
 
     const PREVIEW_PROXY_FALLBACK = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/proxy';
-    let previewBridgeReady = false;
 
     function buildProxiedPreviewUrl(previewUrl) {
         if (!previewUrl || String(previewUrl).includes('/api/v1/preview/proxy')) return previewUrl;
@@ -470,22 +453,9 @@
     }
 
     function setPreviewBridgeWarning(visible) {
-        previewBridgeReady = !visible;
         const el = document.getElementById('preview-bridge-warning');
         if (el) el.classList.toggle('is-visible', Boolean(visible));
     }
-
-    function sendPreviewAction(action) {
-        const iframe = document.getElementById('zp-preview-frame');
-        if (!iframe?.contentWindow) return;
-        iframe.contentWindow.postMessage({
-            protocol: 'zappora-preview',
-            type: 'parent.action',
-            action,
-        }, '*');
-        if (!previewBridgeReady) refreshPreview();
-    }
-    window.sendPreviewAction = sendPreviewAction;
 
     function verifyPreviewBridge(iframe) {
         const isProxied = String(iframe.src || '').includes('/api/v1/preview/proxy');
@@ -574,6 +544,11 @@
                 const data       = await response.json();
                 const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
                 const status     = (actualData.status || 'pending').toLowerCase();
+                const stageLabel = actualData.stageLabel
+                    || (Array.isArray(actualData.stages)
+                        ? actualData.stages.find((s) => s.status === 'in_progress')?.label
+                        : null)
+                    || messages[attempts % messages.length];
 
                 if (status === 'completed' && actualData.previewUrl) {
                     clearInterval(activePollInterval);
@@ -590,8 +565,7 @@
                     setIframeError(true);
 
                 } else {
-                    const loadingMsg = messages[attempts % messages.length];
-                    setTerminalLoader(true, loadingMsg, `Check ${attempts} of ${MAX_POLL_ATTEMPTS}`);
+                    setTerminalLoader(true, stageLabel, `Check ${attempts} of ${MAX_POLL_ATTEMPTS}`);
                 }
             } catch (err) {
                 console.error('Polling connection glitch:', err);

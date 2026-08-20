@@ -11,7 +11,7 @@ import json
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 import boto3
 from botocore.exceptions import ClientError
@@ -28,7 +28,7 @@ def _sanitize_execution_name(value: str) -> str:
     return cleaned or f"deploy-{uuid.uuid4().hex[:12]}"
 
 
-def start_preview_pipeline(payload: Dict[str, Any], execution_name: Optional[str] = None) -> Dict[str, Any]:
+def start_preview_pipeline(payload: Union[Dict[str, Any], List[Any]], execution_name: Optional[str] = None) -> Dict[str, Any]:
     name = _sanitize_execution_name(execution_name or f"preview-{uuid.uuid4().hex[:12]}")
     response = _client().start_execution(
         stateMachineArn=state_machine_arn("preview"),

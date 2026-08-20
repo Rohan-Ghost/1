@@ -1,0 +1,76 @@
+{
+  "Comment": "Zappora Preview Pipeline — source of truth (deploy target: sf1-zappora-preview-pipeline-final)",
+  "StartAt": "NormalizeInput",
+  "States": {
+    "NormalizeInput": {
+      "Type": "Pass",
+      "Parameters": {
+        "messageId.$": "$[0].messageId",
+        "prompt.$": "$[0].prompt",
+        "appName.$": "$[0].appName",
+        "color.$": "$[0].color"
+      },
+      "Next": "InitializeJob"
+    },
+    "InitializeJob": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:386441242657:function:sf1-Preview-zappora-job-init-for-frontendPreview",
+      "ResultPath": "$.job",
+      "Next": "GovernanceCheck"
+    },
+    "GovernanceCheck": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:386441242657:function:zappora-governance-check",
+      "Parameters": {
+        "userId": "zappora-rohan",
+        "rawInput.$": "$.prompt"
+      },
+      "ResultPath": "$.governance",
+      "Next": "BusinessDetector"
+    },
+    "BusinessDetector": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:386441242657:function:sf1-zappora-business-detector",
+      "ResultPath": "$.business",
+      "Next": "PreviewGenerator"
+    },
+    "PreviewGenerator": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "Payload.$": "$",
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf1-zappora-static-preview-generator:$LATEST"
+      },
+      "ResultSelector": {
+        "html.$": "$.Payload.html",
+        "promptVersion.$": "$.Payload.promptVersion"
+      },
+      "ResultPath": "$.generatedPreview",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Next": "DeployPreview"
+    },
+    "DeployPreview": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:386441242657:function:sf1-zappora-preview-deployer",
+      "Parameters": {
+        "messageId.$": "$.messageId",
+        "executionId.$": "$.governance.executionId",
+        "html.$": "$.generatedPreview.html"
+      },
+      "End": true
+    }
+  }
+}
