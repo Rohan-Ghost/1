@@ -24,6 +24,7 @@ $vars = @{
     PRODUCTION_STATE_MACHINE_NAME = $AwsConfig.stepFunctions.productionDeployment
     PRODUCTION_STATE_MACHINE_ARN = $AwsConfig.stepFunctions.productionDeploymentArn
     PREVIEW_STATE_MACHINE_NAME = $AwsConfig.stepFunctions.previewPipeline
+    PREVIEW_JOBS_TABLE = "SF1-Preview-ZapporaJobs-completed-Previews"
     RAZORPAY_KEY_ID = $AwsConfig.razorpay.keyId
     SF2_DEPLOY_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/386441242657/zappora-sf2-deploy.fifo"
 }

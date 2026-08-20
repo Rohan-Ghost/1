@@ -260,6 +260,9 @@
         : (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
         ? window.ZapporaAWSConfig.getPreviewStatusUrl()
         : 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
+    const LEGACY_STATUS_BASE = (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
+        ? window.ZapporaAWSConfig.getPreviewStatusUrl()
+        : 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
     const MAX_POLL_ATTEMPTS = 60;
     const POLL_INTERVAL_MS  = 5000;
 
@@ -519,6 +522,36 @@
     /* ─────────────────────────────────────────────
        JOB POLLING
     ───────────────────────────────────────────── */
+    async function fetchJobStatus(jobId) {
+        const parsePayload = (data) => (data?.body && typeof data.body === 'string' ? JSON.parse(data.body) : data);
+        let primaryData = { status: 'pending' };
+
+        try {
+            const primary = await fetch(`${API_STATUS_BASE}?jobId=${encodeURIComponent(jobId)}`);
+            if (primary.ok) {
+                primaryData = parsePayload(await primary.json());
+                if (primaryData?.previewUrl || ['completed', 'failed', 'error'].includes(String(primaryData?.status || '').toLowerCase())) {
+                    return primaryData;
+                }
+            }
+        } catch (err) {
+            console.warn('[ZapporaPreview] Primary status poll failed:', err);
+        }
+
+        if (LEGACY_STATUS_BASE && LEGACY_STATUS_BASE !== API_STATUS_BASE) {
+            try {
+                const legacy = await fetch(`${LEGACY_STATUS_BASE}?jobId=${encodeURIComponent(jobId)}`);
+                if (legacy.ok) {
+                    return parsePayload(await legacy.json());
+                }
+            } catch (err) {
+                console.warn('[ZapporaPreview] Legacy status poll failed:', err);
+            }
+        }
+
+        return primaryData;
+    }
+
     function pollJobStatus(jobId) {
         let attempts = 0;
         const messages = [
@@ -538,11 +571,7 @@
         activePollInterval = setInterval(async () => {
             attempts++;
             try {
-                const response = await fetch(`${API_STATUS_BASE}?jobId=${jobId}`);
-                if (!response.ok) return;
-
-                const data       = await response.json();
-                const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
+                const actualData = await fetchJobStatus(jobId);
                 const status     = (actualData.status || 'pending').toLowerCase();
                 const stageLabel = actualData.stageLabel
                     || (Array.isArray(actualData.stages)
