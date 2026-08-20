@@ -1,13 +1,35 @@
 /**
- * Zappora Preview Runtime — shared mock behavior engine.
- * Unique UI stays AI-generated; this layer powers working login, dashboard,
- * bookings, and plans with session-scoped simulated data.
+ * Zappora Preview Runtime SDK — Layer 2 behavior engine.
+ * Unique UI stays AI-generated (Layer 1); this supplies mock API contracts,
+ * session state, and events. Like Stripe Elements for preview apps.
+ *
+ * @module ZapporaPreviewRuntime
  */
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'zappora_preview_runtime_state';
   const PROTOCOL = 'zappora-preview';
+  const SDK_VERSION = '3.0.0';
+  const DEFAULT_PASSWORD = 'demo';
+
+  /** @typedef {'owner'|'admin'|'staff'|'customer'} UserRole */
+  /** @typedef {{ id: string, role: UserRole, email: string, name: string }} PreviewUser */
+  /** @typedef {{ authenticated: boolean, user: PreviewUser|null, business: object, subscription: object|null }} Session */
+  /** @typedef {{ id: string, customer: string, serviceName: string, start: string, status: string, amount: number }} Booking */
+  /** @typedef {{ id: string, name: string, price: number, durationMin?: number }} Service */
+  /** @typedef {{ id: string, name: string, price: number, period: string, features: string[] }} Plan */
+
+  class PreviewRuntimeError extends Error {
+  /**
+   * @param {string} code
+   * @param {string} message
+   */
+    constructor(code, message) {
+      super(message);
+      this.name = 'PreviewRuntimeError';
+      this.code = code;
+    }
+  }
 
   function safeParse(raw) {
     try {
@@ -25,18 +47,11 @@
     }
   }
 
-  function resolveRole(email, state) {
-    const normalized = String(email || '').toLowerCase().trim();
-    const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
-    if (matched) return matched.role;
-
-    if (/^(admin|owner|manager)@/.test(normalized) || normalized.includes('@admin.')) {
-      return 'owner';
-    }
-    if (/^staff@/.test(normalized)) {
-      return 'staff';
-    }
-    return 'customer';
+  function resolveSessionKey(config) {
+    const appName = config.appName || config.businessConfiguration?.businessName || 'default';
+    const jobId = config.jobId || config.previewUrl || '';
+    const seed = global.ZapporaPreviewMockData?.hashString(`${appName}|${jobId}`) || 0;
+    return `zappora_preview_runtime_state_${seed}`;
   }
 
   function buildConfigFromStorage() {
@@ -55,8 +70,16 @@
     };
   }
 
+  let storageKey = 'zappora_preview_runtime_state';
+
+  function refreshStorageKey() {
+    storageKey = resolveSessionKey(buildConfigFromStorage());
+    return storageKey;
+  }
+
   function loadState() {
-    const saved = safeParse(sessionStorage.getItem(STORAGE_KEY));
+    refreshStorageKey();
+    const saved = safeParse(sessionStorage.getItem(storageKey));
     if (saved?.business?.name) return saved;
     const dataset = global.ZapporaPreviewMockData.buildDataset(buildConfigFromStorage());
     persistState(dataset);
@@ -64,25 +87,57 @@
   }
 
   function persistState(state) {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    sessionStorage.setItem(storageKey, JSON.stringify(state));
     return state;
   }
 
   function emit(type, detail) {
-    const event = new CustomEvent('zappora-preview-runtime', { detail: { type, ...detail } });
-    global.dispatchEvent(event);
+    const payload = { type, ...detail };
+    global.dispatchEvent(new CustomEvent('zappora-preview-runtime', { detail: payload }));
     if (global.parent && global.parent !== global) {
-      global.parent.postMessage({ protocol: PROTOCOL, type, ...detail }, '*');
+      global.parent.postMessage({ protocol: PROTOCOL, ...payload }, '*');
     }
+  }
+
+  function resolveRole(email, state) {
+    const normalized = String(email || '').toLowerCase().trim();
+    const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
+    if (matched) return matched.role;
+    if (/^(admin|owner|manager)@/.test(normalized) || normalized.includes('@admin.')) return 'owner';
+    if (/^staff@/.test(normalized)) return 'staff';
+    return 'customer';
+  }
+
+  function requireAuth() {
+    const session = getSession();
+    if (!session.authenticated) {
+      throw new PreviewRuntimeError('AUTH_REQUIRED', 'Sign in required.');
+    }
+    return session.user;
+  }
+
+  /** @returns {Session} */
+  function getSession() {
+    const state = loadState();
+    return {
+      authenticated: Boolean(state.auth?.user),
+      user: state.auth?.user || null,
+      business: state.business,
+      subscription: state.subscription,
+    };
   }
 
   function login(email, password) {
     const state = loadState();
-    if (String(password || '') !== 'demo') {
-      throw new Error('Use password "demo" for preview login.');
+    if (String(password || '') !== DEFAULT_PASSWORD) {
+      throw new PreviewRuntimeError('INVALID_CREDENTIALS', `Use password "${DEFAULT_PASSWORD}" for preview login.`);
     }
 
     const normalized = String(email || '').toLowerCase().trim();
+    if (!normalized.includes('@')) {
+      throw new PreviewRuntimeError('INVALID_EMAIL', 'Enter a valid email address.');
+    }
+
     const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
     const role = resolveRole(normalized, state);
     const displayName = matched?.name
@@ -96,12 +151,9 @@
       name: displayName,
     };
 
-    state.auth = {
-      user,
-      token: `mock-${user.id}`,
-    };
+    state.auth = { user, token: `mock-${user.id}` };
     persistState(state);
-    emit('auth.login', { user: state.auth.user });
+    emit('auth.login', { user });
     return state.auth;
   }
 
@@ -113,16 +165,7 @@
     return state;
   }
 
-  function getSession() {
-    const state = loadState();
-    return {
-      authenticated: Boolean(state.auth?.user),
-      user: state.auth?.user || null,
-      business: state.business,
-      subscription: state.subscription,
-    };
-  }
-
+  /** @returns {object} */
   function getDashboard() {
     const state = loadState();
     return {
@@ -132,10 +175,31 @@
     };
   }
 
+  function getStats() {
+    const dash = getDashboard();
+    return {
+      todayBookings: dash.todayBookings,
+      pendingBookings: dash.pendingBookings,
+      activeCustomers: dash.activeCustomers,
+      monthlyRevenue: dash.monthlyRevenue,
+    };
+  }
+
+  function getRecentBookings(limit = 6) {
+    return listBookings().slice(0, limit);
+  }
+
+  /** @returns {Booking[]} */
   function listBookings() {
     return loadState().bookings.slice().sort((a, b) => new Date(a.start) - new Date(b.start));
   }
 
+  /** @param {string} bookingId @returns {Booking|undefined} */
+  function getBooking(bookingId) {
+    return loadState().bookings.find((item) => item.id === bookingId);
+  }
+
+  /** @returns {Service[]} */
   function listServices() {
     return loadState().services;
   }
@@ -144,23 +208,28 @@
     return loadState().staff;
   }
 
+  /** @returns {Plan[]} */
   function listPlans() {
     return loadState().plans;
   }
 
-  function createBooking({ serviceId, staffId, customerName, start }) {
+  /**
+   * @param {{ serviceId?: string, staffId?: string, customerName?: string, start?: string }} input
+   * @returns {Booking}
+   */
+  function createBooking(input = {}) {
     const state = loadState();
-    const service = state.services.find((item) => item.id === serviceId) || state.services[0];
-    if (!service) throw new Error('No services available for booking.');
+    const service = state.services.find((item) => item.id === input.serviceId) || state.services[0];
+    if (!service) throw new PreviewRuntimeError('NO_SERVICES', 'No services available for booking.');
 
     const booking = {
       id: `book-${Date.now()}`,
-      customer: customerName || 'Walk-in Customer',
+      customer: input.customerName || 'Walk-in Customer',
       customerId: `cust-new-${Date.now()}`,
       serviceId: service.id,
       serviceName: service.name,
-      staffId: staffId || state.staff[0]?.id,
-      start: start || new Date(Date.now() + 86400000).toISOString(),
+      staffId: input.staffId || state.staff[0]?.id,
+      start: input.start || new Date(Date.now() + 86400000).toISOString(),
       status: 'confirmed',
       amount: service.price,
     };
@@ -178,10 +247,26 @@
     return booking;
   }
 
+  /** @param {string} bookingId @returns {Booking} */
+  function cancelBooking(bookingId) {
+    const state = loadState();
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking) throw new PreviewRuntimeError('BOOKING_NOT_FOUND', 'Booking not found.');
+    const wasConfirmed = booking.status === 'confirmed';
+    booking.status = 'cancelled';
+    if (wasConfirmed) {
+      state.dashboard.todayBookings = Math.max(0, state.dashboard.todayBookings - 1);
+    }
+    persistState(state);
+    emit('booking.cancelled', { booking });
+    return booking;
+  }
+
+  /** @param {string} planId */
   function selectPlan(planId) {
     const state = loadState();
     const plan = state.plans.find((item) => item.id === planId);
-    if (!plan) throw new Error('Plan not found.');
+    if (!plan) throw new PreviewRuntimeError('PLAN_NOT_FOUND', 'Plan not found.');
 
     state.subscription = {
       planId: plan.id,
@@ -196,7 +281,7 @@
     return state.subscription;
   }
 
-  function mockPayment({ amount, method }) {
+  function mockPayment({ amount, method } = {}) {
     const state = loadState();
     const payment = {
       id: `pay-${Date.now()}`,
@@ -211,7 +296,7 @@
   }
 
   function reset() {
-    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(storageKey);
     return loadState();
   }
 
@@ -222,13 +307,17 @@
     const actions = {
       'session.get': () => getSession(),
       'dashboard.get': () => getDashboard(),
+      'dashboard.stats': () => getStats(),
+      'dashboard.recentBookings': () => getRecentBookings(data.limit),
       'bookings.list': () => listBookings(),
+      'bookings.get': () => getBooking(data.bookingId),
       'services.list': () => listServices(),
       'staff.list': () => listStaff(),
       'plans.list': () => listPlans(),
       'auth.login': () => login(data.email, data.password),
       'auth.logout': () => logout(),
       'booking.create': () => createBooking(data),
+      'booking.cancel': () => cancelBooking(data.bookingId),
       'plan.select': () => selectPlan(data.planId),
       'payment.mock': () => mockPayment(data),
       'runtime.reset': () => reset(),
@@ -239,7 +328,7 @@
 
     try {
       const result = handler();
-      if (event.source && event.source.postMessage) {
+      if (event.source?.postMessage) {
         event.source.postMessage(
           { protocol: PROTOCOL, type: 'response', requestId: data.requestId, ok: true, result },
           event.origin || '*'
@@ -247,7 +336,7 @@
       }
       return result;
     } catch (error) {
-      if (event.source && event.source.postMessage) {
+      if (event.source?.postMessage) {
         event.source.postMessage(
           {
             protocol: PROTOCOL,
@@ -255,6 +344,7 @@
             requestId: data.requestId,
             ok: false,
             error: error.message || 'Preview runtime error',
+            code: error.code || 'RUNTIME_ERROR',
           },
           event.origin || '*'
         );
@@ -271,19 +361,39 @@
 
   installMessageBridge();
 
+  const auth = { login, logout, getSession, requireAuth };
+  const bookings = { list: listBookings, get: getBooking, create: createBooking, cancel: cancelBooking };
+  const plans = { list: listPlans, select: selectPlan };
+  const dashboard = { get: getDashboard, getStats, getRecentBookings };
+  const services = { list: listServices };
+  const staff = { list: listStaff };
+  const payments = { mock: mockPayment };
+
   global.ZapporaPreviewRuntime = {
     PROTOCOL,
+    VERSION: SDK_VERSION,
+    PreviewRuntimeError,
     loadState,
     reset,
+    auth,
+    bookings,
+    plans,
+    dashboard,
+    services,
+    staff,
+    payments,
+    // Backward-compatible flat API
     getSession,
+    login,
+    logout,
     getDashboard,
     listBookings,
+    getBooking,
     listServices,
     listStaff,
     listPlans,
-    login,
-    logout,
     createBooking,
+    cancelBooking,
     selectPlan,
     mockPayment,
     handleMessage,

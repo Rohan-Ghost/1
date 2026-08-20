@@ -1,9 +1,14 @@
 /**
- * Generates unique per-business mock fixtures from prompt context.
- * Not a fixed category template — data is seeded from app name + prompt.
+ * Session-scoped mock fixtures seeded from app name + prompt.
+ * Not a visible template — data varies per business while API contracts stay stable.
  */
 (function (global) {
   'use strict';
+
+  const FIRST_NAMES = ['Rahul', 'Priya', 'Amit', 'Neha', 'Karan', 'Divya', 'Sanjay', 'Ananya', 'Ishaan', 'Pooja', 'Arjun', 'Meera'];
+  const LAST_NAMES = ['Sharma', 'Patel', 'Iyer', 'Gupta', 'Reddy', 'Nair', 'Singh', 'Das', 'Kapoor', 'Menon'];
+  const SERVICE_VERBS = ['Premium', 'Express', 'Signature', 'Classic', 'Elite', 'Essential', 'Pro', 'Custom'];
+  const SERVICE_NOUNS = ['Session', 'Consultation', 'Package', 'Service', 'Experience', 'Plan', 'Visit', 'Care'];
 
   function hashString(value) {
     let hash = 2166136261;
@@ -32,74 +37,54 @@
     return 'Business Services';
   }
 
-  function servicesForCategory(category, seed) {
-    const catalog = {
-      'Beauty & Wellness': [
-        { id: 'svc-1', name: 'Hair Styling', durationMin: 45, price: 599 },
-        { id: 'svc-2', name: 'Spa Therapy', durationMin: 60, price: 1299 },
-        { id: 'svc-3', name: 'Manicure', durationMin: 30, price: 399 },
-      ],
-      'Food & Beverage': [
-        { id: 'svc-1', name: 'Table Reservation', durationMin: 90, price: 0 },
-        { id: 'svc-2', name: 'Chef Tasting Menu', durationMin: 120, price: 2499 },
-        { id: 'svc-3', name: 'Private Dining', durationMin: 150, price: 4999 },
-      ],
-      Fitness: [
-        { id: 'svc-1', name: 'Personal Training', durationMin: 60, price: 999 },
-        { id: 'svc-2', name: 'Group Class', durationMin: 45, price: 399 },
-        { id: 'svc-3', name: 'Nutrition Consult', durationMin: 30, price: 699 },
-      ],
-      Healthcare: [
-        { id: 'svc-1', name: 'General Consultation', durationMin: 30, price: 799 },
-        { id: 'svc-2', name: 'Follow-up Visit', durationMin: 20, price: 499 },
-        { id: 'svc-3', name: 'Health Checkup', durationMin: 45, price: 1499 },
-      ],
-      Education: [
-        { id: 'svc-1', name: '1:1 Coaching Session', durationMin: 60, price: 1499 },
-        { id: 'svc-2', name: 'Group Workshop', durationMin: 90, price: 799 },
-        { id: 'svc-3', name: 'Assessment Call', durationMin: 30, price: 0 },
-      ],
-      Retail: [
-        { id: 'svc-1', name: 'In-store Styling', durationMin: 30, price: 0 },
-        { id: 'svc-2', name: 'Personal Shopping', durationMin: 60, price: 499 },
-        { id: 'svc-3', name: 'VIP Fitting', durationMin: 45, price: 299 },
-      ],
-      'Business Services': [
-        { id: 'svc-1', name: 'Discovery Call', durationMin: 30, price: 0 },
-        { id: 'svc-2', name: 'Strategy Session', durationMin: 60, price: 1999 },
-        { id: 'svc-3', name: 'Implementation Review', durationMin: 45, price: 1499 },
-      ],
-      'Field Services': [
-        { id: 'svc-1', name: 'AC Installation', durationMin: 120, price: 2499 },
-        { id: 'svc-2', name: 'Duct Cleaning', durationMin: 90, price: 1799 },
-        { id: 'svc-3', name: 'Emergency Repair', durationMin: 60, price: 999 },
-      ],
-    };
+  function extractPromptKeywords(prompt) {
+    const stop = new Set(['a', 'an', 'the', 'for', 'and', 'with', 'my', 'our', 'app', 'business', 'website', 'online', 'platform']);
+    return String(prompt || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 2 && !stop.has(word))
+      .slice(0, 6);
+  }
 
-    const base = catalog[category] || catalog['Business Services'];
-    const suffix = seed % 97;
-    return base.map((item, index) => ({
-      ...item,
-      id: `svc-${index + 1}-${suffix}`,
-      price: item.price + (suffix % 7) * 50,
-    }));
+  function buildServiceName(seed, index, keywords) {
+    if (keywords.length) {
+      const keyword = keywords[(seed + index) % keywords.length];
+      const label = keyword.charAt(0).toUpperCase() + keyword.slice(1);
+      return `${seededPick(SERVICE_VERBS, seed, index)} ${label}`;
+    }
+    return `${seededPick(SERVICE_VERBS, seed, index)} ${seededPick(SERVICE_NOUNS, seed, index + 3)}`;
+  }
+
+  function buildServices(prompt, category, seed) {
+    const keywords = extractPromptKeywords(prompt);
+    const basePrice = 399 + (seed % 7) * 100;
+    const durations = [30, 45, 60, 90];
+
+    return [0, 1, 2].map((index) => {
+      const name = buildServiceName(seed, index, keywords);
+      const price = basePrice + index * (250 + (seed % 5) * 50);
+      return {
+        id: `svc-${index + 1}-${seed % 1000}`,
+        name: category === 'Fitness' && index === 0 ? 'Personal Training' : name,
+        durationMin: durations[(seed + index) % durations.length],
+        price: Math.round(price / 50) * 50,
+      };
+    });
   }
 
   function staffForServices(services, seed) {
-    const names = ['Aisha', 'Rohan', 'Meera', 'Arjun', 'Sneha', 'Vikram', 'Kavya', 'Dev'];
     return services.slice(0, 2).map((service, index) => ({
       id: `staff-${index + 1}`,
-      name: seededPick(names, seed, index + 3),
+      name: `${seededPick(FIRST_NAMES, seed, index + 3)} ${seededPick(LAST_NAMES, seed, index + 7)}`,
       services: [service.id],
     }));
   }
 
   function customersForBusiness(appName, seed) {
-    const first = ['Rahul', 'Priya', 'Amit', 'Neha', 'Karan', 'Divya', 'Sanjay', 'Ananya'];
-    const last = ['Sharma', 'Patel', 'Iyer', 'Gupta', 'Reddy', 'Nair', 'Singh', 'Das'];
     return Array.from({ length: 4 }, (_, index) => ({
       id: `cust-${index + 1}`,
-      name: `${seededPick(first, seed, index)} ${seededPick(last, seed, index + 5)}`,
+      name: `${seededPick(FIRST_NAMES, seed, index)} ${seededPick(LAST_NAMES, seed, index + 5)}`,
       phone: `+91 98${String(10000000 + ((seed + index * 131) % 89999999)).slice(0, 8)}`,
     }));
   }
@@ -118,7 +103,7 @@
         serviceId: service.id,
         serviceName: service.name,
         start: start.toISOString(),
-        status: index === 0 ? 'confirmed' : 'pending',
+        status: index === 0 ? 'confirmed' : index === 1 ? 'pending' : 'confirmed',
         amount: service.price,
       };
     });
@@ -152,14 +137,13 @@
     const prompt = config.prompt || '';
     const color = config.color || '#8a3293';
     const category = config.businessConfiguration?.businessCategory || inferCategory(prompt);
-    const seed = hashString(`${appName}|${prompt}|${category}`);
+    const seed = hashString(`${appName}|${prompt}`);
 
-    const services = servicesForCategory(category, seed);
+    const services = buildServices(prompt, category, seed);
     const staff = staffForServices(services, seed);
     const customers = customersForBusiness(appName, seed);
     const bookings = buildBookings(services, customers, seed);
     const plans = buildPlans(category, seed);
-
     const revenue = bookings.reduce((sum, item) => sum + (item.amount || 0), 0);
 
     return {
@@ -170,6 +154,7 @@
         color,
         timezone: 'Asia/Kolkata',
         currency: 'INR',
+        locale: 'en-IN',
       },
       users: [
         { id: 'owner-1', role: 'owner', email: `admin@${slugify(appName)}.in`, name: 'Business Admin', password: 'demo' },
@@ -203,6 +188,7 @@
       meta: {
         seededAt: new Date().toISOString(),
         previewMode: true,
+        seed,
         source: 'zappora-preview-runtime',
       },
     };
@@ -212,5 +198,6 @@
     buildDataset,
     inferCategory,
     hashString,
+    extractPromptKeywords,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

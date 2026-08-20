@@ -67,9 +67,9 @@ def inject_preview_runtime(
         f"{INJECTION_MARKER}\n"
         f'<base href="{base_href}">\n'
         f"<script>window.__ZAPPORA_PREVIEW_CONFIG__ = {config_payload};</script>\n"
-        f'<script src="{assets_base}/preview/preview-mock-data.js?v=2"></script>\n'
-        f'<script src="{assets_base}/preview/preview-runtime.js?v=2"></script>\n'
-        f'<script src="{assets_base}/preview/preview-site-bridge.js?v=2"></script>\n'
+        f'<script src="{assets_base}/preview/preview-mock-data.js?v=3"></script>\n'
+        f'<script src="{assets_base}/preview/preview-runtime.js?v=3"></script>\n'
+        f'<script src="{assets_base}/preview/preview-site-bridge.js?v=3"></script>\n'
     )
 
     if re.search(r"</head>", page_html, flags=re.IGNORECASE):
