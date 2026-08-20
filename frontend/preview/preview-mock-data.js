@@ -22,6 +22,7 @@
 
   function inferCategory(prompt) {
     const lower = String(prompt || '').toLowerCase();
+    if (lower.includes('hvac') || lower.includes('labour') || lower.includes('labor') || lower.includes('technician')) return 'Field Services';
     if (lower.includes('restaurant') || lower.includes('food') || lower.includes('cafe')) return 'Food & Beverage';
     if (lower.includes('salon') || lower.includes('spa') || lower.includes('beauty')) return 'Beauty & Wellness';
     if (lower.includes('clinic') || lower.includes('health') || lower.includes('doctor')) return 'Healthcare';
@@ -67,6 +68,11 @@
         { id: 'svc-1', name: 'Discovery Call', durationMin: 30, price: 0 },
         { id: 'svc-2', name: 'Strategy Session', durationMin: 60, price: 1999 },
         { id: 'svc-3', name: 'Implementation Review', durationMin: 45, price: 1499 },
+      ],
+      'Field Services': [
+        { id: 'svc-1', name: 'AC Installation', durationMin: 120, price: 2499 },
+        { id: 'svc-2', name: 'Duct Cleaning', durationMin: 90, price: 1799 },
+        { id: 'svc-3', name: 'Emergency Repair', durationMin: 60, price: 999 },
       ],
     };
 
