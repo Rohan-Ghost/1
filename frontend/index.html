@@ -469,6 +469,17 @@ function showAuthToast(msg) {
 function openModal(id)  { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
 function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow = 'auto';   }
 
+function inferPreviewCategory(prompt) {
+    const lower = String(prompt || '').toLowerCase();
+    if (lower.includes('restaurant') || lower.includes('food')) return 'Food & Beverage';
+    if (lower.includes('salon') || lower.includes('spa')) return 'Beauty & Wellness';
+    if (lower.includes('clinic') || lower.includes('health')) return 'Healthcare';
+    if (lower.includes('gym') || lower.includes('fitness')) return 'Fitness';
+    if (lower.includes('retail') || lower.includes('store')) return 'Retail';
+    if (lower.includes('coach') || lower.includes('tutor') || lower.includes('education')) return 'Education';
+    return 'Business Services';
+}
+
 async function zapporaGenerate() {
     const auth = window.AuthService;
     if (!auth?.isAuthenticated?.()) { openModal('loginModal'); showAuthToast('Please log in or sign up to generate an app.'); return; }
@@ -513,6 +524,12 @@ async function zapporaGenerate() {
         }
         if (actualData.businessConfiguration) {
             localStorage.setItem('zappora_business_config', JSON.stringify(actualData.businessConfiguration));
+        } else {
+            localStorage.setItem('zappora_business_config', JSON.stringify({
+                businessName: appName,
+                businessCategory: inferPreviewCategory(prompt),
+                market: 'SMB',
+            }));
         }
         if (actualData.deploymentSettings) {
             localStorage.setItem('zappora_deployment_settings', JSON.stringify(actualData.deploymentSettings));

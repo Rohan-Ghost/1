@@ -74,6 +74,7 @@
             position: relative;
             overflow: hidden;
             background: #0d1117;
+            padding-bottom: 72px;
         }
         .iframe-wrapper iframe {
             display: block;
@@ -133,6 +134,7 @@
         .ide-action-btn.danger:hover { background: #3d1010; color: #f85149; border-color: #6e1a1a; }
     </style>
     <link rel="stylesheet" href="components/app-header.css">
+    <link rel="stylesheet" href="preview/preview-console.css">
 </head>
 <body>
 
@@ -174,13 +176,14 @@
         <button class="ide-action-btn" onclick="fullscreenPreview()" title="Fullscreen">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
-        <button class="ide-action-btn" onclick="deployPreview()" title="Deploy">🚀</button>
+        <button class="ide-go-live-btn" onclick="deployPreview()" title="Make this app live">Make it live</button>
         <div class="ide-sep"></div>
         <button class="ide-action-btn danger" onclick="exitWorkspace()" title="Exit Workspace">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
     </div>
 
+    <div id="preview-workspace">
     <div class="preview-stage">
         <div class="preview-container" id="preview-container">
             <div class="iframe-wrapper">
@@ -228,13 +231,27 @@
                 <iframe id="zp-preview-frame" src="" loading="eager"
                     sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
                     class="opacity-0"></iframe>
+
+                <div class="preview-go-live-bar" id="preview-go-live-bar" hidden>
+                    <div class="preview-go-live-bar__copy">
+                        <p class="preview-go-live-bar__eyebrow">Ready for production</p>
+                        <p class="preview-go-live-bar__title" id="preview-go-live-title">Your app preview is live — deploy with Zappora</p>
+                    </div>
+                    <button type="button" class="preview-go-live-bar__btn" onclick="deployPreview()">Go live &amp; pay</button>
+                </div>
             </div>
         </div>
     </div>
 
+    <div class="preview-console-mount" id="preview-console-mount" hidden></div>
+    </div><!-- /preview-workspace -->
+
 </div><!-- /workspace -->
 
 <script src="config/aws-production.js"></script>
+<script src="preview/preview-mock-data.js"></script>
+<script src="preview/preview-runtime.js"></script>
+<script src="preview/preview-console.js"></script>
 <script>
     const API_STATUS_BASE  = (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewStatusUrl)
         ? window.ZapporaAWSConfig.getPreviewStatusUrl()
@@ -243,6 +260,39 @@
     const POLL_INTERVAL_MS  = 5000;
 
     let activePollInterval = null;
+    let previewConsole = null;
+
+    function initPreviewRuntime() {
+        if (!window.ZapporaPreviewRuntime) return null;
+        const state = window.ZapporaPreviewRuntime.loadState();
+        const mount = document.getElementById('preview-console-mount');
+        const goLiveBar = document.getElementById('preview-go-live-bar');
+        const goLiveTitle = document.getElementById('preview-go-live-title');
+        const appName = localStorage.getItem('zappora_app_name') || state.business?.name || 'Your app';
+
+        if (goLiveTitle) {
+            goLiveTitle.textContent = `${appName} is ready — make it production with Zappora`;
+        }
+        if (goLiveBar) goLiveBar.hidden = false;
+        if (mount && window.ZapporaPreviewConsole) {
+            mount.hidden = false;
+            previewConsole = window.ZapporaPreviewConsole.mount('#preview-console-mount');
+            previewConsole?.show();
+        }
+        return state;
+    }
+
+    function bridgePreviewIframe() {
+        const iframe = document.getElementById('zp-preview-frame');
+        if (!iframe?.contentWindow || !window.ZapporaPreviewRuntime) return;
+        const state = window.ZapporaPreviewRuntime.loadState();
+        iframe.contentWindow.postMessage({
+            protocol: window.ZapporaPreviewRuntime.PROTOCOL,
+            type: 'runtime.ready',
+            business: state.business,
+            previewMode: true,
+        }, '*');
+    }
 
     /* ─────────────────────────────────────────────
        STORAGE HELPERS
@@ -325,34 +375,39 @@
        DEPLOY
     ───────────────────────────────────────────── */
     function deployPreview() {
+        const previewUrl = storageGet("zappora_preview_url");
+        const appName = localStorage.getItem('zappora_app_name');
+        const prompt = localStorage.getItem('zappora_app_prompt');
+        const color = localStorage.getItem('zappora_app_color');
+        const runtimeState = window.ZapporaPreviewRuntime?.loadState?.() || null;
 
-    const previewUrl = storageGet("zappora_preview_url");
-    const appName = localStorage.getItem('zappora_app_name');
-    const prompt = localStorage.getItem('zappora_app_prompt');
-    const color = localStorage.getItem('zappora_app_color');
-
-    if (!previewUrl) {
-        alert("No Preview Found");
-        return;
-    }
-
-    sessionStorage.setItem("deployment_preview", previewUrl);
-    sessionStorage.setItem("zappora_deployment_context", JSON.stringify({
-        previewUrl,
-        appName,
-        prompt,
-        color,
-        generatedCode: {
-            source: 'preview-workspace',
-            status: 'generated'
-        },
-        deploymentSettings: {
-            source: 'preview-workspace'
+        if (!previewUrl) {
+            alert("No Preview Found");
+            return;
         }
-    }));
 
-    window.location.href = "deploy/deploy.html";
-}
+        sessionStorage.setItem("deployment_preview", previewUrl);
+        sessionStorage.setItem("zappora_deployment_context", JSON.stringify({
+            previewUrl,
+            appName,
+            prompt,
+            color,
+            previewRuntime: runtimeState ? {
+                subscription: runtimeState.subscription,
+                business: runtimeState.business,
+                bookingsCount: runtimeState.bookings?.length || 0,
+            } : null,
+            generatedCode: {
+                source: 'preview-workspace',
+                status: 'generated'
+            },
+            deploymentSettings: {
+                source: 'preview-workspace'
+            }
+        }));
+
+        window.location.href = "deploy/deploy.html?from=preview&intent=checkout";
+    }
 
     /* ─────────────────────────────────────────────
        LOAD IFRAME
@@ -373,6 +428,8 @@
             setTerminalLoader(false);
             iframe.classList.remove('opacity-0');
             storageSet('zappora_preview_url', previewUrl);
+            initPreviewRuntime();
+            bridgePreviewIframe();
             const updatedEl = document.getElementById('preview-updated');
             if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
         };
@@ -536,6 +593,7 @@
         } else if (savedPreview) {
             setStatus("LIVE");
             loadPreviewFrame(savedPreview);
+            initPreviewRuntime();
         } else {
             // FIX: show a proper screen with a Back button instead of a dead spinner
             showNoContext();

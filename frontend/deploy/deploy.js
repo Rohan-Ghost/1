@@ -74,6 +74,37 @@
         document.getElementById('mobile-menu-btn')?.setAttribute('aria-expanded', 'false');
       });
     });
+
+    handlePreviewDeepLink();
+  }
+
+  function handlePreviewDeepLink() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') !== 'preview') return;
+
+    const context = window.ZapporaDeployment?.getPreviewContext?.();
+    if (!context?.previewUrl) return;
+
+    const planId = params.get('plan') || 'launch_monthly';
+    const platform = params.get('platform') || 'web';
+    const plan = window.ZapporaPricingAPI?.getPlanById?.(planId);
+
+    if (params.get('intent') === 'checkout') {
+      const pricingRoot = document.getElementById('pricing-root');
+      if (pricingRoot) {
+        pricingRoot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    const tryOpenOnboarding = () => {
+      if (!window.ZapporaOnboarding || !plan) return false;
+      window.ZapporaOnboarding.open(plan, platform);
+      return true;
+    };
+
+    if (!tryOpenOnboarding()) {
+      window.setTimeout(tryOpenOnboarding, 400);
+    }
   }
 
   if (document.readyState === 'loading') {

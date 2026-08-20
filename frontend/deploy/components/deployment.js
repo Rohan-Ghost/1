@@ -48,6 +48,7 @@
       jobId: jobId || '',
       previewCapturedAt: new Date().toISOString(),
       selectedTemplate: storedContext?.selectedTemplate || selectedTemplate || inferTemplate(prompt),
+      previewRuntime: storedContext?.previewRuntime || safeJsonParse(readStorage('zappora_preview_runtime_state')),
       businessConfiguration: storedContext?.businessConfiguration || businessConfig || inferBusinessConfiguration(prompt, appName),
       generatedCode: storedContext?.generatedCode || generatedCode || {
         source: 'preview-pipeline',
