@@ -432,18 +432,31 @@
             iframe.classList.remove('opacity-0');
             storageSet('zappora_preview_url', previewUrl);
             initPreviewChrome(previewUrl);
+            verifyPreviewBridge(iframe);
             const updatedEl = document.getElementById('preview-updated');
             if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
         };
 
-        iframe.onerror = () => {
-            if (iframe.dataset.fallbackApplied === '1') return;
-            iframe.dataset.fallbackApplied = '1';
-            iframe.src = previewUrl + (previewUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
-        };
-
         iframe.dataset.fallbackApplied = '0';
         iframe.src = cacheBust;
+    }
+
+    function verifyPreviewBridge(iframe) {
+        const isProxied = String(iframe.src || '').includes('/api/v1/preview/proxy');
+        if (!isProxied) {
+            console.warn('[ZapporaPreview] Preview loaded without proxy — login/dashboard may not work.');
+            return;
+        }
+        const timeout = setTimeout(() => {
+            console.warn('[ZapporaPreview] Bridge did not report ready within 8s.');
+        }, 8000);
+        const onMessage = (event) => {
+            if (event?.data?.type === 'bridge.ready') {
+                clearTimeout(timeout);
+                window.removeEventListener('message', onMessage);
+            }
+        };
+        window.addEventListener('message', onMessage);
     }
 
     /* ─────────────────────────────────────────────
