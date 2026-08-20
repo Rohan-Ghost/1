@@ -9,7 +9,7 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '3.0.0';
+  const BRIDGE_VERSION = '3.1.0';
 
   const RT = () => global.ZapporaPreviewRuntime;
 
@@ -82,15 +82,20 @@
     style.id = STYLE_ID;
     style.textContent = `
       #${FALLBACK_ID} {
-        position: fixed; top: 14px; right: 14px; z-index: 2147482000;
-        display: flex; gap: 8px; align-items: center;
-        font-family: system-ui, sans-serif;
+        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2147482000;
+        display: flex; gap: 8px; align-items: center; padding: 6px;
+        background: rgba(17,24,39,.92); border: 1px solid rgba(255,255,255,.12);
+        border-radius: 999px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+        backdrop-filter: blur(12px); font-family: system-ui, sans-serif;
+      }
+      #${FALLBACK_ID}::before {
+        content: 'Preview app'; font-size: 10px; font-weight: 700; letter-spacing: .06em;
+        text-transform: uppercase; color: #9ca3af; padding: 0 6px 0 10px;
       }
       #${FALLBACK_ID} button {
-        border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.95);
-        color: #111827; border-radius: 999px; padding: 8px 14px;
-        font-size: 12px; font-weight: 600; cursor: pointer;
-        box-shadow: 0 4px 16px rgba(15,23,42,.12); backdrop-filter: blur(8px);
+        border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08);
+        color: #f9fafb; border-radius: 999px; padding: 9px 16px;
+        font-size: 13px; font-weight: 600; cursor: pointer;
       }
       #${FALLBACK_ID} button[data-zp-action="dashboard"] {
         border: none; color: #fff; background: ${accent};
@@ -109,18 +114,42 @@
       .zp-close { border: none; background: #f3f4f6; width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 18px; }
       .zp-hint { margin-top: 12px; font-size: 12px; color: #6b7280; }
       .zp-error { color: #b91c1c; font-size: 12px; min-height: 18px; }
+      .zp-panel { background: #fff; border-radius: 18px; box-shadow: 0 24px 80px rgba(15,23,42,.28); color: #111827; width: min(100%, 920px); max-height: 88vh; overflow: auto; }
+      .zp-panel__head { padding: 22px 24px 12px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; gap: 12px; }
+      .zp-panel__head h2 { margin: 0; font-size: 22px; }
+      .zp-panel__body { padding: 20px 24px 24px; }
+      .zp-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+      .zp-kpi { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; }
+      .zp-kpi span { display: block; font-size: 11px; color: #6b7280; text-transform: uppercase; }
+      .zp-kpi strong { display: block; margin-top: 6px; font-size: 24px; color: #111827; }
+      .zp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .zp-table th, .zp-table td { padding: 10px 8px; border-bottom: 1px solid #f3f4f6; text-align: left; }
+      .zp-badge { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: capitalize; background: #ecfdf5; color: #047857; }
       [data-zp-bound="1"] { transition: opacity .2s; }
+      @media (max-width: 768px) { .zp-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
     `;
     document.head.appendChild(style);
   }
 
+  function isElementVisible(el) {
+    if (!el || el.closest(`#${FALLBACK_ID}`)) return false;
+    if (el.closest('[hidden], .hidden, [aria-hidden="true"]')) return false;
+    const style = global.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 4 && rect.height > 4;
+  }
+
   function hasAiAuthUi() {
     const explicit = document.querySelector('[data-zp-action="login"], [data-zp-action="dashboard"], [data-zp-action="signin"]');
-    if (explicit) return true;
+    if (explicit && isElementVisible(explicit)) return true;
 
-    const candidates = document.querySelectorAll('a, button, [role="button"]');
-    for (const el of candidates) {
-      if (el.closest(`#${FALLBACK_ID}`)) continue;
+    for (const el of document.querySelectorAll('a, button, [role="button"]')) {
+      if (!isElementVisible(el)) continue;
+      const inChrome = el.closest('header, nav, [role="banner"], [role="navigation"]');
+      const rect = el.getBoundingClientRect();
+      const inTopStrip = rect.top >= 0 && rect.top < 140;
+      if (!inChrome && !inTopStrip) continue;
       const text = `${el.textContent || ''} ${el.getAttribute('href') || ''}`.toLowerCase();
       if (/login|sign[\s-]?in|dashboard|my account|portal|admin/.test(text)) return true;
     }
@@ -309,6 +338,52 @@
     return false;
   }
 
+  function showDashboardPanel(user) {
+    document.getElementById('zp-dashboard-overlay')?.remove();
+    const runtime = RT();
+    const state = runtime.loadState();
+    const stats = runtime.dashboard.getStats();
+    const bookings = runtime.dashboard.getRecentBookings(8);
+    const isAdmin = ['owner', 'admin', 'staff'].includes(user.role);
+
+    const overlay = document.createElement('div');
+    overlay.id = 'zp-dashboard-overlay';
+    overlay.className = 'zp-overlay';
+    overlay.innerHTML = `
+      <div class="zp-panel" role="dialog" aria-modal="true">
+        <div class="zp-panel__head">
+          <div>
+            <h2>${escapeHtml(isAdmin ? 'Business dashboard' : 'My account')}</h2>
+            <p class="zp-hint" style="margin:0">${escapeHtml(user.name)} · ${escapeHtml(user.role)} · ${escapeHtml(state.business.name)}</p>
+          </div>
+          <button type="button" class="zp-close" data-zp-close>&times;</button>
+        </div>
+        <div class="zp-panel__body">
+          <div class="zp-kpis">
+            <div class="zp-kpi"><span>Today</span><strong>${stats.todayBookings}</strong></div>
+            <div class="zp-kpi"><span>Pending</span><strong>${stats.pendingBookings}</strong></div>
+            <div class="zp-kpi"><span>Customers</span><strong>${stats.activeCustomers}</strong></div>
+            <div class="zp-kpi"><span>Revenue</span><strong>${formatCurrency(stats.monthlyRevenue, state.business.currency)}</strong></div>
+          </div>
+          <h3 style="margin:0 0 12px">Recent bookings</h3>
+          <table class="zp-table">
+            <thead><tr><th>Customer</th><th>Service</th><th>When</th><th>Status</th></tr></thead>
+            <tbody>${bookings.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td><span class="zp-badge">${escapeHtml(b.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">No bookings yet.</td></tr>'}</tbody>
+          </table>
+          <p class="zp-hint">Preview data is session-scoped mock state powered by Zappora Runtime.</p>
+        </div>
+      </div>`;
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-zp-close]')) overlay.remove();
+    });
+    document.body.appendChild(overlay);
+  }
+
+  function openDashboard(user) {
+    if (!navigateToDashboardRegion()) showDashboardPanel(user);
+  }
+
   function handleAction(action, el) {
     const runtime = RT();
     if (!runtime) return;
@@ -329,16 +404,10 @@
     if (action === 'dashboard' || action === 'account' || action === 'portal') {
       const session = runtime.auth.getSession();
       if (!session.authenticated) {
-        showLoginModal((user) => {
-          if (!navigateToDashboardRegion()) {
-            global.dispatchEvent(new CustomEvent('zappora-preview-dashboard', { detail: { user } }));
-          }
-        });
+        showLoginModal((user) => openDashboard(user));
         return;
       }
-      if (!navigateToDashboardRegion()) {
-        global.dispatchEvent(new CustomEvent('zappora-preview-dashboard', { detail: { user: session.user } }));
-      }
+      openDashboard(session.user);
       return;
     }
 
@@ -449,6 +518,14 @@
 
     global.addEventListener('zappora-preview-runtime', () => {
       bindDataTargets();
+    });
+
+    global.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || data.protocol !== RT().PROTOCOL) return;
+      if (data.type === 'parent.action' && data.action) {
+        handleAction(String(data.action), null);
+      }
     });
 
     global.parent?.postMessage({
