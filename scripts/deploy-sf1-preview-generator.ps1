@@ -24,8 +24,8 @@ aws lambda update-function-code `
 
 aws lambda update-function-configuration `
     --function-name $FunctionName `
-    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://zappora.co/preview/preview-runtime-loader.js?v=3}" `
+    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://zappora.co/preview/preview-runtime-loader.js?v=4}" `
     --region $Region `
     --profile $Profile | Out-Null
 
-Write-Host "Done. SF1 PreviewGenerator deployed with Layer 1/2 split prompt v4."
+Write-Host "Done. SF1 PreviewGenerator deployed with Layer 2 hybrid shell v4."

@@ -9,9 +9,20 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '3.1.0';
+  const BRIDGE_VERSION = '4.0.0';
 
   const RT = () => global.ZapporaPreviewRuntime;
+  const Shell = () => global.ZapporaPreviewAppShell;
+
+  function openAppShell(initialView) {
+    const shell = Shell();
+    if (!shell?.open) {
+      console.warn('[ZapporaPreview] App shell not loaded.');
+      return null;
+    }
+    const config = getConfig();
+    return shell.open({ initialView, accent: config.color });
+  }
 
   function escapeHtml(value) {
     return String(value ?? '')
@@ -231,101 +242,26 @@
   }
 
   function showLoginModal(onSuccess) {
-    document.getElementById('zp-login-overlay')?.remove();
-    const config = getConfig();
-    const accent = config.color;
-    const overlay = document.createElement('div');
-    overlay.id = 'zp-login-overlay';
-    overlay.className = 'zp-overlay';
-    overlay.innerHTML = `
-      <div class="zp-modal" role="dialog" aria-modal="true">
-        <div class="zp-modal__head">
-          <div>
-            <h2>Sign in to ${escapeHtml(config.appName)}</h2>
-            <p>Preview mode — use demo credentials.</p>
-          </div>
-          <button type="button" class="zp-close" data-zp-close>&times;</button>
-        </div>
-        <div class="zp-modal__body">
-          <form class="zp-form" id="zp-login-form">
-            <label>Email<input type="email" name="email" value="${escapeHtml(defaultAdminEmail(config))}" autocomplete="username" required /></label>
-            <label>Password<input type="password" name="password" value="demo" autocomplete="current-password" required /></label>
-            <div class="zp-error" id="zp-login-error"></div>
-            <button type="submit" class="zp-btn zp-btn--primary">Sign in</button>
-          </form>
-          <p class="zp-hint">Admin: <strong>${escapeHtml(defaultAdminEmail(config))}</strong> · Password: <strong>demo</strong></p>
-        </div>
-      </div>`;
-
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest('[data-zp-close]')) overlay.remove();
-    });
-    overlay.querySelector('#zp-login-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const form = e.target;
-      const errorEl = overlay.querySelector('#zp-login-error');
-      try {
-        const auth = RT().auth.login(form.email.value.trim(), form.password.value);
-        overlay.remove();
-        bindDataTargets();
-        onSuccess?.(auth.user);
-        global.dispatchEvent(new CustomEvent('zappora-preview-auth', { detail: { user: auth.user } }));
-      } catch (error) {
-        errorEl.textContent = error.message || 'Sign in failed.';
-      }
-    });
-    document.body.appendChild(overlay);
+    const instance = openAppShell('login');
+    if (instance && onSuccess) {
+      const handler = (e) => {
+        if (e.detail?.user) {
+          global.removeEventListener('zappora-preview-auth', handler);
+          onSuccess(e.detail.user);
+        }
+      };
+      global.addEventListener('zappora-preview-auth', handler);
+    }
   }
 
   function showBookingModal() {
-    document.getElementById('zp-booking-overlay')?.remove();
     const runtime = RT();
-    const services = runtime.services.list();
-    const config = getConfig();
-    const overlay = document.createElement('div');
-    overlay.id = 'zp-booking-overlay';
-    overlay.className = 'zp-overlay';
-    overlay.innerHTML = `
-      <div class="zp-modal" role="dialog" aria-modal="true">
-        <div class="zp-modal__head">
-          <div><h2>Book at ${escapeHtml(config.appName)}</h2><p>Select a service and confirm.</p></div>
-          <button type="button" class="zp-close" data-zp-close>&times;</button>
-        </div>
-        <div class="zp-modal__body">
-          <form class="zp-form" id="zp-booking-form">
-            <label>Service
-              <select name="serviceId" required>
-                ${services.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} — ${formatCurrency(s.price)}</option>`).join('')}
-              </select>
-            </label>
-            <label>Your name<input type="text" name="customerName" placeholder="Your name" required /></label>
-            <div class="zp-error" id="zp-booking-error"></div>
-            <button type="submit" class="zp-btn zp-btn--primary">Confirm booking</button>
-          </form>
-        </div>
-      </div>`;
-
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest('[data-zp-close]')) overlay.remove();
-    });
-    overlay.querySelector('#zp-booking-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const form = e.target;
-      const errorEl = overlay.querySelector('#zp-booking-error');
-      try {
-        const session = runtime.auth.getSession();
-        const booking = runtime.bookings.create({
-          serviceId: form.serviceId.value,
-          customerName: form.customerName.value.trim() || session.user?.name,
-        });
-        overlay.remove();
-        bindDataTargets();
-        global.dispatchEvent(new CustomEvent('zappora-preview-booking', { detail: { booking } }));
-      } catch (error) {
-        errorEl.textContent = error.message || 'Booking failed.';
-      }
-    });
-    document.body.appendChild(overlay);
+    const session = runtime.auth.getSession();
+    if (!session.authenticated) {
+      showLoginModal(() => openAppShell('booking-wizard'));
+      return;
+    }
+    openAppShell('booking-wizard');
   }
 
   function navigateToDashboardRegion() {
@@ -339,45 +275,7 @@
   }
 
   function showDashboardPanel(user) {
-    document.getElementById('zp-dashboard-overlay')?.remove();
-    const runtime = RT();
-    const state = runtime.loadState();
-    const stats = runtime.dashboard.getStats();
-    const bookings = runtime.dashboard.getRecentBookings(8);
-    const isAdmin = ['owner', 'admin', 'staff'].includes(user.role);
-
-    const overlay = document.createElement('div');
-    overlay.id = 'zp-dashboard-overlay';
-    overlay.className = 'zp-overlay';
-    overlay.innerHTML = `
-      <div class="zp-panel" role="dialog" aria-modal="true">
-        <div class="zp-panel__head">
-          <div>
-            <h2>${escapeHtml(isAdmin ? 'Business dashboard' : 'My account')}</h2>
-            <p class="zp-hint" style="margin:0">${escapeHtml(user.name)} · ${escapeHtml(user.role)} · ${escapeHtml(state.business.name)}</p>
-          </div>
-          <button type="button" class="zp-close" data-zp-close>&times;</button>
-        </div>
-        <div class="zp-panel__body">
-          <div class="zp-kpis">
-            <div class="zp-kpi"><span>Today</span><strong>${stats.todayBookings}</strong></div>
-            <div class="zp-kpi"><span>Pending</span><strong>${stats.pendingBookings}</strong></div>
-            <div class="zp-kpi"><span>Customers</span><strong>${stats.activeCustomers}</strong></div>
-            <div class="zp-kpi"><span>Revenue</span><strong>${formatCurrency(stats.monthlyRevenue, state.business.currency)}</strong></div>
-          </div>
-          <h3 style="margin:0 0 12px">Recent bookings</h3>
-          <table class="zp-table">
-            <thead><tr><th>Customer</th><th>Service</th><th>When</th><th>Status</th></tr></thead>
-            <tbody>${bookings.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td><span class="zp-badge">${escapeHtml(b.status)}</span></td></tr>`).join('') || '<tr><td colspan="4">No bookings yet.</td></tr>'}</tbody>
-          </table>
-          <p class="zp-hint">Preview data is session-scoped mock state powered by Zappora Runtime.</p>
-        </div>
-      </div>`;
-
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay || e.target.closest('[data-zp-close]')) overlay.remove();
-    });
-    document.body.appendChild(overlay);
+    openAppShell(['owner', 'admin', 'staff'].includes(user.role) ? 'dashboard' : 'bookings');
   }
 
   function openDashboard(user) {
@@ -450,6 +348,33 @@
     document.querySelectorAll('[data-zp-action]').forEach(bindActionElement);
   }
 
+  function wireHashNavigation() {
+    document.querySelectorAll('a[href^="#"]').forEach((el) => {
+      if (el.dataset.zpBound === '1') return;
+      const href = el.getAttribute('href') || '';
+      if (href === '#' || href === '#!') {
+        el.dataset.zpBound = '1';
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          global.scrollTo({ top: 0, behavior: 'smooth' });
+        }, true);
+        return;
+      }
+      el.dataset.zpBound = '1';
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const targetId = href.slice(1);
+        const target = document.getElementById(targetId) || document.querySelector(`[name="${CSS.escape(targetId)}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        console.warn('[ZapporaPreview] Section not found:', targetId);
+      }, true);
+    });
+  }
+
   function wireHeuristicCtas() {
     const ctaPattern = /join now|free trial|book now|book appointment|get started|sign up|register|start trial/i;
     const authPattern = /login|sign[\s-]?in|dashboard|account|portal|admin/i;
@@ -496,6 +421,12 @@
       console.warn('[ZapporaPreview] Runtime not loaded — preview served without proxy injection.');
       return;
     }
+    if (!global.ZapporaPreviewDomainPacks) {
+      console.warn('[ZapporaPreview] Domain packs missing — using generic business semantics.');
+    }
+    if (!Shell()?.open) {
+      console.warn('[ZapporaPreview] App shell missing — falling back to basic overlays only.');
+    }
 
     const config = getConfig();
     global.__ZAPPORA_PREVIEW_CONFIG__ = { ...config, ...(global.__ZAPPORA_PREVIEW_CONFIG__ || {}) };
@@ -505,12 +436,14 @@
 
     injectFallbackAuth(config);
     wireDataZpActions();
+    wireHashNavigation();
     wireHeuristicCtas();
     bindDataTargets();
 
     const observer = new MutationObserver(() => {
       injectFallbackAuth(config);
       wireDataZpActions();
+      wireHashNavigation();
       wireHeuristicCtas();
       bindDataTargets();
     });
@@ -532,7 +465,8 @@
       protocol: RT().PROTOCOL,
       type: 'bridge.ready',
       version: BRIDGE_VERSION,
-      mode: hasAiAuthUi() ? 'invisible' : 'fallback-auth',
+      mode: hasAiAuthUi() ? 'hybrid-shell' : 'fallback-auth',
+      shell: Boolean(Shell()?.open),
     }, '*');
   }
 

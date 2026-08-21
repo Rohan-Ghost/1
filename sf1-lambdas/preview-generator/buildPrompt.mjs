@@ -55,7 +55,7 @@ CRITICAL — DO NOT GENERATE
 - Do NOT write custom authentication, booking, or dashboard JavaScript
 - Do NOT use localStorage for auth
 - Do NOT create window.Zappora or custom loginUser/showDashboard functions
-- Do NOT inject <script> blocks for app behavior — Zappora Runtime handles Layer 2
+- Do NOT inject <script> blocks for app behavior — Zappora Hybrid Runtime (Layer 2) opens a full app shell for login, dashboard, and multi-step booking + UPI
 - Do NOT duplicate a second generic admin SPA inside hidden divs
 
 ALLOWED SCRIPTS

@@ -7,7 +7,7 @@ Source-controlled Lambdas for the Zappora preview pipeline (`sf1-zappora-preview
 | Layer | Owner | Responsibility |
 |-------|--------|----------------|
 | **Layer 1** | `preview-generator` | Unique HTML/CSS/copy via Bedrock |
-| **Layer 2** | `frontend/preview/*` + proxy | Login, dashboard, bookings, mock data |
+| **Layer 2** | `frontend/preview/*` + proxy | Domain packs, app shell, login, booking wizard, dashboard, UPI mock |
 
 The generator **must not** inject inline `window.Zappora` shims. It emits `data-zp-action` / `data-zp-bind` hooks and loads `preview-runtime-loader.js`.
 

@@ -1,14 +1,12 @@
 /**
  * Drop-in loader for sf1-generated preview apps.
- * Loads mock data + runtime SDK + invisible site bridge.
- *
- * Add to generated index.html:
- * <script src="https://zappora.co/preview/preview-runtime-loader.js?v=3" defer></script>
+ * Loads domain packs, mock data, runtime SDK, app shell, and site bridge.
  */
 (function (global) {
   'use strict';
 
-  const LOADER_VERSION = '3.0.0';
+  const LOADER_VERSION = '4.0.0';
+  const ASSET_VERSION = 'v=4';
 
   const BASE = (function resolveBase() {
     const script = global.document?.currentScript;
@@ -17,6 +15,21 @@
     }
     return 'https://zappora.co/preview';
   })();
+
+  function loadStylesheet(href) {
+    return new Promise((resolve, reject) => {
+      if (global.document.querySelector(`link[href^="${href.split('?')[0]}"]`)) {
+        resolve();
+        return;
+      }
+      const tag = global.document.createElement('link');
+      tag.rel = 'stylesheet';
+      tag.href = href;
+      tag.onload = () => resolve();
+      tag.onerror = () => reject(new Error(`Failed to load ${href}`));
+      global.document.head.appendChild(tag);
+    });
+  }
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -30,15 +43,23 @@
   }
 
   async function boot() {
-    const version = 'v=3';
+    const v = ASSET_VERSION;
+    await loadStylesheet(`${BASE}/preview-shell.css?${v}`);
+
+    if (!global.ZapporaPreviewDomainPacks) {
+      await loadScript(`${BASE}/preview-domain-packs.js?${v}`);
+    }
     if (!global.ZapporaPreviewMockData) {
-      await loadScript(`${BASE}/preview-mock-data.js?${version}`);
+      await loadScript(`${BASE}/preview-mock-data.js?${v}`);
     }
     if (!global.ZapporaPreviewRuntime) {
-      await loadScript(`${BASE}/preview-runtime.js?${version}`);
+      await loadScript(`${BASE}/preview-runtime.js?${v}`);
+    }
+    if (!global.ZapporaPreviewAppShell) {
+      await loadScript(`${BASE}/preview-app-shell.js?${v}`);
     }
     if (!global.__zapporaSiteBridgeLoaded) {
-      await loadScript(`${BASE}/preview-site-bridge.js?${version}`);
+      await loadScript(`${BASE}/preview-site-bridge.js?${v}`);
       global.__zapporaSiteBridgeLoaded = true;
     }
 

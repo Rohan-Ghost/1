@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import json
 import os
 import re
@@ -18,6 +17,7 @@ ALLOWED_HOST_SUFFIXES = (
 )
 
 INJECTION_MARKER = "<!-- zappora-preview-runtime -->"
+ASSET_VERSION = "v=4"
 
 
 def _is_allowed_preview_url(url: str) -> bool:
@@ -37,12 +37,6 @@ def _assets_base() -> str:
     return os.environ.get("ZAPPORA_FRONTEND_URL", "https://zappora.co").rstrip("/")
 
 
-def _base_href(url: str) -> str:
-    if url.endswith("/"):
-        return url
-    return url.rsplit("/", 1)[0] + "/"
-
-
 def fetch_preview_html(url: str, timeout: int = 20) -> str:
     request = Request(url, headers={"User-Agent": "ZapporaPreviewProxy/1.0"})
     with urlopen(request, timeout=timeout) as response:
@@ -59,17 +53,19 @@ def inject_preview_runtime(
     if INJECTION_MARKER in page_html:
         return page_html
 
-    base_href = html.escape(_base_href(preview_url), quote=True)
     assets_base = _assets_base()
     config_payload = json.dumps({**config, "previewUrl": preview_url}, ensure_ascii=True)
+    v = ASSET_VERSION
 
     injection = (
         f"{INJECTION_MARKER}\n"
-        f'<base href="{base_href}">\n'
         f"<script>window.__ZAPPORA_PREVIEW_CONFIG__ = {config_payload};</script>\n"
-        f'<script src="{assets_base}/preview/preview-mock-data.js?v=3"></script>\n'
-        f'<script src="{assets_base}/preview/preview-runtime.js?v=3"></script>\n'
-        f'<script src="{assets_base}/preview/preview-site-bridge.js?v=3"></script>\n'
+        f'<link rel="stylesheet" href="{assets_base}/preview/preview-shell.css?{v}" />\n'
+        f'<script src="{assets_base}/preview/preview-domain-packs.js?{v}"></script>\n'
+        f'<script src="{assets_base}/preview/preview-mock-data.js?{v}"></script>\n'
+        f'<script src="{assets_base}/preview/preview-runtime.js?{v}"></script>\n'
+        f'<script src="{assets_base}/preview/preview-app-shell.js?{v}"></script>\n'
+        f'<script src="{assets_base}/preview/preview-site-bridge.js?{v}"></script>\n'
     )
 
     if re.search(r"</head>", page_html, flags=re.IGNORECASE):

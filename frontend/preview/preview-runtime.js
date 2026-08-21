@@ -9,7 +9,7 @@
   'use strict';
 
   const PROTOCOL = 'zappora-preview';
-  const SDK_VERSION = '3.0.0';
+  const SDK_VERSION = '4.0.0';
   const DEFAULT_PASSWORD = 'demo';
 
   /** @typedef {'owner'|'admin'|'staff'|'customer'} UserRole */
@@ -208,6 +208,19 @@
     return loadState().staff;
   }
 
+  function listCustomers() {
+    return loadState().customers || [];
+  }
+
+  function listNotifications() {
+    return loadState().notifications || [];
+  }
+
+  function getDomainPack() {
+    const state = loadState();
+    return global.ZapporaPreviewDomainPacks?.resolve(state.business?.category) || null;
+  }
+
   /** @returns {Plan[]} */
   function listPlans() {
     return loadState().plans;
@@ -229,13 +242,20 @@
       serviceId: service.id,
       serviceName: service.name,
       staffId: input.staffId || state.staff[0]?.id,
+      staffName: state.staff.find((s) => s.id === (input.staffId || state.staff[0]?.id))?.name || '',
       start: input.start || new Date(Date.now() + 86400000).toISOString(),
-      status: 'confirmed',
+      status: input.status || 'confirmed',
       amount: service.price,
+      paymentStatus: input.paymentStatus || (input.skipPayment ? 'pending' : 'paid'),
+      reference: input.reference || `BK-${Date.now()}`,
     };
 
     state.bookings.push(booking);
-    state.dashboard.todayBookings += 1;
+    if (booking.status === 'confirmed') {
+      state.dashboard.todayBookings += 1;
+    } else if (booking.status === 'pending') {
+      state.dashboard.pendingBookings += 1;
+    }
     state.dashboard.recentActivity.unshift({
       id: booking.id,
       label: `${booking.customer} booked ${booking.serviceName}`,
@@ -281,18 +301,42 @@
     return state.subscription;
   }
 
-  function mockPayment({ amount, method } = {}) {
+  function mockPayment({ amount, method, reference, bookingId } = {}) {
     const state = loadState();
     const payment = {
       id: `pay-${Date.now()}`,
       amount: amount || state.subscription?.price || 0,
       method: method || 'UPI',
       status: 'succeeded',
+      reference: reference || `PAY-${Date.now()}`,
+      bookingId: bookingId || null,
       previewOnly: true,
       createdAt: new Date().toISOString(),
     };
+
+    if (bookingId) {
+      const booking = state.bookings.find((item) => item.id === bookingId);
+      if (booking) {
+        const wasPending = booking.status === 'pending';
+        booking.paymentStatus = 'paid';
+        booking.status = 'confirmed';
+        if (wasPending) {
+          state.dashboard.todayBookings += 1;
+          state.dashboard.pendingBookings = Math.max(0, state.dashboard.pendingBookings - 1);
+        }
+      }
+    }
+
+    persistState(state);
     emit('payment.completed', { payment });
     return payment;
+  }
+
+  function createBookingWithPayment(input = {}) {
+    const reference = input.reference || `BK-${Date.now()}`;
+    const booking = createBooking({ ...input, reference, skipPayment: true, status: 'pending', paymentStatus: 'pending' });
+    const payment = mockPayment({ amount: booking.amount, reference, bookingId: booking.id, method: input.method || 'UPI' });
+    return { booking, payment };
   }
 
   function reset() {
@@ -313,10 +357,14 @@
       'bookings.get': () => getBooking(data.bookingId),
       'services.list': () => listServices(),
       'staff.list': () => listStaff(),
+      'customers.list': () => listCustomers(),
+      'notifications.list': () => listNotifications(),
+      'domainPack.get': () => getDomainPack(),
       'plans.list': () => listPlans(),
       'auth.login': () => login(data.email, data.password),
       'auth.logout': () => logout(),
       'booking.create': () => createBooking(data),
+      'booking.createWithPayment': () => createBookingWithPayment(data),
       'booking.cancel': () => cancelBooking(data.bookingId),
       'plan.select': () => selectPlan(data.planId),
       'payment.mock': () => mockPayment(data),
@@ -367,6 +415,9 @@
   const dashboard = { get: getDashboard, getStats, getRecentBookings };
   const services = { list: listServices };
   const staff = { list: listStaff };
+  const customers = { list: listCustomers };
+  const notifications = { list: listNotifications };
+  const domainPack = { get: getDomainPack };
   const payments = { mock: mockPayment };
 
   global.ZapporaPreviewRuntime = {
@@ -381,7 +432,11 @@
     dashboard,
     services,
     staff,
+    customers,
+    notifications,
+    domainPack,
     payments,
+    createBookingWithPayment,
     // Backward-compatible flat API
     getSession,
     login,
@@ -396,6 +451,9 @@
     cancelBooking,
     selectPlan,
     mockPayment,
+    listCustomers,
+    listNotifications,
+    getDomainPack,
     handleMessage,
     installMessageBridge,
   };
