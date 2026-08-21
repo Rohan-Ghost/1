@@ -3,7 +3,7 @@
  * Layer 1 only: unique visual design. Layer 2 behavior is injected by Zappora Runtime.
  */
 
-const PROMPT_VERSION = "4.0.0";
+const PROMPT_VERSION = "4.1.0";
 
 export function buildPreviewPrompt({ domain, appName, brandColor, userPrompt }) {
   return `You are a principal product designer and frontend engineer building a premium Indian SMB web app preview.
@@ -27,6 +27,9 @@ LAYER 1 — UNIQUE EXPERIENCE (your job)
 Create a distinctive marketing site with:
 - Hero with compelling headline and subcopy for the Indian market (use ₹ where relevant)
 - About, services/offerings, pricing, social proof, FAQ, contact, footer
+- Each major section MUST have a stable id for in-page navigation:
+  <section id="about">, <section id="services">, <section id="pricing">, <section id="faq">, <section id="contact">
+- Nav links must use matching anchors: href="#about", href="#services", href="#pricing", href="#faq", href="#contact"
 - Unique layout archetype (pick one: luxury minimal, bold startup, warm family, dark premium, editorial)
 - Typography and spacing that match the business tone
 - Realistic Indian business copy — never placeholder "Lorem ipsum"
@@ -66,7 +69,7 @@ QUALITY BAR (market-leader)
 - Every visible button must either have data-zp-action or be a plain anchor to an in-page section
 - Cohesive visual system using ${brandColor}
 - Professional imagery placeholders via CSS gradients or subtle patterns (no broken img URLs)
-- Forms in contact section may use onsubmit="return false" — runtime handles transactional flows
+- Forms in contact section: use <form data-zp-form="contact" onsubmit="return false"> with name, email, phone (optional), message fields
 
 Before output, verify: header has login + dashboard with data-zp-action, design is unique to ${appName}, no custom auth JS.`;
 }

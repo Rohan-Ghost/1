@@ -9,7 +9,17 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '4.0.0';
+  const BRIDGE_VERSION = '4.1.0';
+  const MARKETING_PANEL_ID = 'zp-marketing-panel';
+
+  const SECTION_ALIASES = {
+    faq: ['faq', 'faqs', 'questions', 'help'],
+    contact: ['contact', 'contact-us', 'get-in-touch', 'reach-us', 'support'],
+    about: ['about', 'about-us', 'story', 'who-we-are'],
+    services: ['services', 'offerings', 'what-we-offer', 'features'],
+    pricing: ['pricing', 'plans', 'membership', 'packages', 'rates'],
+    community: ['community', 'testimonials', 'reviews', 'voices'],
+  };
 
   const RT = () => global.ZapporaPreviewRuntime;
   const Shell = () => global.ZapporaPreviewAppShell;
@@ -120,6 +130,7 @@
       .zp-form { display: grid; gap: 14px; }
       .zp-form label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #374151; }
       .zp-form input, .zp-form select { border: 1px solid #d1d5db; border-radius: 10px; padding: 11px 12px; font-size: 14px; }
+      .zp-form textarea { border: 1px solid #d1d5db; border-radius: 10px; padding: 11px 12px; font-size: 14px; min-height: 96px; resize: vertical; font-family: inherit; }
       .zp-btn { border: none; border-radius: 10px; padding: 12px 16px; font-size: 14px; font-weight: 700; cursor: pointer; }
       .zp-btn--primary { background: ${accent}; color: #fff; }
       .zp-close { border: none; background: #f3f4f6; width: 36px; height: 36px; border-radius: 10px; cursor: pointer; font-size: 18px; }
@@ -136,6 +147,15 @@
       .zp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
       .zp-table th, .zp-table td { padding: 10px 8px; border-bottom: 1px solid #f3f4f6; text-align: left; }
       .zp-badge { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: capitalize; background: #ecfdf5; color: #047857; }
+      .zp-accordion { display: grid; gap: 8px; }
+      .zp-accordion details { border: 1px solid #e5e7eb; border-radius: 12px; padding: 0 14px; background: #fafafa; }
+      .zp-accordion summary { cursor: pointer; font-weight: 600; padding: 14px 0; list-style: none; }
+      .zp-accordion summary::-webkit-details-marker { display: none; }
+      .zp-accordion details[open] summary { color: ${accent}; }
+      .zp-accordion p { margin: 0 0 14px; color: #4b5563; font-size: 14px; line-height: 1.5; }
+      .zp-contact-meta { display: grid; gap: 10px; margin-bottom: 16px; font-size: 14px; color: #374151; }
+      .zp-contact-meta strong { color: #111827; }
+      .zp-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; border-radius: 12px; padding: 14px; font-size: 14px; }
       [data-zp-bound="1"] { transition: opacity .2s; }
       @media (max-width: 768px) { .zp-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
     `;
@@ -329,6 +349,235 @@
       } catch (error) {
         console.warn('[ZapporaPreview]', error.message);
       }
+      return;
+    }
+
+    if (action === 'faq') {
+      showMarketingPanel('faq');
+      return;
+    }
+
+    if (action === 'contact' || action === 'contact-submit') {
+      if (action === 'contact-submit' && el) {
+        submitContactFromForm(el.closest('form') || el);
+        return;
+      }
+      const target = findSectionTarget('contact');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      showMarketingPanel('contact');
+    }
+  }
+
+  function normalizeSectionSlug(raw) {
+    return String(raw || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  function canonicalSectionSlug(slug) {
+    const normalized = normalizeSectionSlug(slug);
+    for (const [canonical, aliases] of Object.entries(SECTION_ALIASES)) {
+      if (canonical === normalized || aliases.includes(normalized)) return canonical;
+    }
+    return normalized;
+  }
+
+  function ensureSectionAnchors() {
+    const patterns = [
+      { id: 'faq', re: /faq|frequently asked|questions/i },
+      { id: 'contact', re: /^contact|get in touch|reach us|support us/i },
+      { id: 'about', re: /^about|who we are|our story/i },
+      { id: 'services', re: /^services|what we offer|our offerings|everything you need/i },
+      { id: 'pricing', re: /^pricing|plans|membership|choose your/i },
+      { id: 'community', re: /^community|testimonials|voices|trusted by/i },
+    ];
+
+    document.querySelectorAll('section, main > article, main > div, body > div').forEach((section) => {
+      if (section.id && !section.id.startsWith('zp-')) return;
+      if (section.closest(`#${FALLBACK_ID}, #${MARKETING_PANEL_ID}, .zp-overlay`)) return;
+      const heading = section.querySelector(':scope > h1, :scope > h2, :scope > h3, h2, h3');
+      if (!heading) return;
+      const text = (heading.textContent || '').trim();
+      if (!text) return;
+      for (const def of patterns) {
+        if (document.getElementById(def.id)) continue;
+        if (def.re.test(text)) {
+          section.id = def.id;
+          if (!heading.id) heading.id = `${def.id}-heading`;
+          break;
+        }
+      }
+    });
+  }
+
+  function findSectionTarget(slug) {
+    const canonical = canonicalSectionSlug(slug);
+    const aliases = SECTION_ALIASES[canonical] || [canonical];
+
+    for (const candidate of aliases) {
+      const byId = document.getElementById(candidate)
+        || document.querySelector(`[id="${candidate}" i]`)
+        || document.querySelector(`[name="${candidate}"]`);
+      if (byId) return byId;
+    }
+
+    for (const el of document.querySelectorAll('section[id], [data-section], [id*="faq" i], [id*="contact" i]')) {
+      const id = normalizeSectionSlug(el.id || el.getAttribute('data-section') || '');
+      if (aliases.includes(id) || id.includes(canonical)) return el;
+    }
+
+    for (const heading of document.querySelectorAll('h1, h2, h3')) {
+      const text = normalizeSectionSlug(heading.textContent || '');
+      if (aliases.some((a) => text.includes(a.replace(/-/g, '')) || text === a)) {
+        return heading.closest('section, article, main, div') || heading;
+      }
+    }
+    return null;
+  }
+
+  function scrollToSection(slug) {
+    const canonical = canonicalSectionSlug(slug);
+    if (canonical === 'faq') {
+      const target = findSectionTarget('faq');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      }
+      showMarketingPanel('faq');
+      return true;
+    }
+    if (canonical === 'contact') {
+      const target = findSectionTarget('contact');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      }
+      showMarketingPanel('contact');
+      return true;
+    }
+    const target = findSectionTarget(canonical);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    }
+    return false;
+  }
+
+  function closeMarketingPanel() {
+    document.getElementById(MARKETING_PANEL_ID)?.remove();
+    global.removeEventListener('keydown', onMarketingPanelKeydown);
+  }
+
+  function onMarketingPanelKeydown(e) {
+    if (e.key === 'Escape') closeMarketingPanel();
+  }
+
+  function showMarketingPanel(type) {
+    const runtime = RT();
+    if (!runtime) return;
+    closeMarketingPanel();
+
+    const config = getConfig();
+    const state = runtime.loadState();
+    const pack = global.ZapporaPreviewDomainPacks?.resolve(
+      state.business?.category,
+      state.business?.name || config.appName
+    );
+    const marketing = pack?.marketing || { faqs: runtime.listFaqs?.() || [], contact: runtime.getContactInfo?.() || {} };
+    const business = state.business?.name || config.appName;
+
+    let body = '';
+    if (type === 'faq') {
+      const faqs = marketing.faqs?.length ? marketing.faqs : (runtime.listFaqs?.() || []);
+      body = `
+        <div class="zp-accordion">
+          ${faqs.map((item) => `
+            <details>
+              <summary>${escapeHtml(item.q)}</summary>
+              <p>${escapeHtml(item.a)}</p>
+            </details>`).join('')}
+        </div>`;
+    } else {
+      const info = marketing.contact || runtime.getContactInfo?.() || {};
+      body = `
+        <div class="zp-contact-meta">
+          <div><strong>Phone</strong><br>${escapeHtml(info.phone || '+91 98765 43210')}</div>
+          <div><strong>Email</strong><br>${escapeHtml(info.email || `hello@${slugify(business)}.in`)}</div>
+          <div><strong>Address</strong><br>${escapeHtml(info.address || 'India')}</div>
+          <div><strong>Hours</strong><br>${escapeHtml(info.hours || 'Mon–Sat · 9 AM – 6 PM')}</div>
+        </div>
+        <form class="zp-form" data-zp-form="contact">
+          <label>Your name<input type="text" name="name" required placeholder="Full name" /></label>
+          <label>Email<input type="email" name="email" required placeholder="you@email.com" /></label>
+          <label>Phone (optional)<input type="tel" name="phone" placeholder="+91" /></label>
+          <label>Message<textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
+          <div class="zp-error" data-zp-contact-error></div>
+          <button type="submit" class="zp-btn zp-btn--primary">Send message</button>
+        </form>`;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = MARKETING_PANEL_ID;
+    overlay.className = 'zp-overlay';
+    overlay.innerHTML = `
+      <div class="zp-panel" role="dialog" aria-modal="true" aria-label="${type === 'faq' ? 'FAQ' : 'Contact'}">
+        <div class="zp-panel__head">
+          <div>
+            <h2>${type === 'faq' ? 'Frequently asked questions' : `Contact ${escapeHtml(business)}`}</h2>
+            <p>${type === 'faq' ? 'Quick answers before you book.' : 'We typically reply within one business day.'}</p>
+          </div>
+          <button type="button" class="zp-close" data-zp-action="close-panel" aria-label="Close">×</button>
+        </div>
+        <div class="zp-panel__body">${body}</div>
+      </div>`;
+    document.body.appendChild(overlay);
+    global.addEventListener('keydown', onMarketingPanelKeydown);
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-zp-action="close-panel"]')) {
+        e.preventDefault();
+        closeMarketingPanel();
+      }
+    }, true);
+
+    const form = overlay.querySelector('[data-zp-form="contact"]');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitContactFromForm(form);
+      });
+    }
+  }
+
+  function collectFormContactData(form) {
+    const data = new FormData(form);
+    return {
+      name: data.get('name') || form.querySelector('[name="name"]')?.value || '',
+      email: data.get('email') || form.querySelector('[name="email"], [type="email"]')?.value || '',
+      phone: data.get('phone') || form.querySelector('[name="phone"], [type="tel"]')?.value || '',
+      message: data.get('message') || form.querySelector('[name="message"], textarea')?.value || '',
+    };
+  }
+
+  function submitContactFromForm(form) {
+    const runtime = RT();
+    if (!runtime || !form) return;
+    const payload = collectFormContactData(form);
+    const errorEl = form.querySelector('[data-zp-contact-error]') || form.querySelector('.zp-error');
+    try {
+      runtime.submitContactInquiry(payload);
+      const success = document.createElement('div');
+      success.className = 'zp-success';
+      success.textContent = 'Thanks! Your message was received. Our team will get back to you shortly.';
+      form.replaceWith(success);
+      global.parent?.postMessage({
+        protocol: runtime.PROTOCOL,
+        type: 'contact.submitted',
+        name: payload.name,
+      }, '*');
+    } catch (error) {
+      if (errorEl) errorEl.textContent = error.message || 'Could not send message.';
     }
   }
 
@@ -348,29 +597,83 @@
     document.querySelectorAll('[data-zp-action]').forEach(bindActionElement);
   }
 
+  function parseHashFromHref(href) {
+    const match = String(href || '').match(/#([^/?#]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+
+  function isMarketingNavText(text) {
+    return /\b(faq|faqs|contact|about|services|pricing|plans|community|testimonials)\b/i.test(text);
+  }
+
   function wireHashNavigation() {
-    document.querySelectorAll('a[href^="#"]').forEach((el) => {
+    document.querySelectorAll('a[href*="#"]').forEach((el) => {
       if (el.dataset.zpBound === '1') return;
       const href = el.getAttribute('href') || '';
-      if (href === '#' || href === '#!') {
-        el.dataset.zpBound = '1';
-        el.addEventListener('click', (e) => {
-          e.preventDefault();
-          global.scrollTo({ top: 0, behavior: 'smooth' });
-        }, true);
+      const hash = parseHashFromHref(href);
+      if (!hash || hash === '!' ) {
+        if (href === '#' || href.endsWith('#')) {
+          el.dataset.zpBound = '1';
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            global.scrollTo({ top: 0, behavior: 'smooth' });
+          }, true);
+        }
         return;
       }
       el.dataset.zpBound = '1';
       el.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const targetId = href.slice(1);
-        const target = document.getElementById(targetId) || document.querySelector(`[name="${CSS.escape(targetId)}"]`);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          return;
+        if (!scrollToSection(hash)) {
+          console.warn('[ZapporaPreview] Section not found:', hash);
         }
-        console.warn('[ZapporaPreview] Section not found:', targetId);
+      }, true);
+    });
+  }
+
+  function wireMarketingNav() {
+    document.querySelectorAll('a, button, [role="button"]').forEach((el) => {
+      if (el.dataset.zpBound === '1' || el.hasAttribute('data-zp-action')) return;
+      if (el.closest(`#${FALLBACK_ID}, #${MARKETING_PANEL_ID}`)) return;
+      const href = el.getAttribute('href') || '';
+      if (href && href.includes('#')) return;
+
+      const text = `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`.trim();
+      if (!isMarketingNavText(text)) return;
+
+      const lower = text.toLowerCase();
+      let section = null;
+      if (/\bfaq/.test(lower)) section = 'faq';
+      else if (/\bcontact/.test(lower)) section = 'contact';
+      else if (/\babout/.test(lower)) section = 'about';
+      else if (/\bservices|offerings|features/.test(lower)) section = 'services';
+      else if (/\bpricing|plans|membership/.test(lower)) section = 'pricing';
+      else if (/\bcommunity|testimonials|reviews/.test(lower)) section = 'community';
+      if (!section) return;
+
+      el.dataset.zpBound = '1';
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        scrollToSection(section);
+      }, true);
+    });
+  }
+
+  function wireContactForms() {
+    document.querySelectorAll('form').forEach((form) => {
+      if (form.dataset.zpBound === '1') return;
+      if (form.closest(`#${MARKETING_PANEL_ID}`)) return;
+      const isContact = form.dataset.zpForm === 'contact'
+        || form.closest('#contact, [id*="contact" i]')
+        || /contact|get in touch|send (a )?message/i.test(form.closest('section')?.querySelector('h2,h3')?.textContent || '');
+      if (!isContact) return;
+      form.dataset.zpBound = '1';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        submitContactFromForm(form);
       }, true);
     });
   }
@@ -383,7 +686,10 @@
       if (el.dataset.zpBound === '1' || el.hasAttribute('data-zp-action')) return;
       if (el.closest(`#${FALLBACK_ID}`)) return;
 
-      const text = `${el.textContent || ''} ${el.getAttribute('href') || ''}`.toLowerCase();
+      const href = el.getAttribute('href') || '';
+      if (href.includes('#') || isMarketingNavText(`${el.textContent || ''} ${href}`)) return;
+
+      const text = `${el.textContent || ''} ${href}`.toLowerCase();
 
       if (authPattern.test(text)) {
         el.dataset.zpBound = '1';
@@ -435,15 +741,21 @@
     RT().loadState();
 
     injectFallbackAuth(config);
+    ensureSectionAnchors();
     wireDataZpActions();
     wireHashNavigation();
+    wireMarketingNav();
+    wireContactForms();
     wireHeuristicCtas();
     bindDataTargets();
 
     const observer = new MutationObserver(() => {
       injectFallbackAuth(config);
+      ensureSectionAnchors();
       wireDataZpActions();
       wireHashNavigation();
+      wireMarketingNav();
+      wireContactForms();
       wireHeuristicCtas();
       bindDataTargets();
     });

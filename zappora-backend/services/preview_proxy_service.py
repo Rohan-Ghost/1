@@ -17,7 +17,7 @@ ALLOWED_HOST_SUFFIXES = (
 )
 
 INJECTION_MARKER = "<!-- zappora-preview-runtime -->"
-ASSET_VERSION = "v=4"
+ASSET_VERSION = "v=5"
 V4_REQUIRED = ("preview-domain-packs.js", "preview-app-shell.js", "preview-shell.css")
 
 
@@ -34,8 +34,18 @@ def _is_allowed_preview_url(url: str) -> bool:
     return any(host.endswith(suffix) or host == suffix.lstrip(".") for suffix in ALLOWED_HOST_SUFFIXES)
 
 
+DEFAULT_PREVIEW_ASSETS_URL = "https://d1m9w6nt5ms7rk.cloudfront.net/runtime"
+
+
 def _assets_base() -> str:
-    return os.environ.get("ZAPPORA_FRONTEND_URL", "https://zappora.co").rstrip("/")
+    explicit = os.environ.get("ZAPPORA_PREVIEW_ASSETS_URL", "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    return DEFAULT_PREVIEW_ASSETS_URL
+
+
+def _asset_url(filename: str) -> str:
+    return f"{_assets_base()}/{filename}"
 
 
 def fetch_preview_html(url: str, timeout: int = 20) -> str:
@@ -101,19 +111,18 @@ def inject_preview_runtime(
 
     page_html = _strip_zappora_injection(page_html)
 
-    assets_base = _assets_base()
     config_payload = json.dumps({**config, "previewUrl": preview_url}, ensure_ascii=True)
     v = ASSET_VERSION
 
     injection = (
         f"{INJECTION_MARKER}\n"
         f"<script>window.__ZAPPORA_PREVIEW_CONFIG__ = {config_payload};</script>\n"
-        f'<link rel="stylesheet" href="{assets_base}/preview/preview-shell.css?{v}" />\n'
-        f'<script src="{assets_base}/preview/preview-domain-packs.js?{v}"></script>\n'
-        f'<script src="{assets_base}/preview/preview-mock-data.js?{v}"></script>\n'
-        f'<script src="{assets_base}/preview/preview-runtime.js?{v}"></script>\n'
-        f'<script src="{assets_base}/preview/preview-app-shell.js?{v}"></script>\n'
-        f'<script src="{assets_base}/preview/preview-site-bridge.js?{v}"></script>\n'
+        f'<link rel="stylesheet" href="{_asset_url("preview-shell.css")}?{v}" />\n'
+        f'<script src="{_asset_url("preview-domain-packs.js")}?{v}"></script>\n'
+        f'<script src="{_asset_url("preview-mock-data.js")}?{v}"></script>\n'
+        f'<script src="{_asset_url("preview-runtime.js")}?{v}"></script>\n'
+        f'<script src="{_asset_url("preview-app-shell.js")}?{v}"></script>\n'
+        f'<script src="{_asset_url("preview-site-bridge.js")}?{v}"></script>\n'
     )
 
     if re.search(r"</head>", page_html, flags=re.IGNORECASE):

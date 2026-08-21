@@ -9,7 +9,7 @@
   'use strict';
 
   const PROTOCOL = 'zappora-preview';
-  const SDK_VERSION = '4.0.0';
+  const SDK_VERSION = '4.1.0';
   const DEFAULT_PASSWORD = 'demo';
 
   /** @typedef {'owner'|'admin'|'staff'|'customer'} UserRole */
@@ -218,7 +218,47 @@
 
   function getDomainPack() {
     const state = loadState();
-    return global.ZapporaPreviewDomainPacks?.resolve(state.business?.category) || null;
+    const name = state.business?.name || '';
+    return global.ZapporaPreviewDomainPacks?.resolve(state.business?.category, name) || null;
+  }
+
+  function submitContactInquiry(input = {}) {
+    const state = loadState();
+    const inquiry = {
+      id: `inq-${Date.now()}`,
+      name: String(input.name || 'Visitor').trim().slice(0, 80),
+      email: String(input.email || '').trim().slice(0, 120),
+      phone: String(input.phone || '').trim().slice(0, 20),
+      message: String(input.message || '').trim().slice(0, 2000),
+      createdAt: new Date().toISOString(),
+    };
+    if (!inquiry.message && !inquiry.email) {
+      throw new PreviewRuntimeError('CONTACT_INVALID', 'Please enter a message or email.');
+    }
+    state.contactInquiries = state.contactInquiries || [];
+    state.contactInquiries.unshift(inquiry);
+    state.notifications = state.notifications || [];
+    state.notifications.unshift({
+      id: `note-${Date.now()}`,
+      title: `New inquiry from ${inquiry.name}`,
+      body: inquiry.message.slice(0, 140) || inquiry.email,
+      time: inquiry.createdAt,
+      type: 'contact',
+    });
+    state.notifications = state.notifications.slice(0, 12);
+    persistState(state);
+    emit('contact.submitted', { inquiry });
+    return inquiry;
+  }
+
+  function listFaqs() {
+    const pack = getDomainPack();
+    return pack?.marketing?.faqs || [];
+  }
+
+  function getContactInfo() {
+    const pack = getDomainPack();
+    return pack?.marketing?.contact || { phone: '+91 98765 43210', email: 'hello@business.in', address: 'India', hours: 'Mon–Sat · 9 AM – 6 PM' };
   }
 
   /** @returns {Plan[]} */
@@ -419,6 +459,7 @@
   const notifications = { list: listNotifications };
   const domainPack = { get: getDomainPack };
   const payments = { mock: mockPayment };
+  const contact = { submit: submitContactInquiry, getInfo: getContactInfo, listFaqs: listFaqs };
 
   global.ZapporaPreviewRuntime = {
     PROTOCOL,
@@ -436,6 +477,7 @@
     notifications,
     domainPack,
     payments,
+    contact,
     createBookingWithPayment,
     // Backward-compatible flat API
     getSession,
@@ -454,6 +496,9 @@
     listCustomers,
     listNotifications,
     getDomainPack,
+    submitContactInquiry,
+    listFaqs,
+    getContactInfo,
     handleMessage,
     installMessageBridge,
   };

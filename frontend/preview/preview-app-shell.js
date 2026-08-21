@@ -51,7 +51,8 @@
   }
 
   function getPack(state) {
-    return global.ZapporaPreviewDomainPacks?.resolve(state.business?.category) || {
+    const name = state.business?.name || '';
+    return global.ZapporaPreviewDomainPacks?.resolve(state.business?.category, name) || {
       bookingSingular: 'Booking',
       bookingPlural: 'Bookings',
       bookCta: 'Book now',

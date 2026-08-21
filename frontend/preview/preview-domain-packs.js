@@ -5,7 +5,10 @@
 (function (global) {
   'use strict';
 
-  const PACK_VERSION = '1.0.0';
+  const PACK_VERSION = '1.1.0';
+
+  /** @typedef {{ q: string, a: string }} FaqItem */
+  /** @typedef {{ phone: string, email: string, address: string, hours: string }} ContactInfo */
 
   /** @typedef {{ id: string, label: string, icon: string, adminOnly?: boolean }} NavItem */
   /** @typedef {{ id: string, name: string, durationMin: number, basePrice: number }} ServiceTemplate */
@@ -228,8 +231,111 @@
     },
   };
 
-  function resolve(category) {
-    return PACKS[category] || PACKS['Business Services'];
+  const MARKETING = {
+    beauty: {
+      faqs: [
+        { q: 'How do I book an appointment?', a: 'Click Book appointment, choose your service and stylist, pick a slot, and pay via UPI to confirm.' },
+        { q: 'Can I reschedule or cancel?', a: 'Yes — open your dashboard, go to Bookings, and reschedule or cancel up to 4 hours before your slot.' },
+        { q: 'What payment methods do you accept?', a: 'We accept UPI (GPay, PhonePe, Paytm), cards, and cash at the salon.' },
+        { q: 'Do you offer home services?', a: 'Select premium packages include at-home service in Mumbai, Delhi, and Bangalore — ask at checkout.' },
+        { q: 'Is there a loyalty programme?', a: 'Members earn points on every visit. Check Plans & Billing in your account for tier benefits.' },
+      ],
+      contact: { phone: '+91 98765 43210', email: 'hello@{slug}.in', address: 'Bandra West, Mumbai', hours: 'Mon–Sun · 10:00 AM – 9:00 PM' },
+    },
+    fitness: {
+      faqs: [
+        { q: 'How do I book a training session?', a: 'Use Book a session to pick a class or PT slot, then confirm with UPI payment.' },
+        { q: 'Can I freeze my membership?', a: 'Yes — up to 30 days per year from your member dashboard under Plans & Billing.' },
+        { q: 'Are trial sessions available?', a: 'First-timers get one complimentary group class. Book via the homepage CTA.' },
+        { q: 'What should I bring?', a: 'Comfortable workout gear, a water bottle, and clean indoor shoes.' },
+        { q: 'Do you offer nutrition coaching?', a: 'Elite members get monthly nutrition check-ins with certified coaches.' },
+      ],
+      contact: { phone: '+91 99887 76655', email: 'studio@{slug}.in', address: 'Koramangala, Bangalore', hours: 'Mon–Sat · 6:00 AM – 10:00 PM' },
+    },
+    food: {
+      faqs: [
+        { q: 'How do I reserve a table?', a: 'Click Reserve a table, choose date, time, and party size, then pay the advance via UPI.' },
+        { q: 'Is there a dress code?', a: 'Smart casual. We welcome families — kids menu available on request.' },
+        { q: 'Can I host a private event?', a: 'Yes — private dining for 8–40 guests. Contact us or book the Private Dining experience.' },
+        { q: 'Do you accommodate dietary restrictions?', a: 'Absolutely. Note allergies when booking and our chef will customise your menu.' },
+        { q: 'What is your cancellation policy?', a: 'Free cancellation up to 3 hours before your reservation. Late cancels may forfeit the advance.' },
+      ],
+      contact: { phone: '+91 91234 56789', email: 'reservations@{slug}.in', address: 'Connaught Place, Delhi', hours: 'Daily · 12:00 PM – 11:30 PM' },
+    },
+    field: {
+      faqs: [
+        { q: 'How quickly can you dispatch a technician?', a: 'Standard visits within 24 hours. Emergency call-outs available in metro cities within 4 hours.' },
+        { q: 'What areas do you cover?', a: 'We serve Mumbai, Delhi NCR, Bangalore, Pune, and Hyderabad with expanding coverage.' },
+        { q: 'Is there a service warranty?', a: 'All repairs carry a 30-day workmanship warranty. Parts warranty per manufacturer.' },
+        { q: 'How is pricing calculated?', a: 'Inspection fee applies on visit; repair quote shared before work begins. Pay via UPI on completion.' },
+        { q: 'Can businesses get AMC plans?', a: 'Yes — annual maintenance contracts with priority dispatch. See Plans or contact sales.' },
+      ],
+      contact: { phone: '+91 1800 123 456', email: 'support@{slug}.in', address: 'Andheri East, Mumbai', hours: '24/7 dispatch · Office Mon–Sat 9–7' },
+    },
+    healthcare: {
+      faqs: [
+        { q: 'How do I book a consultation?', a: 'Select Book consultation, choose doctor and slot, and pay the consultation fee via UPI.' },
+        { q: 'Can I get online reports?', a: 'Reports are available in your patient dashboard within 24 hours of your visit.' },
+        { q: 'Do you accept health insurance?', a: 'We are empanelled with major insurers. Bring your policy card to the front desk.' },
+        { q: 'What if I need to cancel?', a: 'Cancel or reschedule free up to 2 hours before your appointment from your dashboard.' },
+        { q: 'Are walk-ins accepted?', a: 'Limited walk-in slots daily. Booking online guarantees your preferred time.' },
+      ],
+      contact: { phone: '+91 98765 11122', email: 'care@{slug}.in', address: 'Indiranagar, Bangalore', hours: 'Mon–Sat · 8:00 AM – 8:00 PM' },
+    },
+    retail: {
+      faqs: [
+        { q: 'How does store pickup work?', a: 'Place your order online, pay via UPI, and collect from our store within 2 hours.' },
+        { q: 'What is your return policy?', a: 'Unworn items with tags within 7 days. Refunds processed to original payment method.' },
+        { q: 'Do you ship across India?', a: 'Yes — free shipping on orders above ₹999. Delivery in 3–5 business days.' },
+        { q: 'Can I book a styling session?', a: 'Book a Personal Styling Session from the services menu — includes 45 min with our stylist.' },
+        { q: 'Are gift cards available?', a: 'Digital gift cards from ₹500–₹10,000. Purchase from Plans & Billing.' },
+      ],
+      contact: { phone: '+91 99876 54321', email: 'shop@{slug}.in', address: 'Phoenix Marketcity, Pune', hours: 'Daily · 10:00 AM – 9:30 PM' },
+    },
+    education: {
+      faqs: [
+        { q: 'How do I enrol in a programme?', a: 'Book a trial class or 1:1 coaching session, then upgrade to a full programme from your dashboard.' },
+        { q: 'Are classes online or in-person?', a: 'Most programmes offer hybrid — attend in-centre or join live online sessions.' },
+        { q: 'What is the batch size?', a: 'Group workshops capped at 12 learners for personalised attention.' },
+        { q: 'Can I pause my subscription?', a: 'Yes — pause up to 2 weeks per quarter from Plans & Billing.' },
+        { q: 'Do you offer certificates?', a: 'Completion certificates issued for all multi-week programmes.' },
+      ],
+      contact: { phone: '+91 91234 00099', email: 'admissions@{slug}.in', address: 'Salt Lake, Kolkata', hours: 'Mon–Sat · 9:00 AM – 7:00 PM' },
+    },
+    business: {
+      faqs: [
+        { q: 'How do I get started?', a: 'Click Get started to book a discovery call, or sign in to your dashboard to explore services.' },
+        { q: 'What industries do you serve?', a: 'We work with Indian SMBs across retail, services, healthcare, and professional services.' },
+        { q: 'Is there a free trial?', a: 'Yes — 14-day preview of all features. No credit card required for the trial.' },
+        { q: 'How does billing work?', a: 'Monthly or annual plans in INR. Pay via UPI, card, or bank transfer.' },
+        { q: 'Can I talk to someone before signing up?', a: 'Use the contact form — our team responds within one business day.' },
+      ],
+      contact: { phone: '+91 98765 00000', email: 'hello@{slug}.in', address: 'Cyber City, Gurugram', hours: 'Mon–Fri · 9:00 AM – 6:00 PM IST' },
+    },
+  };
+
+  function slugify(name) {
+    return String(name || 'business').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'business';
+  }
+
+  function marketingFor(pack, businessName) {
+    const base = MARKETING[pack.id] || MARKETING.business;
+    const slug = slugify(businessName);
+    const contact = {
+      ...base.contact,
+      email: String(base.contact.email).replace('{slug}', slug),
+    };
+    const name = businessName || 'Our Business';
+    const faqs = base.faqs.map((item) => ({
+      q: item.q.replace(/\{business\}/g, name),
+      a: item.a.replace(/\{business\}/g, name),
+    }));
+    return { faqs, contact };
+  }
+
+  function resolve(category, businessName) {
+    const pack = PACKS[category] || PACKS['Business Services'];
+    return { ...pack, marketing: marketingFor(pack, businessName) };
   }
 
   function navForRole(pack, role) {
