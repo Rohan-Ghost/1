@@ -18,6 +18,7 @@ ALLOWED_HOST_SUFFIXES = (
 
 INJECTION_MARKER = "<!-- zappora-preview-runtime -->"
 ASSET_VERSION = "v=4"
+V4_REQUIRED = ("preview-domain-packs.js", "preview-app-shell.js", "preview-shell.css")
 
 
 def _is_allowed_preview_url(url: str) -> bool:
@@ -44,14 +45,61 @@ def fetch_preview_html(url: str, timeout: int = 20) -> str:
         return response.read().decode(charset, errors="replace")
 
 
+def _has_v4_injection(page_html: str) -> bool:
+    return INJECTION_MARKER in page_html and all(marker in page_html for marker in V4_REQUIRED)
+
+
+def _strip_zappora_injection(page_html: str) -> str:
+    """Remove prior Layer 2 injections (v3 loader, proxy head bundle, inline config)."""
+    cleaned = page_html
+
+    if INJECTION_MARKER in cleaned:
+        cleaned = re.sub(
+            r"<!-- zappora-preview-runtime -->[\s\S]*?"
+            r"(?=(?:</head>|<body|<!--|\Z))",
+            "",
+            cleaned,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+
+    cleaned = re.sub(
+        r'<script[^>]*preview-runtime-loader\.js[^>]*>\s*</script>\s*',
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r'<script>\s*window\.__ZAPPORA_PREVIEW_CONFIG__\s*=[\s\S]*?</script>\s*',
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r'<link[^>]*href="[^"]*/preview/preview-shell\.css[^"]*"[^>]*>\s*',
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r'<script[^>]*src="[^"]*/preview/[^"]*"[^>]*>\s*</script>\s*',
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    return cleaned
+
+
 def inject_preview_runtime(
     page_html: str,
     *,
     preview_url: str,
     config: Dict[str, Any],
 ) -> str:
-    if INJECTION_MARKER in page_html:
+    if _has_v4_injection(page_html):
         return page_html
+
+    page_html = _strip_zappora_injection(page_html)
 
     assets_base = _assets_base()
     config_payload = json.dumps({**config, "previewUrl": preview_url}, ensure_ascii=True)

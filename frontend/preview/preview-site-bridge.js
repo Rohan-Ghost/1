@@ -467,6 +467,7 @@
       version: BRIDGE_VERSION,
       mode: hasAiAuthUi() ? 'hybrid-shell' : 'fallback-auth',
       shell: Boolean(Shell()?.open),
+      pack: global.ZapporaPreviewDomainPacks?.VERSION || null,
     }, '*');
   }
 

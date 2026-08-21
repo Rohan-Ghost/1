@@ -138,6 +138,12 @@
             border-radius: 6px; padding: 4px 8px;
         }
         #preview-bridge-warning.is-visible { display: inline-flex; align-items: center; gap: 6px; }
+        #preview-bridge-online {
+            display: none; flex-shrink: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+            color: #34d399; background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25);
+            border-radius: 6px; padding: 4px 8px;
+        }
+        #preview-bridge-online.is-visible { display: inline-flex; align-items: center; gap: 6px; }
     </style>
     <link rel="stylesheet" href="components/app-header.css">
     <link rel="stylesheet" href="preview/preview-console.css">
@@ -172,7 +178,8 @@
             </button>
         </div>
         <div class="ide-sep"></div>
-        <span id="preview-bridge-warning" title="Preview runtime not detected — try Force Hot Reload">Runtime offline</span>
+        <span id="preview-bridge-warning" title="Preview runtime not detected — click Force Hot Reload">Runtime offline</span>
+        <span id="preview-bridge-online" title="Layer 2 hybrid runtime active">Runtime online</span>
         <button class="ide-action-btn" onclick="openPreviewNewTab()" title="Open in new tab">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         </button>
@@ -284,13 +291,13 @@
         if (!previewUrl || String(previewUrl).includes('/api/v1/preview/proxy')) return previewUrl;
         const proxyBase = window.ZapporaAWSConfig?.getPreviewProxyUrl?.() || PREVIEW_PROXY_FALLBACK;
 
-        const appName = localStorage.getItem('zappora_app_name') || '';
-        const prompt = localStorage.getItem('zappora_app_prompt') || '';
+        const appName = localStorage.getItem('zappora_app_name') || sessionStorage.getItem('zappora_app_name') || '';
+        const prompt = localStorage.getItem('zappora_app_prompt') || sessionStorage.getItem('zappora_app_prompt') || '';
         const params = new URLSearchParams({
             url: previewUrl,
             appName,
             prompt,
-            color: localStorage.getItem('zappora_app_color') || '#8a3293',
+            color: localStorage.getItem('zappora_app_color') || sessionStorage.getItem('zappora_app_color') || '#8a3293',
             jobId: storageGet('zappora_job_id') || '',
             category: inferPreviewCategory(prompt),
         });
@@ -453,27 +460,41 @@
 
         iframe.dataset.fallbackApplied = '0';
         iframe.src = cacheBust;
+
+        iframe.onerror = () => {
+            setTerminalLoader(false);
+            setPreviewBridgeWarning(true);
+            console.error('[ZapporaPreview] Iframe failed to load preview.');
+        };
     }
 
     function setPreviewBridgeWarning(visible) {
-        const el = document.getElementById('preview-bridge-warning');
-        if (el) el.classList.toggle('is-visible', Boolean(visible));
+        const warn = document.getElementById('preview-bridge-warning');
+        const ok = document.getElementById('preview-bridge-online');
+        if (warn) warn.classList.toggle('is-visible', Boolean(visible));
+        if (ok) ok.classList.toggle('is-visible', !visible);
     }
 
     function verifyPreviewBridge(iframe) {
-        const isProxied = String(iframe.src || '').includes('/api/v1/preview/proxy');
-        setPreviewBridgeWarning(!isProxied);
+        const src = String(iframe.src || '');
+        const isProxied = src.includes('/api/v1/preview/proxy');
         if (!isProxied) {
-            console.warn('[ZapporaPreview] Preview loaded without proxy — login/dashboard may not work.');
+            setPreviewBridgeWarning(true);
+            console.warn('[ZapporaPreview] Preview loaded without proxy — login/dashboard will not work.');
             return;
         }
+
         setPreviewBridgeWarning(true);
         const timeout = setTimeout(() => {
-            console.warn('[ZapporaPreview] Bridge did not report ready within 8s.');
+            console.warn('[ZapporaPreview] Bridge did not report ready within 15s.');
             setPreviewBridgeWarning(true);
-        }, 8000);
+        }, 15000);
+
+        const readyTypes = new Set(['bridge.ready', 'runtime.embedded', 'shell.open']);
         const onMessage = (event) => {
-            if (event?.data?.protocol === 'zappora-preview' && event?.data?.type === 'bridge.ready') {
+            const data = event?.data;
+            if (!data || data.protocol !== 'zappora-preview') return;
+            if (readyTypes.has(data.type)) {
                 clearTimeout(timeout);
                 setPreviewBridgeWarning(false);
                 window.removeEventListener('message', onMessage);
