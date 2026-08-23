@@ -1,6 +1,6 @@
 const RUNTIME_LOADER_URL =
   process.env.ZAPPORA_RUNTIME_LOADER_URL ||
-  "https://zappora.co/preview/preview-runtime-loader.js?v=5";
+  "https://zappora.co/preview/preview-runtime-loader.js?v=6";
 
 /**
  * Strip conflicting inline runtimes from model output and attach Zappora loader.

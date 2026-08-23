@@ -9,7 +9,7 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '4.1.0';
+  const BRIDGE_VERSION = '4.2.0';
   const MARKETING_PANEL_ID = 'zp-marketing-panel';
 
   const SECTION_ALIASES = {
@@ -157,6 +157,14 @@
       .zp-contact-meta strong { color: #111827; }
       .zp-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; border-radius: 12px; padding: 14px; font-size: 14px; }
       [data-zp-bound="1"] { transition: opacity .2s; }
+      [data-zp-region="dashboard"],
+      .zp-public-dashboard-hidden {
+        display: none !important;
+        visibility: hidden !important;
+        height: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+      }
       @media (max-width: 768px) { .zp-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
     `;
     document.head.appendChild(style);
@@ -284,14 +292,36 @@
     openAppShell('booking-wizard');
   }
 
-  function navigateToDashboardRegion() {
-    const region = document.querySelector('[data-zp-region="dashboard"]');
-    if (region) {
-      region.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      bindDataTargets();
-      return true;
-    }
-    return false;
+  function hidePublicDashboardRegions() {
+    const skip = '#zp-app-shell-root, #zp-marketing-panel, .app-shell, #zp-auth-fallback';
+    const hidden = new Set();
+
+    const hideEl = (el) => {
+      if (!el || hidden.has(el)) return;
+      if (el.closest(skip)) return;
+      hidden.add(el);
+      el.hidden = true;
+      el.setAttribute('aria-hidden', 'true');
+      el.classList.add('zp-public-dashboard-hidden');
+    };
+
+    document.querySelectorAll('[data-zp-region="dashboard"]').forEach(hideEl);
+
+    document.querySelectorAll('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]').forEach((el) => {
+      const section = el.closest('section, article, aside, [class*="dashboard" i], main > div');
+      if (section) hideEl(section);
+      else hideEl(el.closest('div'));
+    });
+
+    document.querySelectorAll('h1, h2, h3, h4, label, span, small').forEach((el) => {
+      const text = (el.textContent || '').trim().toLowerCase();
+      if (text === 'live dashboard' || /at a glance/.test(text)) {
+        const section = el.closest('section, article, aside, [class*="dashboard" i], main > div');
+        if (section && section.querySelector('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]')) {
+          hideEl(section);
+        }
+      }
+    });
   }
 
   function showDashboardPanel(user) {
@@ -299,7 +329,7 @@
   }
 
   function openDashboard(user) {
-    if (!navigateToDashboardRegion()) showDashboardPanel(user);
+    showDashboardPanel(user);
   }
 
   function handleAction(action, el) {
@@ -741,6 +771,7 @@
     RT().loadState();
 
     injectFallbackAuth(config);
+    hidePublicDashboardRegions();
     ensureSectionAnchors();
     wireDataZpActions();
     wireHashNavigation();
@@ -751,6 +782,7 @@
 
     const observer = new MutationObserver(() => {
       injectFallbackAuth(config);
+      hidePublicDashboardRegions();
       ensureSectionAnchors();
       wireDataZpActions();
       wireHashNavigation();

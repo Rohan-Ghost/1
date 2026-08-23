@@ -3,7 +3,7 @@
  * Layer 1 only: unique visual design. Layer 2 behavior is injected by Zappora Runtime.
  */
 
-const PROMPT_VERSION = "4.1.0";
+const PROMPT_VERSION = "4.2.0";
 
 export function buildPreviewPrompt({ domain, appName, brandColor, userPrompt }) {
   return `You are a principal product designer and frontend engineer building a premium Indian SMB web app preview.
@@ -44,15 +44,10 @@ REQUIRED CTAs (wire to runtime)
 - Primary CTA (Join / Book / Get started): add data-zp-action="book"
 - Plan/pricing buttons: data-zp-action="plan-select" data-zp-plan-id="plan-{slug}"
 
-OPTIONAL DASHBOARD REGION (AI-designed, data-filled by runtime)
-If you include an on-page dashboard section, use:
-<section data-zp-region="dashboard">
-  <span data-zp-bind="dashboard.todayBookings">0</span>
-  <span data-zp-bind="dashboard.monthlyRevenue" data-zp-format="currency">₹0</span>
-  <div data-zp-bind="bookings.list" data-zp-template>
-    <div data-zp-item>{{customer}} — {{serviceName}} — {{status}}</div>
-  </div>
-</section>
+DASHBOARD (private — Layer 2 only)
+- Do NOT render dashboard KPIs, bookings tables, revenue stats, or "Live Dashboard" sections on the public marketing page
+- Do NOT use data-zp-region="dashboard", data-zp-bind="dashboard.*", or data-zp-bind="bookings.list" anywhere in the HTML
+- The header Dashboard button opens the authenticated app shell after login — all admin metrics live there only
 
 CRITICAL — DO NOT GENERATE
 - Do NOT write custom authentication, booking, or dashboard JavaScript
@@ -60,6 +55,7 @@ CRITICAL — DO NOT GENERATE
 - Do NOT create window.Zappora or custom loginUser/showDashboard functions
 - Do NOT inject <script> blocks for app behavior — Zappora Hybrid Runtime (Layer 2) opens a full app shell for login, dashboard, and multi-step booking + UPI
 - Do NOT duplicate a second generic admin SPA inside hidden divs
+- Do NOT show Today's Bookings, Monthly Revenue, Recent Bookings, or any admin metrics on the landing page
 
 ALLOWED SCRIPTS
 - Tailwind CDN, Chart.js CDN only (for decorative charts in marketing sections)
