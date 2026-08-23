@@ -9,7 +9,7 @@
   'use strict';
 
   const PROTOCOL = 'zappora-preview';
-  const SDK_VERSION = '4.1.0';
+  const SDK_VERSION = '4.2.0';
   const DEFAULT_PASSWORD = 'demo';
 
   /** @typedef {'owner'|'admin'|'staff'|'customer'} UserRole */
@@ -77,17 +77,33 @@
     return storageKey;
   }
 
+  let memoryState = null;
+
   function loadState() {
     refreshStorageKey();
-    const saved = safeParse(sessionStorage.getItem(storageKey));
-    if (saved?.business?.name) return saved;
+    try {
+      const saved = safeParse(sessionStorage.getItem(storageKey));
+      if (saved?.business?.name) {
+        memoryState = saved;
+        return saved;
+      }
+    } catch {
+      /* sessionStorage may be blocked in embedded preview iframes */
+    }
+    if (memoryState?.business?.name) return memoryState;
+
     const dataset = global.ZapporaPreviewMockData.buildDataset(buildConfigFromStorage());
     persistState(dataset);
     return dataset;
   }
 
   function persistState(state) {
-    sessionStorage.setItem(storageKey, JSON.stringify(state));
+    memoryState = state;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      /* in-memory fallback for sandboxed / cross-origin preview iframes */
+    }
     return state;
   }
 

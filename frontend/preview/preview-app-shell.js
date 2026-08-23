@@ -184,7 +184,8 @@
                 <label class="app-shell__checkbox"><input type="checkbox" name="remember" checked /><span>Remember me</span></label>
                 <button type="button" class="app-shell__link" data-action="forgot-password">Forgot password?</button>
               </div>
-              <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Sign in</button>
+              <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block" data-action="login-submit">Sign in</button>
+              <button type="button" class="app-shell__btn app-shell__btn--secondary app-shell__btn--block" data-action="demo-login">Continue with demo account</button>
             </form>
             <p class="app-shell__login-hint">Preview: password <strong>demo</strong> · Admin <strong>${escapeHtml(email)}</strong></p>
           </div>
@@ -437,18 +438,37 @@
       }
     }
 
+    completeLogin(email, password) {
+      const normalizedEmail = String(email || '').trim();
+      const normalizedPassword = String(password || '');
+      this.runtime.login(normalizedEmail, normalizedPassword);
+      const user = this.runtime.getSession().user;
+      this.notify('Welcome back.', 'success');
+      this.activeView = ['owner', 'admin', 'staff'].includes(user?.role) ? 'dashboard' : 'bookings';
+      this.refresh();
+      global.dispatchEvent(new CustomEvent('zappora-preview-auth', { detail: { user } }));
+      return user;
+    }
+
+    readLoginFields(form) {
+      const emailEl = form.querySelector('[name="email"], [type="email"]');
+      const passEl = form.querySelector('[name="password"], [type="password"]');
+      return {
+        email: emailEl?.value || '',
+        password: passEl?.value || '',
+      };
+    }
+
     handleSubmit(event) {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
 
       if (form.dataset.form === 'login') {
         event.preventDefault();
+        event.stopPropagation();
+        const { email, password } = this.readLoginFields(form);
         try {
-          this.runtime.login(form.email.value.trim(), form.password.value);
-          this.notify('Welcome back.', 'success');
-          this.activeView = this.options.initialView || 'dashboard';
-          this.refresh();
-          global.dispatchEvent(new CustomEvent('zappora-preview-auth', { detail: { user: this.runtime.getSession().user } }));
+          this.completeLogin(email, password);
         } catch (error) {
           this.notify(error.message || 'Sign in failed.', 'error');
         }
@@ -480,6 +500,18 @@
       }
       if (action === 'forgot-password' || action === 'demo-signup') {
         this.notify('Preview mode — password is "demo".', 'info');
+        return;
+      }
+      if (action === 'demo-login' || action === 'login-submit') {
+        const form = button.closest('[data-form="login"]');
+        if (!form) return;
+        event.preventDefault();
+        const { email, password } = this.readLoginFields(form);
+        try {
+          this.completeLogin(email, password || 'demo');
+        } catch (error) {
+          this.notify(error.message || 'Sign in failed.', 'error');
+        }
         return;
       }
       if (action === 'notifications') {

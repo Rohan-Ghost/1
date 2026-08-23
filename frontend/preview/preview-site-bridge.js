@@ -9,7 +9,7 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '4.2.0';
+  const BRIDGE_VERSION = '4.3.0';
   const MARKETING_PANEL_ID = 'zp-marketing-panel';
 
   const SECTION_ALIASES = {
@@ -293,7 +293,7 @@
   }
 
   function hidePublicDashboardRegions() {
-    const skip = '#zp-app-shell-root, #zp-marketing-panel, .app-shell, #zp-auth-fallback';
+    const skip = '#zp-shell-overlay, #zp-shell-mount, #zp-app-shell-root, #zp-marketing-panel, .app-shell, #zp-auth-fallback';
     const hidden = new Set();
 
     const hideEl = (el) => {
@@ -338,7 +338,10 @@
 
     if (action === 'login' || action === 'signin') {
       const session = runtime.auth.getSession();
-      if (session.authenticated) return;
+      if (session.authenticated) {
+        openAppShell('dashboard');
+        return;
+      }
       showLoginModal();
       return;
     }
@@ -468,6 +471,10 @@
 
   function scrollToSection(slug) {
     const canonical = canonicalSectionSlug(slug);
+    if (canonical === 'login' || canonical === 'signin') {
+      handleAction('login');
+      return true;
+    }
     if (canonical === 'faq') {
       const target = findSectionTarget('faq');
       if (target) {
@@ -691,6 +698,38 @@
     });
   }
 
+  function wireAuthForms() {
+    document.querySelectorAll('form').forEach((form) => {
+      if (form.dataset.zpBound === '1') return;
+      if (form.closest('#zp-shell-overlay, #zp-marketing-panel, #zp-auth-fallback')) return;
+      if (form.dataset.zpForm === 'contact') return;
+
+      const hasPassword = form.querySelector('[type="password"], [name="password"]');
+      const hasEmail = form.querySelector('[type="email"], [name="email"]');
+      const looksLikeLogin = form.dataset.zpForm === 'login'
+        || (hasPassword && hasEmail)
+        || /sign[\s-]?in|log[\s-]?in/i.test(form.getAttribute('aria-label') || '')
+        || /sign[\s-]?in|log[\s-]?in/i.test(form.closest('section, dialog, div')?.querySelector('h1,h2,h3')?.textContent || '');
+
+      if (!looksLikeLogin) return;
+
+      form.dataset.zpBound = '1';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const email = form.querySelector('[name="email"], [type="email"]')?.value || '';
+        const password = form.querySelector('[name="password"], [type="password"]')?.value || 'demo';
+        try {
+          RT().login(email.trim(), password);
+          openAppShell('dashboard');
+        } catch (error) {
+          showLoginModal();
+          console.warn('[ZapporaPreview] Login failed:', error.message);
+        }
+      }, true);
+    });
+  }
+
   function wireContactForms() {
     document.querySelectorAll('form').forEach((form) => {
       if (form.dataset.zpBound === '1') return;
@@ -776,6 +815,7 @@
     wireDataZpActions();
     wireHashNavigation();
     wireMarketingNav();
+    wireAuthForms();
     wireContactForms();
     wireHeuristicCtas();
     bindDataTargets();
@@ -787,6 +827,7 @@
       wireDataZpActions();
       wireHashNavigation();
       wireMarketingNav();
+      wireAuthForms();
       wireContactForms();
       wireHeuristicCtas();
       bindDataTargets();
