@@ -6,7 +6,7 @@
   'use strict';
 
   const LOADER_VERSION = '4.1.0';
-  const ASSET_VERSION = 'v=7';
+  const ASSET_VERSION = 'v=8';
 
   const BASE = (function resolveBase() {
     const script = global.document?.currentScript;

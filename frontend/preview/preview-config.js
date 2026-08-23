@@ -2,8 +2,8 @@
 (function (global) {
   'use strict';
   global.ZapporaPreviewConfig = Object.freeze({
-    RUNTIME_VERSION: '7',
-    LOADER_URL: 'https://zappora.co/preview/preview-runtime-loader.js?v=7',
+    RUNTIME_VERSION: '8',
+    LOADER_URL: 'https://zappora.co/preview/preview-runtime-loader.js?v=8',
     ASSETS_BASE: 'https://zappora.co/preview',
   });
 })(typeof window !== 'undefined' ? window : globalThis);

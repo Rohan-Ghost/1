@@ -9,8 +9,11 @@
   'use strict';
 
   const PROTOCOL = 'zappora-preview';
-  const SDK_VERSION = '4.2.0';
+  const SDK_VERSION = '4.3.0';
   const DEFAULT_PASSWORD = 'demo';
+
+  let sessionCache = null;
+  let sessionCacheKey = '';
 
   /** @typedef {'owner'|'admin'|'staff'|'customer'} UserRole */
   /** @typedef {{ id: string, role: UserRole, email: string, name: string }} PreviewUser */
@@ -71,26 +74,30 @@
   }
 
   let storageKey = 'zappora_preview_runtime_state';
+  let memoryState = null;
 
   function refreshStorageKey() {
     storageKey = resolveSessionKey(buildConfigFromStorage());
     return storageKey;
   }
 
-  let memoryState = null;
-
   function loadState() {
     refreshStorageKey();
+    if (sessionCache && sessionCacheKey === storageKey && sessionCache.business?.name) {
+      return sessionCache;
+    }
     try {
       const saved = safeParse(sessionStorage.getItem(storageKey));
       if (saved?.business?.name) {
+        sessionCache = saved;
+        sessionCacheKey = storageKey;
         memoryState = saved;
         return saved;
       }
     } catch {
       /* sessionStorage may be blocked in embedded preview iframes */
     }
-    if (memoryState?.business?.name) return memoryState;
+    if (memoryState?.business?.name && sessionCacheKey === storageKey) return memoryState;
 
     const dataset = global.ZapporaPreviewMockData.buildDataset(buildConfigFromStorage());
     persistState(dataset);
@@ -99,6 +106,8 @@
 
   function persistState(state) {
     memoryState = state;
+    sessionCache = state;
+    sessionCacheKey = storageKey;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
@@ -135,23 +144,26 @@
   /** @returns {Session} */
   function getSession() {
     const state = loadState();
+    const user = state.auth?.user || null;
     return {
-      authenticated: Boolean(state.auth?.user),
-      user: state.auth?.user || null,
+      authenticated: Boolean(user),
+      user,
       business: state.business,
       subscription: state.subscription,
     };
   }
 
-  function login(email, password) {
+  function login(email, password, options) {
+    const opts = options || {};
     const state = loadState();
-    if (String(password || '') !== DEFAULT_PASSWORD) {
-      throw new PreviewRuntimeError('INVALID_CREDENTIALS', `Use password "${DEFAULT_PASSWORD}" for preview login.`);
-    }
-
     const normalized = String(email || '').toLowerCase().trim();
     if (!normalized.includes('@')) {
       throw new PreviewRuntimeError('INVALID_EMAIL', 'Enter a valid email address.');
+    }
+
+    const pwd = String(password ?? '').trim();
+    if (!pwd && !opts.allowEmptyPassword) {
+      throw new PreviewRuntimeError('INVALID_CREDENTIALS', 'Password is required. Use "demo" or click Continue with demo account.');
     }
 
     const matched = state.users.find((item) => item.email.toLowerCase() === normalized);
@@ -169,14 +181,26 @@
 
     state.auth = { user, token: `mock-${user.id}` };
     persistState(state);
-    emit('auth.login', { user });
+    if (!opts.silent) emit('auth.login', { user });
     return state.auth;
+  }
+
+  function loginWithDemo(email) {
+    const state = loadState();
+    const normalized = String(email || defaultAdminEmail(state.business?.name)).toLowerCase().trim();
+    return login(normalized, DEFAULT_PASSWORD, { silent: true });
+  }
+
+  function defaultAdminEmail(businessName) {
+    const slug = String(businessName || 'business').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'business';
+    return `admin@${slug}.in`;
   }
 
   function logout() {
     const state = loadState();
     state.auth = { user: null, token: null };
     persistState(state);
+    sessionCache = state;
     emit('auth.logout', {});
     return state;
   }
@@ -465,7 +489,7 @@
 
   installMessageBridge();
 
-  const auth = { login, logout, getSession, requireAuth };
+  const auth = { login, logout, getSession, requireAuth, loginWithDemo };
   const bookings = { list: listBookings, get: getBooking, create: createBooking, cancel: cancelBooking };
   const plans = { list: listPlans, select: selectPlan };
   const dashboard = { get: getDashboard, getStats, getRecentBookings };
@@ -498,6 +522,7 @@
     // Backward-compatible flat API
     getSession,
     login,
+    loginWithDemo,
     logout,
     getDashboard,
     listBookings,

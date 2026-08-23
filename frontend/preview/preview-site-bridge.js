@@ -9,7 +9,7 @@
 
   const STYLE_ID = 'zappora-preview-bridge-styles';
   const FALLBACK_ID = 'zp-auth-fallback';
-  const BRIDGE_VERSION = '4.3.0';
+  const BRIDGE_VERSION = '4.4.0';
   const MARKETING_PANEL_ID = 'zp-marketing-panel';
 
   const SECTION_ALIASES = {
@@ -720,7 +720,7 @@
         const email = form.querySelector('[name="email"], [type="email"]')?.value || '';
         const password = form.querySelector('[name="password"], [type="password"]')?.value || 'demo';
         try {
-          RT().login(email.trim(), password);
+          RT().loginWithDemo?.(email.trim()) || RT().login(email.trim(), 'demo', { silent: true });
           openAppShell('dashboard');
         } catch (error) {
           showLoginModal();

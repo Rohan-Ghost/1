@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  const SHELL_VERSION = '4.0.0';
+  const SHELL_VERSION = '4.3.0';
   const UPI_APPS = [
     { id: 'gpay', label: 'Google Pay' },
     { id: 'phonepe', label: 'PhonePe' },
@@ -13,6 +13,19 @@
   ];
 
   let activeInstance = null;
+  let runtimeListenerInstalled = false;
+
+  function onRuntimeEvent(event) {
+    if (!activeInstance || activeInstance._suppressRuntimeRefresh) return;
+    if (event?.detail?.type === 'auth.login') return;
+    activeInstance.refresh();
+  }
+
+  function installRuntimeListener() {
+    if (runtimeListenerInstalled) return;
+    runtimeListenerInstalled = true;
+    global.addEventListener('zappora-preview-runtime', onRuntimeEvent);
+  }
 
   function escapeHtml(value) {
     return String(value ?? '')
@@ -74,10 +87,26 @@
       this.activeView = options.initialView || 'dashboard';
       this.wizardStep = 0;
       this.wizardDraft = {};
+      this.loginError = '';
+      this._bound = false;
+      this._suppressRuntimeRefresh = false;
       this.renderShell();
       this.bindEvents();
       this.refresh();
       activeInstance = this;
+    }
+
+    destroy() {
+      this.unbindEvents();
+      if (activeInstance === this) activeInstance = null;
+    }
+
+    unbindEvents() {
+      if (!this._bound || !this.root) return;
+      this.root.removeEventListener('click', this._onClick, true);
+      this.root.removeEventListener('submit', this._onSubmit, true);
+      this.root.removeEventListener('change', this._onChange);
+      this._bound = false;
     }
 
     renderShell() {
@@ -86,10 +115,15 @@
     }
 
     bindEvents() {
-      this.root.addEventListener('click', (e) => this.handleClick(e));
-      this.root.addEventListener('submit', (e) => this.handleSubmit(e));
-      this.root.addEventListener('change', (e) => this.handleChange(e));
-      global.addEventListener('zappora-preview-runtime', () => this.refresh());
+      if (this._bound) return;
+      this._bound = true;
+      this._onClick = (e) => this.handleClick(e);
+      this._onSubmit = (e) => this.handleSubmit(e);
+      this._onChange = (e) => this.handleChange(e);
+      this.root.addEventListener('click', this._onClick, true);
+      this.root.addEventListener('submit', this._onSubmit, true);
+      this.root.addEventListener('change', this._onChange);
+      installRuntimeListener();
     }
 
     notify(message, type) {
@@ -126,6 +160,7 @@
 
       if (!session.authenticated && this.activeView !== 'booking-wizard') {
         this.shellEl.innerHTML = this.renderLoginPage(state);
+        this.ensureLoginDefaults();
         return;
       }
 
@@ -177,9 +212,10 @@
               <button type="button" data-action="demo-signup">Create account</button>
             </div>
             <div class="app-shell__toast" id="app-shell-toast" hidden></div>
-            <form class="app-shell__login-form" data-form="login">
+            ${this.loginError ? `<p class="app-shell__login-error" role="alert">${escapeHtml(this.loginError)}</p>` : ''}
+            <form class="app-shell__login-form" data-form="login" novalidate>
               <label><span>Work email</span><input type="email" name="email" value="${escapeHtml(email)}" autocomplete="username" required /></label>
-              <label><span>Password</span><input type="password" name="password" value="demo" autocomplete="current-password" required /></label>
+              <label><span>Password</span><input type="text" name="password" value="demo" autocomplete="current-password" required /></label>
               <div class="app-shell__login-row">
                 <label class="app-shell__checkbox"><input type="checkbox" name="remember" checked /><span>Remember me</span></label>
                 <button type="button" class="app-shell__link" data-action="forgot-password">Forgot password?</button>
@@ -438,13 +474,30 @@
       }
     }
 
+    ensureLoginDefaults() {
+      const pass = this.shellEl?.querySelector('[data-form="login"] [name="password"]');
+      if (pass && !pass.value) pass.value = 'demo';
+    }
+
     completeLogin(email, password) {
       const normalizedEmail = String(email || '').trim();
-      const normalizedPassword = String(password || '');
-      this.runtime.login(normalizedEmail, normalizedPassword);
+      const pwd = String(password ?? '').trim() || 'demo';
+
+      this._suppressRuntimeRefresh = true;
+      try {
+        if (this.runtime.loginWithDemo) {
+          this.runtime.loginWithDemo(normalizedEmail);
+        } else {
+          this.runtime.login(normalizedEmail, pwd, { silent: true });
+        }
+      } finally {
+        this._suppressRuntimeRefresh = false;
+      }
+
       const user = this.runtime.getSession().user;
-      this.notify('Welcome back.', 'success');
+      this.loginError = '';
       this.activeView = ['owner', 'admin', 'staff'].includes(user?.role) ? 'dashboard' : 'bookings';
+      this.notify('Welcome back.', 'success');
       this.refresh();
       global.dispatchEvent(new CustomEvent('zappora-preview-auth', { detail: { user } }));
       return user;
@@ -470,7 +523,9 @@
         try {
           this.completeLogin(email, password);
         } catch (error) {
-          this.notify(error.message || 'Sign in failed.', 'error');
+          this.loginError = error.message || 'Sign in failed.';
+          this.notify(this.loginError, 'error');
+          this.refresh();
         }
       }
     }
@@ -503,14 +558,16 @@
         return;
       }
       if (action === 'demo-login' || action === 'login-submit') {
-        const form = button.closest('[data-form="login"]');
-        if (!form) return;
         event.preventDefault();
-        const { email, password } = this.readLoginFields(form);
+        event.stopPropagation();
+        const form = button.closest('[data-form="login"]') || this.shellEl?.querySelector('[data-form="login"]');
+        const email = form?.querySelector('[name="email"], [type="email"]')?.value || defaultAdminEmail(this.runtime.loadState().business?.name);
         try {
-          this.completeLogin(email, password || 'demo');
+          this.completeLogin(email, 'demo');
         } catch (error) {
-          this.notify(error.message || 'Sign in failed.', 'error');
+          this.loginError = error.message || 'Sign in failed.';
+          this.notify(this.loginError, 'error');
+          this.refresh();
         }
         return;
       }
@@ -629,6 +686,8 @@
 
   function open(options) {
     if (!global.ZapporaPreviewRuntime) return null;
+    if (activeInstance) activeInstance.destroy();
+
     const overlay = ensureOverlay();
     const mount = overlay.querySelector('#zp-shell-mount');
     overlay.hidden = false;
@@ -647,13 +706,14 @@
   }
 
   function close() {
+    if (activeInstance) activeInstance.destroy();
     const overlay = document.getElementById('zp-shell-overlay');
     if (overlay) {
       overlay.hidden = true;
-      overlay.querySelector('#zp-shell-mount').innerHTML = '';
+      const mount = overlay.querySelector('#zp-shell-mount');
+      if (mount) mount.innerHTML = '';
     }
     document.body.style.overflow = '';
-    activeInstance = null;
 
     global.parent?.postMessage({
       protocol: global.ZapporaPreviewRuntime?.PROTOCOL || 'zappora-preview',

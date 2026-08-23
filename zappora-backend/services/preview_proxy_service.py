@@ -17,7 +17,7 @@ ALLOWED_HOST_SUFFIXES = (
 )
 
 INJECTION_MARKER = "<!-- zappora-preview-runtime -->"
-ASSET_VERSION = "v=7"
+ASSET_VERSION = "v=8"
 V4_REQUIRED = ("preview-domain-packs.js", "preview-app-shell.js", "preview-shell.css")
 
 
