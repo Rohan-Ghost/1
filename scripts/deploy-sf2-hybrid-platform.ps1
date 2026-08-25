@@ -1,0 +1,162 @@
+# Deploy SF2 Hybrid Production Platform to AWS account 386441242657
+# Usage: $env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-sf2-hybrid-platform.ps1
+
+$ErrorActionPreference = "Stop"
+$Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
+$Region = "us-east-1"
+$AccountId = "386441242657"
+$Root = Split-Path -Parent $PSScriptRoot
+$Backend = Join-Path $Root "zappora-backend"
+$ApiId = "umb7hbo965"
+$UnifiedLambda = "Order-Creation-Lambda"
+$Sf2Lambda = "sf2-hybrid-pipeline"
+$Sf2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
+$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+
+Write-Host "=== SF2 Hybrid Platform Deploy ==="
+Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Account --output text)
+
+# 0. Grant Step Functions role permission to invoke sf2-hybrid-pipeline
+$SfRoleName = "StepFunctions-sf2-production-deployment-role-ipjj5itya"
+$sfPolicyFile = Join-Path $env:TEMP "sf2-sfn-lambda-policy.json"
+@'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":"arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline"}]}
+'@ | Set-Content -Encoding ascii $sfPolicyFile
+aws iam put-role-policy --role-name $SfRoleName --policy-name InvokeSf2HybridPipeline --policy-document "file://$sfPolicyFile" --profile $Profile 2>$null
+
+# Delete failed stack if in ROLLBACK_COMPLETE
+$stackStatus = aws cloudformation describe-stacks --stack-name zappora-sf2-hybrid --profile $Profile --region $Region --query "Stacks[0].StackStatus" --output text 2>$null
+if ($stackStatus -eq "ROLLBACK_COMPLETE") {
+    Write-Host "Deleting failed stack zappora-sf2-hybrid ..."
+    aws cloudformation delete-stack --stack-name zappora-sf2-hybrid --profile $Profile --region $Region
+    aws cloudformation wait stack-delete-complete --stack-name zappora-sf2-hybrid --profile $Profile --region $Region
+}
+
+# 1. CloudFormation — Projects table + IAM
+Write-Host "`n[1/5] Deploying CloudFormation stack zappora-sf2-hybrid ..."
+aws cloudformation deploy `
+    --template-file (Join-Path $Root "infra\cdk\sf2-hybrid-platform.yaml") `
+    --stack-name zappora-sf2-hybrid `
+    --capabilities CAPABILITY_NAMED_IAM `
+    --parameter-overrides ProjectsTableName=zappora-projects Sf2StateMachineArn=$Sf2Arn `
+    --profile $Profile --region $Region --no-fail-on-empty-changeset
+
+# 2. Update Step Function ASL
+Write-Host "`n[2/5] Updating sf2-production-deployment Step Function ..."
+$aslFile = Join-Path $Root "infra\step-functions\sf2-production-deployment.asl.json"
+aws stepfunctions update-state-machine `
+    --state-machine-arn $Sf2Arn `
+    --definition "file://$aslFile" `
+    --profile $Profile --region $Region
+
+# 3. Build Lambda package (shared for both Lambdas)
+Write-Host "`n[3/5] Building Lambda package ..."
+$Package = Join-Path $Backend "package"
+$Zip = Join-Path $Backend "lambda.zip"
+$python = "C:\Users\paygh\AppData\Local\Python\bin\python.exe"
+if (-not (Test-Path $python)) { $python = "python" }
+
+if (Test-Path $Package) { Remove-Item $Package -Recurse -Force }
+New-Item -ItemType Directory -Path $Package | Out-Null
+& $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
+
+$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "compliance", "identity", "store", "provisioning", "compilers", "schema")
+foreach ($dir in $dirsToCopy) {
+    $src = Join-Path $Backend $dir
+    if (Test-Path $src) { Copy-Item -Recurse -Force $src -Destination $Package }
+}
+Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
+
+if (Test-Path $Zip) { Remove-Item $Zip -Force }
+Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
+$Key = "lambda/sf2-hybrid-$(Get-Date -Format 'yyyyMMddHHmmss').zip"
+aws s3 cp $Zip "s3://$Bucket/$Key" --profile $Profile --region $Region
+
+# 4. Deploy sf2-hybrid-pipeline Lambda (create if missing)
+Write-Host "`n[4/5] Deploying $Sf2Lambda Lambda ..."
+$sf2Exists = $false
+try {
+    aws lambda get-function --function-name $Sf2Lambda --region $Region --profile $Profile 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { $sf2Exists = $true }
+} catch { }
+
+if ($sf2Exists) {
+    aws lambda update-function-code --function-name $Sf2Lambda --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile
+    aws lambda wait function-updated --function-name $Sf2Lambda --region $Region --profile $Profile
+    aws lambda update-function-configuration --function-name $Sf2Lambda `
+        --handler sf2.handler.lambda_handler `
+        --timeout 300 --memory-size 1024 `
+        --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2Arn}" `
+        --region $Region --profile $Profile
+} else {
+    Write-Host "Creating $Sf2Lambda (first deploy) ..."
+    $roleArn = "arn:aws:iam::${AccountId}:role/sf2-hybrid-pipeline"
+    aws lambda create-function --function-name $Sf2Lambda `
+        --runtime python3.12 --handler sf2.handler.lambda_handler `
+        --role $roleArn --timeout 300 --memory-size 1024 `
+        --code S3Bucket=$Bucket,S3Key=$Key `
+        --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2Arn}" `
+        --region $Region --profile $Profile
+    aws lambda wait function-active --function-name $Sf2Lambda --region $Region --profile $Profile
+}
+
+# Grant Step Functions permission to invoke sf2-hybrid-pipeline
+aws lambda add-permission --function-name $Sf2Lambda `
+    --statement-id "sf2-stepfunctions-invoke" `
+    --action lambda:InvokeFunction `
+    --principal states.amazonaws.com `
+    --source-arn $Sf2Arn `
+    --region $Region --profile $Profile 2>$null
+
+# Deploy unified API Lambda
+Write-Host "Updating $UnifiedLambda ..."
+aws lambda update-function-code --function-name $UnifiedLambda --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile
+aws lambda wait function-updated --function-name $UnifiedLambda --region $Region --profile $Profile
+
+# Merge env vars (preserve existing Razorpay etc.) via cli-input-json
+$currentEnv = aws lambda get-function-configuration --function-name $UnifiedLambda --region $Region --profile $Profile --output json | ConvertFrom-Json
+$vars = @{}
+$currentEnv.Environment.Variables.PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
+$vars["PROJECTS_TABLE_NAME"] = "zappora-projects"
+$vars["PRODUCTION_STATE_MACHINE_ARN"] = $Sf2Arn
+$vars["SF2_STATE_MACHINE_ARN"] = $Sf2Arn
+$vars["PAYMENTS_TABLE"] = "zappora-payments"
+$vars["DEPLOYMENTS_TABLE"] = "zappora-deployments"
+$envUpdatePath = Join-Path $env:TEMP "zappora-lambda-env-update.json"
+$payload = @{ FunctionName = $UnifiedLambda; Timeout = 300; Environment = @{ Variables = $vars } }
+[System.IO.File]::WriteAllText($envUpdatePath, ($payload | ConvertTo-Json -Depth 5 -Compress))
+aws lambda update-function-configuration --cli-input-json "file://$($envUpdatePath.Replace('\','/'))" --region $Region --profile $Profile
+
+# 5. Wire API Gateway routes for SF2 endpoints
+Write-Host "`n[5/5] Wiring API Gateway routes ..."
+$integrationId = (aws apigatewayv2 get-integrations --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json).Items |
+    Where-Object { $_.IntegrationUri -like "*$UnifiedLambda*" } |
+    Select-Object -First 1 -ExpandProperty IntegrationId
+
+if (-not $integrationId) {
+    $integrationId = (aws apigatewayv2 get-integrations --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json).Items[0].IntegrationId
+}
+
+$newRoutes = @(
+    "POST /generate",
+    "POST /billing/checkout",
+    "POST /billing/webhook",
+    "POST /sf2/run",
+    "GET /sf2/status"
+)
+$existing = aws apigatewayv2 get-routes --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json
+foreach ($routeKey in $newRoutes) {
+    $found = $existing.Items | Where-Object { $_.RouteKey -eq $routeKey }
+    if ($found) {
+        Write-Host "  Route exists: $routeKey"
+    } else {
+        Write-Host "  Creating route: $routeKey"
+        aws apigatewayv2 create-route --api-id $ApiId --route-key $routeKey `
+            --target "integrations/$integrationId" --region $Region --profile $Profile | Out-Null
+    }
+}
+
+Write-Host "`n=== Deploy complete ==="
+Write-Host "API: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"
+Write-Host "Endpoints: POST /generate, POST /billing/checkout, POST /billing/webhook, POST /sf2/run, GET /sf2/status"
+Write-Host "SF2 ARN: $Sf2Arn"

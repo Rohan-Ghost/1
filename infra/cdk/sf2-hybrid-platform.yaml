@@ -114,8 +114,7 @@
         "Environment": {
           "Variables": {
             "PROJECTS_TABLE_NAME": { "Ref": "ProjectsTableName" },
-            "SF2_STATE_MACHINE_ARN": { "Ref": "Sf2StateMachineArn" },
-            "AWS_REGION": "us-east-1"
+            "SF2_STATE_MACHINE_ARN": { "Ref": "Sf2StateMachineArn" }
           }
         },
         "Code": {
