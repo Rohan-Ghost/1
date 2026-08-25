@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Zappora Production IR v1",
+  "type": "object",
+  "required": ["irVersion", "projectId", "planId", "platforms", "identity", "compliance"],
+  "properties": {
+    "irVersion": { "type": "string", "const": "1.0" },
+    "projectId": { "type": "string" },
+    "userId": { "type": "string" },
+    "planId": { "type": "string" },
+    "platforms": {
+      "type": "array",
+      "items": { "enum": ["web", "ios", "android", "pwa", "sovereign"] }
+    },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "prompt": { "type": "string" },
+    "appName": { "type": "string" },
+    "domain": { "type": "object" },
+    "vertical": { "type": "string" },
+    "designTokens": { "type": "object" },
+    "compliance": {
+      "type": "object",
+      "required": ["zone", "packs"],
+      "properties": {
+        "zone": { "enum": ["A", "B", "C"] },
+        "packs": { "type": "array", "items": { "type": "string" } },
+        "controls": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "properties": {
+        "iosBundleId": { "type": "string" },
+        "androidPackageName": { "type": "string" },
+        "webSubdomain": { "type": "string" },
+        "privacyPolicyUrl": { "type": "string" },
+        "termsUrl": { "type": "string" },
+        "supportUrl": { "type": "string" },
+        "iconSetId": { "type": "string" },
+        "splashSetId": { "type": "string" },
+        "signingProfile": { "type": "string" }
+      }
+    },
+    "scaleProfile": { "type": "string" },
+    "screens": { "type": "array", "items": { "type": "string" } },
+    "backend": { "type": "object" },
+    "infra": { "type": "object" },
+    "artifacts": { "type": "object" }
+  }
+}

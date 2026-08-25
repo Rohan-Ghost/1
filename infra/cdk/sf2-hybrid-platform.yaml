@@ -1,0 +1,179 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Zappora SF2 Hybrid Production Platform — Projects table, SF2 Lambda, IAM",
+  "Parameters": {
+    "ProjectsTableName": {
+      "Type": "String",
+      "Default": "zappora-projects"
+    },
+    "Sf2StateMachineArn": {
+      "Type": "String",
+      "Default": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+    },
+    "LambdaFunctionName": {
+      "Type": "String",
+      "Default": "Order-Creation-Lambda"
+    },
+    "Sf2PipelineLambdaName": {
+      "Type": "String",
+      "Default": "sf2-hybrid-pipeline"
+    }
+  },
+  "Resources": {
+    "ProjectsTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": { "Ref": "ProjectsTableName" },
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          { "AttributeName": "user_id", "AttributeType": "S" },
+          { "AttributeName": "project_id", "AttributeType": "S" },
+          { "AttributeName": "status", "AttributeType": "S" }
+        ],
+        "KeySchema": [
+          { "AttributeName": "user_id", "KeyType": "HASH" },
+          { "AttributeName": "project_id", "KeyType": "RANGE" }
+        ],
+        "GlobalSecondaryIndexes": [
+          {
+            "IndexName": "by-status",
+            "KeySchema": [
+              { "AttributeName": "status", "KeyType": "HASH" },
+              { "AttributeName": "project_id", "KeyType": "RANGE" }
+            ],
+            "Projection": { "ProjectionType": "ALL" }
+          }
+        ],
+        "Tags": [
+          { "Key": "Project", "Value": "Zappora" },
+          { "Key": "Component", "Value": "SF2-Hybrid" }
+        ]
+      }
+    },
+    "Sf2PipelineLambdaRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": { "Ref": "Sf2PipelineLambdaName" },
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Service": "lambda.amazonaws.com" },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "Sf2HybridPipelinePolicy",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:Query"
+                  ],
+                  "Resource": [
+                    { "Fn::GetAtt": ["ProjectsTable", "Arn"] },
+                    { "Fn::Sub": "${ProjectsTable.Arn}/index/*" }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["s3:PutObject", "s3:GetObject"],
+                  "Resource": "arn:aws:s3:::zappora-tenant-artifacts-prod/*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["secretsmanager:GetSecretValue"],
+                  "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Sf2PipelineLambda": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": { "Ref": "Sf2PipelineLambdaName" },
+        "Runtime": "python3.12",
+        "Handler": "sf2.handler.lambda_handler",
+        "Timeout": 300,
+        "MemorySize": 1024,
+        "Role": { "Fn::GetAtt": ["Sf2PipelineLambdaRole", "Arn"] },
+        "Environment": {
+          "Variables": {
+            "PROJECTS_TABLE_NAME": { "Ref": "ProjectsTableName" },
+            "SF2_STATE_MACHINE_ARN": { "Ref": "Sf2StateMachineArn" },
+            "AWS_REGION": "us-east-1"
+          }
+        },
+        "Code": {
+          "ZipFile": "def lambda_handler(e,c): return {'statusCode':200,'body':'placeholder'}"
+        },
+        "Tags": [
+          { "Key": "Project", "Value": "Zappora" },
+          { "Key": "Component", "Value": "SF2-Hybrid" }
+        ]
+      }
+    },
+    "ApiLambdaSf2Policy": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyName": "ZapporaSf2HybridAccess",
+        "Roles": ["Order-Creation-Lambda-role-7imqerpa"],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "states:StartExecution",
+                "states:DescribeExecution",
+                "states:GetExecutionHistory"
+              ],
+              "Resource": [
+                { "Ref": "Sf2StateMachineArn" },
+                { "Fn::Sub": "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*" }
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:Query"
+              ],
+              "Resource": [
+                { "Fn::GetAtt": ["ProjectsTable", "Arn"] },
+                { "Fn::Sub": "${ProjectsTable.Arn}/index/*" }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ProjectsTableName": {
+      "Value": { "Ref": "ProjectsTableName" }
+    },
+    "ProjectsTableArn": {
+      "Value": { "Fn::GetAtt": ["ProjectsTable", "Arn"] }
+    },
+    "Sf2PipelineLambdaArn": {
+      "Value": { "Fn::GetAtt": ["Sf2PipelineLambda", "Arn"] }
+    }
+  }
+}

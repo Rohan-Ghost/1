@@ -86,6 +86,7 @@ def table_name(key: str) -> str:
         "deployments": "DEPLOYMENTS_TABLE",
         "onboarding": "ONBOARDING_TABLE",
         "early_access": "TABLE_NAME",
+        "projects": "PROJECTS_TABLE_NAME",
     }
     env_key = env_map.get(key, "")
     if env_key and os.environ.get(env_key):
@@ -95,6 +96,7 @@ def table_name(key: str) -> str:
     fallback = {
         "plans": defaults.get("plansTable", "Plans"),
         "payments": defaults.get("paymentsTable", "zappora-payments"),
+        "projects": defaults.get("projectsTable", "zappora-projects"),
     }
     return fallback.get(key, "")
 

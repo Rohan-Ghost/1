@@ -27,7 +27,8 @@
     "deploymentsTable": "zappora-deployments",
     "onboardingTable": "zappora-onboarding",
     "plansTable": "Plans",
-    "paymentsTable": "zappora-payments"
+    "paymentsTable": "zappora-payments",
+    "projectsTable": "zappora-projects"
   },
   "eventBridge": {
     "sf2TriggerPipeName": "sf2-trigger-pipe",

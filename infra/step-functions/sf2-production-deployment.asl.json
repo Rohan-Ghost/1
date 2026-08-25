@@ -1,0 +1,98 @@
+{
+  "Comment": "SF2 Hybrid Production Platform — post-payment deployment pipeline",
+  "StartAt": "ValidatePaymentGate",
+  "States": {
+    "ValidatePaymentGate": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Or": [
+            { "Variable": "$.paymentVerified", "BooleanEquals": true },
+            { "Variable": "$.source", "StringEquals": "api_deploy" },
+            { "Variable": "$.source", "StringEquals": "razorpay_webhook" },
+            { "Variable": "$.source", "StringEquals": "billing_webhook" },
+            { "Variable": "$.source", "StringEquals": "project_record" }
+          ],
+          "Next": "RunHybridPipeline"
+        }
+      ],
+      "Default": "PaymentGateFailed"
+    },
+    "PaymentGateFailed": {
+      "Type": "Fail",
+      "Error": "PaymentGateError",
+      "Cause": "SF2 requires verified payment before production deployment"
+    },
+    "RunHybridPipeline": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.pipeline",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckPipelineResult"
+    },
+    "CheckPipelineResult": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.pipeline.result.success",
+          "BooleanEquals": true,
+          "Next": "DeploymentSucceeded"
+        }
+      ],
+      "Default": "PipelineFailed"
+    },
+    "DeploymentSucceeded": {
+      "Type": "Pass",
+      "Parameters": {
+        "success": true,
+        "status": "live",
+        "websiteUrl.$": "$.pipeline.result.websiteUrl",
+        "liveUrl.$": "$.pipeline.result.liveUrl",
+        "apiUrl.$": "$.pipeline.result.apiUrl",
+        "dashboardUrl.$": "$.pipeline.result.dashboardUrl",
+        "bundleIds.$": "$.pipeline.result.bundleIds",
+        "artifacts.$": "$.pipeline.result.artifacts",
+        "stages.$": "$.pipeline.result.stages",
+        "ir.$": "$.pipeline.result.ir",
+        "storeGate.$": "$.pipeline.result.storeGate"
+      },
+      "End": true
+    },
+    "PipelineFailed": {
+      "Type": "Pass",
+      "Parameters": {
+        "success": false,
+        "status": "failed",
+        "error.$": "$.error",
+        "pipeline.$": "$.pipeline"
+      },
+      "End": true
+    }
+  }
+}

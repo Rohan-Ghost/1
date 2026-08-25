@@ -1,13 +1,23 @@
-def classify_domain(prompt):
-    prompt = prompt.lower()
+"""
+Policy engine — compliance zone classification (no hard blocks).
 
-    if any(x in prompt for x in ["trading", "stock", "crypto", "loan", "bank"]):
-        return "finance"
+Re-exports compliance routing for backward compatibility with preview routes.
+"""
 
-    if any(x in prompt for x in ["government", "gov", "public scheme"]):
-        return "government"
+from compliance.domain_packs import (
+    UpgradeRequiredError,
+    check_plan_upgrade_required,
+    classify_vertical,
+    route_compliance,
+    zone_for_vertical,
+)
 
-    if any(x in prompt for x in ["betting", "casino", "gambling"]):
-        return "gaming"
 
-    return "allowed"
+def classify_domain(prompt: str) -> str:
+    """Legacy classifier — returns vertical name for preview routes."""
+    return classify_vertical(prompt)
+
+
+def classify_compliance(prompt: str, plan_max_zone: str = "A", business_category: str = "") -> dict:
+    """Route to compliance zone without blocking."""
+    return route_compliance(prompt, plan_max_zone, business_category)

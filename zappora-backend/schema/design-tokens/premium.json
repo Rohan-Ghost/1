@@ -1,0 +1,8 @@
+{
+  "tier": "premium",
+  "typography": { "fontFamily": "Plus Jakarta Sans, sans-serif", "headingScale": 1.35, "bodySize": "16px" },
+  "colors": { "primary": "#4c1d95", "secondary": "#6d28d9", "background": "#fafafa", "surface": "#ffffff", "text": "#020617", "accent": "#0d9488", "gradient": true },
+  "spacing": { "unit": 4, "sectionGap": 48 },
+  "radius": { "card": 16, "button": 10 },
+  "components": { "header": "glass", "navigation": "adaptive", "cards": "premium-shadow", "animations": "rich", "microInteractions": true }
+}

@@ -68,6 +68,48 @@ def _parse_output(raw_output: str) -> Dict[str, Any]:
         return {"raw": raw_output}
 
 
+def _sf2_stages(status: str) -> List[Dict[str, Any]]:
+    """SF2 Hybrid Production pipeline stages for deployment polling UI."""
+    labels = [
+        ("load_config", "Load Project Config"),
+        ("segregate", "Plan & Feature Segregation"),
+        ("compliance", "Compliance Zone Routing"),
+        ("ir", "Finalize Production IR"),
+        ("identity", "Generate Unique App Identity"),
+        ("ui", "UI Compiler"),
+        ("backend", "Backend Build"),
+        ("scale", "Apply Scale Profile"),
+        ("infra", "Provision Infrastructure"),
+        ("web", "Deploy Web"),
+        ("mobile", "Build Mobile"),
+        ("store_gate", "Store Readiness Gate"),
+        ("live", "Deploy Production"),
+    ]
+    stages: List[Dict[str, Any]] = []
+    total = len(labels)
+    for idx, (stage_id, label) in enumerate(labels):
+        if status == "SUCCEEDED":
+            stage_status = "completed"
+            percent = 100
+        elif status == "FAILED":
+            stage_status = "failed" if idx == total - 1 else "completed"
+            percent = 100 if stage_status == "completed" else 0
+        elif status == "RUNNING":
+            progress_idx = min(int(total * 0.45), total - 2)
+            if idx < progress_idx:
+                stage_status = "completed"
+            elif idx == progress_idx:
+                stage_status = "in_progress"
+            else:
+                stage_status = "pending"
+            percent = 100 if stage_status == "completed" else (50 if stage_status == "in_progress" else 0)
+        else:
+            stage_status = "pending"
+            percent = 0
+        stages.append({"id": stage_id, "label": label, "status": stage_status, "percent": percent})
+    return stages
+
+
 def _default_stages(status: str) -> List[Dict[str, Any]]:
     labels = [
         ("workspace", "Workspace Created"),
@@ -153,6 +195,9 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     output = _parse_output(response.get("output") or "")
     deployment_id = execution_arn.rsplit(":", 1)[-1]
 
+    # Use SF2 hybrid stages when output contains pipeline stages
+    stage_fn = _sf2_stages if output.get("stages") or output.get("ir") else _default_stages
+
     mapped_status = {
         "RUNNING": "deploying",
         "SUCCEEDED": "ready",
@@ -166,6 +211,10 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "websiteUrl": output.get("websiteUrl") or output.get("liveUrl") or output.get("url") or "",
         "dashboardUrl": output.get("dashboardUrl") or "/dashboard/dashboard.html",
         "amplifyAppId": output.get("amplifyAppId") or "",
+        "androidApkUrl": output.get("artifacts", {}).get("androidApkUrl", "") if isinstance(output.get("artifacts"), dict) else "",
+        "androidAabUrl": output.get("artifacts", {}).get("androidAabUrl", "") if isinstance(output.get("artifacts"), dict) else "",
+        "iosBuildUrl": output.get("artifacts", {}).get("iosBuildUrl", "") if isinstance(output.get("artifacts"), dict) else "",
+        "bundleIds": output.get("bundleIds") or {},
     }
     domain = {
         "liveDomain": _live_domain_from_output(output, artifacts["websiteUrl"]),
@@ -179,7 +228,7 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "status": mapped_status,
         "percent": percent,
         "estimatedSecondsRemaining": 0 if mapped_status == "ready" else 120,
-        "stages": _default_stages(status),
+        "stages": stage_fn(status),
         "domain": domain,
         "artifacts": artifacts,
         "startedAt": _isoformat(response.get("startDate")),

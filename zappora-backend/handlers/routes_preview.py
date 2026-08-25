@@ -11,6 +11,7 @@ from agents.supervisor import run_supervisor
 from router import parse_body, register, response
 from services.dynamodb_service import save_project
 from services.metrics_service import track_preview_generation
+from compliance.domain_packs import check_plan_upgrade_required
 from services.policy_engine import classify_domain
 from services.preview_job_service import describe_preview_job
 from services.preview_proxy_service import build_proxied_preview
@@ -96,8 +97,17 @@ def _handle_preview_generate_sf1(body: Dict[str, Any]) -> Dict[str, Any]:
     message_id = body.get("messageId") or body.get("jobId") or str(uuid.uuid4())
 
     domain = classify_domain(prompt)
-    if domain in ("finance", "government", "gaming"):
-        return {"error": f"{domain} apps are not supported on Zappora", "status_code": 403}
+    plan_id = body.get("planId") or body.get("plan_id", "launch")
+    upgrade_required, compliance_details = check_plan_upgrade_required(
+        prompt, plan_id, "A", body.get("category", "")
+    )
+    if upgrade_required:
+        return {
+            "error": compliance_details.get("message"),
+            "upgradeRequired": True,
+            "status_code": 402,
+            **compliance_details,
+        }
 
     payload = [{
         "messageId": message_id,
@@ -131,6 +141,8 @@ def _handle_preview_generate(event: Dict[str, Any], context) -> Dict[str, Any]:
 
         if use_sf1 and body.get("prompt"):
             result = _handle_preview_generate_sf1(body)
+            if result.get("status_code") == 402:
+                return response(402, {k: v for k, v in result.items() if k != "status_code"})
             if result.get("status_code") == 403:
                 return response(403, {"error": result["error"]})
             track_preview_generation((time.perf_counter() - start) * 1000, success=True, project_id=result.get("jobId"))
@@ -142,8 +154,12 @@ def _handle_preview_generate(event: Dict[str, Any], context) -> Dict[str, Any]:
             return response(400, {"error": "Prompt required"})
 
         domain = classify_domain(prompt)
-        if domain in ["finance", "government", "gaming"]:
-            return response(403, {"error": f"{domain} apps are not supported on Zappora"})
+        plan_id = body.get("planId") or body.get("plan_id", "launch")
+        upgrade_required, compliance_details = check_plan_upgrade_required(
+            prompt, plan_id, "A", body.get("category", "")
+        )
+        if upgrade_required:
+            return response(402, {"upgradeRequired": True, **compliance_details})
 
         project_id = str(uuid.uuid4())
         result = run_supervisor(prompt, user_id, project_id)

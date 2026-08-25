@@ -1,57 +1,80 @@
+"""
+SF1 generate endpoint — preview intake, compliance zone routing, project save.
+"""
+
+from __future__ import annotations
+
 import json
 import uuid
+from typing import Any, Dict
 
 from agents.supervisor import run_supervisor
-from services.dynamodb_service import save_project
-from services.policy_engine import classify_domain
+from compliance.domain_packs import check_plan_upgrade_required
+from services.dynamodb_service import create_project_from_generate, put_project
+from sf2.segregation import get_plan_entitlements
+
+
+def generate_project(body: Dict[str, Any]) -> Dict[str, Any]:
+    user_id = body.get("user_id") or body.get("userId") or f"user_{uuid.uuid4().hex[:8]}"
+    prompt = body.get("prompt", "")
+
+    if not prompt:
+        raise ValueError("Prompt required")
+
+    plan_id = body.get("planId") or body.get("plan_id", "launch")
+    plan = get_plan_entitlements(plan_id)
+    business_category = body.get("businessCategory") or body.get("business_category", "")
+
+    upgrade_required, details = check_plan_upgrade_required(
+        prompt,
+        plan_id,
+        plan.get("maxComplianceZone", "A"),
+        business_category,
+    )
+    if upgrade_required:
+        return {
+            "success": False,
+            "upgradeRequired": True,
+            "httpStatus": 402,
+            **details,
+        }
+
+    project_id = body.get("project_id") or body.get("projectId") or f"proj_{uuid.uuid4().hex[:12]}"
+    preview_result = run_supervisor(prompt, user_id, project_id)
+
+    project_record = {
+        "user_id": user_id,
+        "project_id": project_id,
+        "prompt": prompt,
+        "appName": body.get("appName") or body.get("app_name", "My App"),
+        "planId": plan.get("planId"),
+        "platforms": body.get("platforms") or plan.get("platforms", ["web", "ios", "android"]),
+        "features": body.get("features") or plan.get("features", []),
+        "domain": body.get("domain") or {},
+        "businessCategory": business_category,
+        "compliance": details,
+        "status": "awaiting_payment",
+        "preview": preview_result,
+    }
+    put_project(user_id, project_id, project_record)
+
+    return {
+        "success": True,
+        "project_id": project_id,
+        "user_id": user_id,
+        "status": "awaiting_payment",
+        "compliance": details,
+        "data": preview_result,
+    }
 
 
 def lambda_handler(event, context):
     try:
         body = json.loads(event.get("body", "{}"))
-
-        user_id = body.get("user_id")
-        prompt = body.get("prompt")
-
-        # 🔹 1. Validate input
-        if not prompt:
-            return {
-                "statusCode": 400,
-                "body": json.dumps({"error": "Prompt required"})
-            }
-
-        # 🔹 2. Policy check (NEW)
-        domain = classify_domain(prompt)
-
-        if domain in ["finance", "government", "gaming"]:
-            return {
-                "statusCode": 403,
-                "body": json.dumps({
-                    "error": f"{domain} apps are not supported on Zappora"
-                })
-            }
-
-        # 🔹 3. Generate project
-        project_id = str(uuid.uuid4())
-
-        result = run_supervisor(prompt, user_id, project_id)
-
-        # 🔹 4. Save result
-        save_project(user_id, project_id, result)
-
-        # 🔹 5. Return response
-        return {
-            "statusCode": 200,
-            "body": json.dumps({
-                "project_id": project_id,
-                "data": result
-            })
-        }
-
-    except Exception as e:
-        return {
-            "statusCode": 500,
-            "body": json.dumps({
-                "error": str(e)
-            })
-        }
+        result = generate_project(body)
+        status = result.pop("httpStatus", 200 if result.get("success") else 400)
+        return {"statusCode": status, "body": json.dumps(result)}
+    except ValueError as exc:
+        return {"statusCode": 400, "body": json.dumps({"error": str(exc)})}
+    except Exception as exc:
+        return {"statusCode": 500, "body": json.dumps({"error": str(exc)})}

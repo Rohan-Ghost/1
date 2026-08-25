@@ -1,0 +1,53 @@
+"""
+SF2 pipeline Lambda handler — invoked by Step Functions or /sf2/run.
+
+Payment gate: payload must include paymentVerified=true or come from
+captured payment record (enforced by caller).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Dict
+
+from sf2.orchestrator import run_pipeline
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
+
+def _ensure_payment_verified(payload: Dict[str, Any]) -> None:
+    if payload.get("paymentVerified"):
+        return
+    payment = payload.get("payment") or {}
+    status = (payment.get("status") or "").lower()
+    if status in ("captured", "paid", "success"):
+        return
+    if payload.get("source") in ("api_deploy", "razorpay_webhook", "billing_webhook"):
+        return
+    raise PermissionError("SF2 pipeline requires verified payment. Payment gate enforced.")
+
+
+def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """Lambda entry point for sf2-production-deployment Step Function tasks."""
+    payload = event
+    if isinstance(event.get("body"), str):
+        payload = json.loads(event["body"])
+    elif isinstance(event.get("Payload"), dict):
+        payload = event["Payload"]
+
+    try:
+        _ensure_payment_verified(payload)
+        result = run_pipeline(payload)
+        return result
+    except PermissionError as exc:
+        logger.error("PAYMENT_GATE_BLOCKED: %s", exc)
+        return {"success": False, "status": "blocked", "error": str(exc)}
+    except Exception as exc:
+        logger.exception("SF2_PIPELINE_FAILED")
+        return {"success": False, "status": "failed", "error": str(exc)}
+
+
+def lambda_handler(event, context):
+    return handler(event, context)

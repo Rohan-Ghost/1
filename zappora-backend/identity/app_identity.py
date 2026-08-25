@@ -1,0 +1,52 @@
+"""Generate unique, store-safe app identity per tenant."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import uuid
+from typing import Any, Dict
+
+
+def _slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
+    return slug[:32] or "app"
+
+
+def generate_app_identity(
+    project: Dict[str, Any],
+    plan: Dict[str, Any],
+    base_domain: str = "zappora.app",
+) -> Dict[str, Any]:
+    """
+    Generate unique bundle IDs, URLs, and signing profile for store-safe apps.
+    """
+    app_name = project.get("appName") or project.get("app_name") or "ZapporaApp"
+    project_id = project.get("project_id") or project.get("projectId") or uuid.uuid4().hex[:12]
+    user_id = project.get("user_id") or project.get("userId") or "user"
+    tenant_slug = _slugify(app_name)
+    short_id = hashlib.sha256(f"{user_id}:{project_id}".encode()).hexdigest()[:8]
+
+    ios_bundle = f"com.zappora.{tenant_slug}.{short_id}"
+    android_package = f"app.zappora.{tenant_slug}.{short_id}"
+    web_subdomain = f"{tenant_slug}-{short_id}.{base_domain}"
+
+    signing_profile = plan.get("signing", "shared_pool")
+    icon_set_id = f"icon-{short_id}"
+    splash_set_id = f"splash-{short_id}"
+
+    base_url = f"https://{web_subdomain}"
+    return {
+        "iosBundleId": ios_bundle,
+        "androidPackageName": android_package,
+        "webSubdomain": web_subdomain,
+        "webUrl": base_url,
+        "privacyPolicyUrl": f"{base_url}/legal/privacy",
+        "termsUrl": f"{base_url}/legal/terms",
+        "supportUrl": f"{base_url}/support",
+        "iconSetId": icon_set_id,
+        "splashSetId": splash_set_id,
+        "signingProfile": signing_profile,
+        "appSlug": tenant_slug,
+        "shortId": short_id,
+    }
