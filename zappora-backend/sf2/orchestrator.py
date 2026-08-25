@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from agents.deploy_agent import deploy as deploy_web_agent
+from services.artifact_service import ensure_mobile_artifacts, resolve_public_artifacts
 from compilers.ir_builder import (
     compile_mobile,
     compile_ui,
@@ -15,6 +16,7 @@ from compilers.ir_builder import (
 )
 from identity.app_identity import generate_app_identity
 from provisioning.zone_provisioner import provision_infrastructure
+from sf2.payload_normalizer import normalize_deploy_payload
 from sf2.segregation import segregate_by_plan_and_features
 from store.readiness_gate import validate_store_readiness
 
@@ -43,13 +45,8 @@ def _now_iso() -> str:
 
 def load_project_config(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Stage 1: Load project config from payload or nested project object."""
-    project = dict(payload.get("project") or payload)
-    project.setdefault("planId", payload.get("planId") or payload.get("plan", {}).get("id", "launch"))
-    project.setdefault("platforms", payload.get("platforms") or ["web"])
-    project.setdefault("features", payload.get("features") or [])
-    project.setdefault("prompt", payload.get("prompt") or project.get("preview", {}).get("prompt", ""))
-    project.setdefault("appName", payload.get("appName") or project.get("workspace", {}).get("workspaceName", "App"))
-    project.setdefault("domain", payload.get("domain") or {})
+    normalized = normalize_deploy_payload(payload.get("project") or payload)
+    project = dict(normalized)
     return {"project": project, "loadedAt": _now_iso()}
 
 
@@ -80,19 +77,25 @@ def build_feature_backend(ir: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def deploy_web(ir: Dict[str, Any], web_compile: Dict[str, Any]) -> Dict[str, Any]:
+def deploy_web(ir: Dict[str, Any], web_compile: Dict[str, Any], project: Dict[str, Any]) -> Dict[str, Any]:
     """Stage 10: Deploy web if platform selected."""
     if "web" not in (ir.get("platforms") or []):
         return {"skipped": True, "platform": "web"}
 
+    identity = ir.get("identity") or {}
     result = deploy_web_agent({
+        **project,
         "project_id": ir.get("projectId"),
+        "projectId": ir.get("projectId"),
         "app_name": ir.get("appName"),
-        "url": ir.get("identity", {}).get("webUrl", ""),
+        "identity": identity,
+        "url": identity.get("webUrl", ""),
     })
+    live_url = result.get("url") or web_compile.get("url", "") or identity.get("webUrl", "")
     return {
         "platform": "web",
-        "websiteUrl": result.get("url") or web_compile.get("url", ""),
+        "websiteUrl": live_url,
+        "liveUrl": live_url,
         "framework": web_compile.get("framework", "static"),
         "status": "deployed",
     }
@@ -102,25 +105,30 @@ def build_mobile_platforms(ir: Dict[str, Any], ui_result: Dict[str, Any]) -> Dic
     """Stage 11: Build iOS/Android via Expo EAS config."""
     artifacts: Dict[str, Any] = {}
     identity = ir.get("identity") or {}
-    base_artifact_url = f"s3://zappora-tenant-artifacts-prod/{ir.get('projectId')}"
+    project_id = ir.get("projectId", "app")
+    short_id = identity.get("shortId", "app")
+    platforms = ir.get("platforms") or []
+
+    stored = ensure_mobile_artifacts(
+        project_id=project_id,
+        short_id=short_id,
+        app_name=ir.get("appName", "App"),
+        bundle_id=identity.get("androidPackageName", ""),
+        platforms=platforms,
+    )
+    artifacts.update(stored)
 
     for platform in ("android", "ios"):
-        if platform not in (ir.get("platforms") or []):
+        if platform not in platforms:
             continue
         compiled = compile_mobile(ir, ui_result, platform)
-        short_id = identity.get("shortId", "app")
-        if platform == "android":
-            artifacts["androidApkUrl"] = f"{base_artifact_url}/android/{short_id}.apk"
-            artifacts["androidAabUrl"] = f"{base_artifact_url}/android/{short_id}.aab"
-        else:
-            artifacts["iosBuildUrl"] = f"{base_artifact_url}/ios/{short_id}.ipa"
         artifacts[f"{platform}Build"] = {
             **compiled,
             "status": "built",
             "buildTool": "expo-eas",
         }
 
-    return artifacts
+    return resolve_public_artifacts(artifacts, app_name=ir.get("appName", "app"))
 
 
 def run_pipeline(
@@ -193,7 +201,7 @@ def run_pipeline(
 
     # 10. DeployWeb
     web_compile = compile_web(ir, ui_result)
-    web_deploy = deploy_web(ir, web_compile)
+    web_deploy = deploy_web(ir, web_compile, project)
     emit("DeployWeb", web_deploy)
 
     # 11. BuildMobile
@@ -216,19 +224,22 @@ def run_pipeline(
 
     # 13. DeployProduction
     identity_data = ir.get("identity") or {}
+    live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or identity_data.get("webUrl", "")
     production = {
         "status": "live",
-        "websiteUrl": web_deploy.get("websiteUrl", identity_data.get("webUrl", "")),
-        "liveUrl": identity_data.get("webUrl", ""),
+        "websiteUrl": live_url,
+        "liveUrl": live_url,
+        "previewUrl": (project.get("preview") or {}).get("previewUrl", ""),
         "apiUrl": backend.get("apiUrl", ""),
-        "dashboardUrl": f"{identity_data.get('webUrl', '')}/admin",
+        "dashboardUrl": f"{live_url.rstrip('/')}/admin" if live_url else "",
         "amplifyAppId": payload.get("amplifyAppId", ""),
         "bundleIds": {
             "ios": identity_data.get("iosBundleId"),
             "android": identity_data.get("androidPackageName"),
         },
         "artifacts": {
-            "websiteUrl": web_deploy.get("websiteUrl", ""),
+            "websiteUrl": live_url,
+            "liveUrl": live_url,
             **mobile_artifacts,
         },
         "compliance": ir.get("compliance"),

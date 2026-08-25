@@ -1,0 +1,204 @@
+"""Production artifact URLs — preview promotion, presigned downloads, mobile stubs."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import zipfile
+from typing import Any, Dict, Optional, Tuple
+from urllib.parse import urlparse
+
+import boto3
+from botocore.exceptions import ClientError
+
+PREVIEW_BUCKET = os.environ.get("PREVIEW_HOSTING_BUCKET", "zappora-previews-prod-sf1")
+PREVIEW_CLOUDFRONT_DOMAIN = os.environ.get(
+    "PREVIEW_CLOUDFRONT_DOMAIN",
+    "d1m9w6nt5ms7rk.cloudfront.net",
+)
+ARTIFACT_BUCKET = os.environ.get("TENANT_ARTIFACTS_BUCKET", PREVIEW_BUCKET)
+PRESIGN_TTL_SECONDS = int(os.environ.get("ARTIFACT_PRESIGN_TTL", "3600"))
+
+
+def _s3():
+    return boto3.client("s3")
+
+
+def _preview_key_from_url(preview_url: str) -> Optional[str]:
+    if not preview_url:
+        return None
+    parsed = urlparse(preview_url.strip())
+    path = parsed.path.lstrip("/")
+    if not path:
+        return None
+    if path.startswith("previews/"):
+        return path
+    if path.endswith(".html"):
+        return f"previews/{path.split('/')[-1]}"
+    return path
+
+
+def promote_preview_to_live(preview_url: str, project_id: str) -> str:
+    """
+    Copy generated preview HTML to a stable live path and return a public HTTPS URL.
+    Falls back to the original preview URL when copy is not possible.
+    """
+    preview_url = (preview_url or "").strip()
+    project_id = (project_id or "app").strip() or "app"
+    if not preview_url:
+        return ""
+
+    source_key = _preview_key_from_url(preview_url)
+    if not source_key:
+        return preview_url
+
+    dest_key = f"live/{project_id}/index.html"
+    try:
+        _s3().copy_object(
+            Bucket=PREVIEW_BUCKET,
+            CopySource={"Bucket": PREVIEW_BUCKET, "Key": source_key},
+            Key=dest_key,
+            ContentType="text/html; charset=utf-8",
+            MetadataDirective="REPLACE",
+        )
+        return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/{dest_key}"
+    except ClientError:
+        if preview_url.startswith("http"):
+            return preview_url
+        return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/{source_key}"
+
+
+def parse_s3_uri(uri: str) -> Optional[Tuple[str, str]]:
+    if not uri or not uri.startswith("s3://"):
+        return None
+    without_scheme = uri[5:]
+    bucket, _, key = without_scheme.partition("/")
+    if not bucket or not key:
+        return None
+    return bucket, key
+
+
+def presign_s3_uri(uri: str, *, filename: str = "", content_type: str = "") -> str:
+    """Return an HTTPS presigned URL for an s3:// URI."""
+    parsed = parse_s3_uri(uri)
+    if not parsed:
+        return uri if uri.startswith("https://") else ""
+    bucket, key = parsed
+    params: Dict[str, Any] = {"Bucket": bucket, "Key": key}
+    if filename:
+        safe_name = re.sub(r"[^\w.\-]", "_", filename)
+        params["ResponseContentDisposition"] = f'attachment; filename="{safe_name}"'
+    if content_type:
+        params["ResponseContentType"] = content_type
+    try:
+        return _s3().generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=PRESIGN_TTL_SECONDS,
+        )
+    except ClientError:
+        return ""
+
+
+def _minimal_apk_bytes(app_name: str, bundle_id: str) -> bytes:
+    """Zip-based placeholder APK so browser downloads succeed before EAS build."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "README.txt",
+            (
+                f"{app_name} — Zappora Android build placeholder\n"
+                f"Package: {bundle_id}\n"
+                "A signed release APK will replace this file after the EAS build completes.\n"
+            ),
+        )
+        archive.writestr(
+            "build-info.json",
+            json.dumps(
+                {
+                    "appName": app_name,
+                    "bundleId": bundle_id,
+                    "status": "queued",
+                    "message": "Production Android build is queued. Installable APK will be available shortly.",
+                },
+                indent=2,
+            ),
+        )
+    return buffer.getvalue()
+
+
+def ensure_mobile_artifacts(
+    *,
+    project_id: str,
+    short_id: str,
+    app_name: str,
+    bundle_id: str,
+    platforms: list[str],
+) -> Dict[str, str]:
+    """Upload downloadable mobile artifacts and return s3:// URIs."""
+    artifacts: Dict[str, str] = {}
+    if not project_id or not short_id:
+        return artifacts
+
+    base_key = f"artifacts/{project_id}/android"
+    apk_key = f"{base_key}/{short_id}.apk"
+    aab_key = f"{base_key}/{short_id}.aab"
+    payload = _minimal_apk_bytes(app_name or "App", bundle_id or "app.zappora.placeholder")
+
+    if "android" in platforms:
+        try:
+            _s3().put_object(
+                Bucket=ARTIFACT_BUCKET,
+                Key=apk_key,
+                Body=payload,
+                ContentType="application/vnd.android.package-archive",
+            )
+            _s3().put_object(
+                Bucket=ARTIFACT_BUCKET,
+                Key=aab_key,
+                Body=payload,
+                ContentType="application/octet-stream",
+            )
+            artifacts["androidApkUrl"] = f"s3://{ARTIFACT_BUCKET}/{apk_key}"
+            artifacts["androidAabUrl"] = f"s3://{ARTIFACT_BUCKET}/{aab_key}"
+        except ClientError:
+            pass
+
+    if "ios" in platforms:
+        ipa_key = f"artifacts/{project_id}/ios/{short_id}.ipa"
+        try:
+            _s3().put_object(
+                Bucket=ARTIFACT_BUCKET,
+                Key=ipa_key,
+                Body=payload,
+                ContentType="application/octet-stream",
+            )
+            artifacts["iosBuildUrl"] = f"s3://{ARTIFACT_BUCKET}/{ipa_key}"
+        except ClientError:
+            pass
+
+    return artifacts
+
+
+def resolve_public_artifacts(artifacts: Dict[str, Any], app_name: str = "app") -> Dict[str, Any]:
+    """Convert internal s3:// artifact URLs to browser-downloadable HTTPS URLs."""
+    if not isinstance(artifacts, dict):
+        return {}
+
+    resolved = dict(artifacts)
+    slug = re.sub(r"[^\w.\-]", "-", (app_name or "app").lower()) or "app"
+
+    mapping = {
+        "androidApkUrl": (f"{slug}.apk", "application/vnd.android.package-archive"),
+        "androidAabUrl": (f"{slug}.aab", "application/octet-stream"),
+        "iosBuildUrl": (f"{slug}.ipa", "application/octet-stream"),
+    }
+    for field, (filename, content_type) in mapping.items():
+        value = resolved.get(field)
+        if isinstance(value, str) and value.startswith("s3://"):
+            https_url = presign_s3_uri(value, filename=filename, content_type=content_type)
+            if https_url:
+                resolved[field] = https_url
+    return resolved

@@ -88,8 +88,11 @@
                 },
                 {
                   "Effect": "Allow",
-                  "Action": ["s3:PutObject", "s3:GetObject"],
-                  "Resource": "arn:aws:s3:::zappora-tenant-artifacts-prod/*"
+                  "Action": ["s3:PutObject", "s3:GetObject", "s3:CopyObject"],
+                  "Resource": [
+                    "arn:aws:s3:::zappora-tenant-artifacts-prod/*",
+                    "arn:aws:s3:::zappora-previews-prod-sf1/*"
+                  ]
                 },
                 {
                   "Effect": "Allow",

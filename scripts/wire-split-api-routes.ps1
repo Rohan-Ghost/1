@@ -53,6 +53,7 @@ $routeMap = @{
     "POST /api/v1/domains/validate" = $deployInt
     "POST /api/v1/deploy" = $deployInt
     "GET /api/v1/deploy/{deploymentId}" = $deployInt
+    "GET /api/v1/deploy/{deploymentId}/artifacts/{artifactType}" = $deployInt
 }
 
 $routes = aws apigatewayv2 get-routes --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json

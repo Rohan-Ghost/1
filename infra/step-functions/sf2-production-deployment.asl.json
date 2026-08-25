@@ -6,13 +6,40 @@
       "Type": "Choice",
       "Choices": [
         {
-          "Or": [
-            { "Variable": "$.paymentVerified", "BooleanEquals": true },
-            { "Variable": "$.source", "StringEquals": "api_deploy" },
-            { "Variable": "$.source", "StringEquals": "razorpay_webhook" },
-            { "Variable": "$.source", "StringEquals": "billing_webhook" },
-            { "Variable": "$.source", "StringEquals": "project_record" }
+          "Variable": "$.source",
+          "StringEquals": "api_deploy",
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "razorpay_webhook",
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "billing_webhook",
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "project_record",
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "And": [
+            { "Variable": "$.paymentVerified", "IsPresent": true },
+            { "Variable": "$.paymentVerified", "BooleanEquals": true }
           ],
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "Variable": "$.payment.paymentStatus",
+          "StringEquals": "completed",
+          "Next": "RunHybridPipeline"
+        },
+        {
+          "Variable": "$.billing.paymentStatus",
+          "StringEquals": "completed",
           "Next": "RunHybridPipeline"
         }
       ],

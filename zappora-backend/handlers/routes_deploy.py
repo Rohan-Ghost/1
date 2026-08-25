@@ -11,6 +11,7 @@ from api.projects import create_deployment, create_workspace
 from router import parse_body, register, response
 from services.deployments_service import get_deployment, save_deployment
 from services.onboarding_service import save_onboarding
+from services.artifact_service import presign_s3_uri, resolve_public_artifacts
 from services.step_functions_service import describe_deployment, resolve_execution_arn
 
 
@@ -34,6 +35,7 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
     sf_payload = {
         **payload,
         "payment": payment,
+        "paymentVerified": True,
         "source": "api_deploy",
         "region": os.environ.get("AWS_REGION", "us-east-1"),
         "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),
@@ -116,13 +118,55 @@ def _handle_deploy_status(event: Dict[str, Any], context) -> Dict[str, Any]:
             merged_domain["liveDomain"] = (
                 nested.get("liveDomain") or nested.get("customDomain") or nested.get("purchasedDomain") or ""
             )
+        merged_artifacts = {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})}
+        preview_url = (
+            merged_artifacts.get("previewUrl")
+            or (stored.get("preview") or {}).get("previewUrl")
+            or ""
+        )
+        app_name = (stored.get("preview") or {}).get("appName") or (stored.get("workspace") or {}).get("workspaceName") or "app"
         deployment = {
             **stored,
             **deployment,
             "domain": merged_domain,
-            "artifacts": {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})},
+            "artifacts": resolve_public_artifacts({**merged_artifacts, "previewUrl": preview_url}, app_name=app_name),
         }
     return response(200, {"success": True, "deployment": deployment})
+
+
+def _handle_deploy_artifact(event: Dict[str, Any], context) -> Dict[str, Any]:
+    route_param = event.get("_route_param") or ""
+    deployment_id, _, artifact_type = route_param.partition("/artifacts/")
+    if not deployment_id or not artifact_type:
+        return response(400, {"error": "deploymentId and artifact type are required."})
+
+    stored = get_deployment(deployment_id)
+    execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(deployment_id)
+    deployment = describe_deployment(execution_arn)
+    artifacts = deployment.get("artifacts") or {}
+
+    field_map = {
+        "android-apk": "androidApkUrl",
+        "android-aab": "androidAabUrl",
+        "ios": "iosBuildUrl",
+    }
+    field = field_map.get(artifact_type.lower())
+    if not field:
+        return response(400, {"error": f"Unsupported artifact type: {artifact_type}"})
+
+    download_url = artifacts.get(field, "")
+    if download_url.startswith("s3://"):
+        app_name = (stored or {}).get("preview", {}).get("appName", "app")
+        ext = artifact_type.split("-")[-1]
+        download_url = presign_s3_uri(
+            download_url,
+            filename=f"{app_name}.{ext}",
+        )
+
+    if not download_url:
+        return response(404, {"error": "Artifact is not available yet."})
+
+    return response(200, {"success": True, "downloadUrl": download_url, "artifactType": artifact_type})
 
 
 def register_deploy_routes() -> None:
@@ -130,6 +174,7 @@ def register_deploy_routes() -> None:
     register("POST", "/api/v1/domains/validate", _handle_validate_domain)
     register("POST", "/api/v1/deploy", _handle_deploy)
     register("GET", "deploy_status", _handle_deploy_status)
+    register("GET", "deploy_artifact", _handle_deploy_artifact)
 
 
 DEPLOY_PREFIXES = [
@@ -137,4 +182,5 @@ DEPLOY_PREFIXES = [
     "/api/v1/domains/",
     "/api/v1/deploy",
     "deploy_status",
+    "deploy_artifact",
 ]

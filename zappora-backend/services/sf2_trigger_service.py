@@ -15,6 +15,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.step_functions_service import resolve_execution_arn, start_production_deployment
+from sf2.payload_normalizer import normalize_deploy_payload
 
 
 def parse_deploy_payload(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -103,6 +104,7 @@ def trigger_sf2_for_payment(
     if not sf_payload:
         return None
 
+    sf_payload = normalize_deploy_payload(sf_payload)
     execution = start_production_deployment(sf_payload, execution_name=execution_name)
     if payment_id:
         from services.payment_store import link_deployment

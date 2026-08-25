@@ -127,7 +127,7 @@ export function loadWorkspaceState() {
       isPrimary: true,
       workspaceId: workspace.workspaceId,
       deploymentStatus: latestDeployment.status,
-      liveUrl: latestDeployment.domain?.liveDomain || latestDeployment.artifacts?.websiteUrl || '',
+      liveUrl: latestDeployment.artifacts?.liveUrl || latestDeployment.domain?.liveDomain || latestDeployment.artifacts?.websiteUrl || app.previewUrl || '',
     });
   }
 

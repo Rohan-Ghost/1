@@ -153,6 +153,37 @@ class TestFullPipeline(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["status"], "blocked")
 
+    def test_legacy_api_deploy_payload(self):
+        from sf2.handler import handler
+        from sf2.payload_normalizer import normalize_deploy_payload
+
+        payload = {
+            "source": "api_deploy",
+            "plan": {"catalogPlanId": "launch", "planId": "launch_monthly"},
+            "workspace": {
+                "workspaceName": "ttttt",
+                "businessCategory": "Beauty & Wellness",
+                "primaryApp": {"appId": "app_0e182a714296", "name": "sssss", "prompt": "create app for salon"},
+            },
+            "preview": {
+                "appName": "sssss",
+                "prompt": "create app for salon",
+                "previewUrl": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787667755468-eabf9b41.html",
+            },
+            "platforms": ["web", "android", "pwa"],
+            "features": ["AI Assistant", "Analytics", "Payments", "Booking"],
+            "payment": {"paymentStatus": "completed", "razorpayPaymentId": "pay_test"},
+        }
+        normalized = normalize_deploy_payload(payload)
+        self.assertTrue(normalized["paymentVerified"])
+        self.assertEqual(normalized["planId"], "launch")
+        self.assertIn("analytics", normalized["features"])
+
+        result = handler(payload, None)
+        self.assertTrue(result["success"])
+        self.assertTrue(str(result.get("liveUrl", "")).startswith("https://"))
+        self.assertNotIn("app.zappora.app", result.get("websiteUrl", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

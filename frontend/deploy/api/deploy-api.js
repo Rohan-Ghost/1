@@ -134,6 +134,10 @@
     return request(`/deploy/${deploymentId}`, { method: 'GET' });
   }
 
+  function getArtifactDownloadUrl(deploymentId, artifactType) {
+    return request(`/deploy/${deploymentId}/artifacts/${artifactType}`, { method: 'GET' });
+  }
+
   global.ZapporaDeployAPI = {
     get apiBase() { return apiBase(); },
     COUNTRIES,
@@ -146,6 +150,7 @@
     contactSales,
     createDeployment,
     getDeploymentStatus,
+    getArtifactDownloadUrl,
     getOnboardingState,
     saveOnboardingState,
     clearOnboardingState,

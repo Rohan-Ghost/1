@@ -840,7 +840,66 @@
       </section>`;
   }
 
-  function formatLiveDomain(domain = {}) {
+  function getLiveWebsiteUrl(deployment = {}) {
+    const artifacts = deployment.artifacts || {};
+    const domain = deployment.domain || {};
+    const candidates = [
+      artifacts.liveUrl,
+      domain.liveDomain,
+      artifacts.websiteUrl,
+      artifacts.previewUrl,
+      state.preview?.previewUrl,
+    ];
+    for (const value of candidates) {
+      if (typeof value === 'string' && value.trim().startsWith('http')) {
+        return value.trim();
+      }
+    }
+    return '';
+  }
+
+  function getArtifactDownloadUrl(deployment, field) {
+    const artifacts = deployment?.artifacts || {};
+    const direct = artifacts[field];
+    if (typeof direct === 'string' && direct.startsWith('https://')) {
+      return direct;
+    }
+    return '';
+  }
+
+  async function openArtifactDownload(artifactType) {
+    const deployment = state.deployment || {};
+    const deploymentId = deployment.deploymentId || deployment.id;
+    const fieldMap = {
+      'android-apk': 'androidApkUrl',
+      'android-aab': 'androidAabUrl',
+      ios: 'iosBuildUrl',
+    };
+    const field = fieldMap[artifactType];
+    const directUrl = field ? getArtifactDownloadUrl(deployment, field) : '';
+    if (directUrl) {
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (!deploymentId) {
+      notify('Deployment is not ready yet.', 'error');
+      return;
+    }
+    try {
+      const result = await global.ZapporaDeployAPI.getArtifactDownloadUrl(deploymentId, artifactType);
+      if (result.downloadUrl) {
+        window.open(result.downloadUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      notify('Download is not available yet.', 'error');
+    } catch (error) {
+      notify(error.message || 'Download failed.', 'error');
+    }
+  }
+
+  function formatLiveDomain(domain = {}, deployment = state.deployment || {}) {
+    const liveUrl = getLiveWebsiteUrl(deployment);
+    if (liveUrl) return liveUrl;
     const value = domain.liveDomain ?? domain.customDomain ?? domain.purchasedDomain ?? '';
     if (typeof value === 'string' && value.trim()) return value.trim();
     if (value && typeof value === 'object') {
@@ -855,6 +914,7 @@
     const domain = deployment.domain || {};
     const workspace = deployment.workspace || state.workspace || {};
     const executionId = deployment.deploymentId || deployment.id || '';
+    const liveWebsiteUrl = getLiveWebsiteUrl(deployment);
     return `
       <section class="onboarding-section">
         <div class="success-hero">
@@ -864,16 +924,16 @@
         </div>
         <div class="review-grid">
           ${renderReviewCard('Workspace', [workspace.workspaceName, workspace.workspaceId, workspace.tenantId])}
-          ${renderReviewCard('Live Domain', [formatLiveDomain(domain), domain.apiUrl || 'API endpoint ready'])}
+          ${renderReviewCard('Live Domain', [formatLiveDomain(domain, deployment), domain.apiUrl || 'API endpoint ready'])}
           ${executionId ? renderReviewCard('Deployment', [`Execution: ${executionId}`, deployment.status === 'ready' ? 'Step Function completed' : `Status: ${deployment.status || 'unknown'}`]) : ''}
           ${renderReviewCard('Artifacts', ['Dashboard access', 'Website live', state.platforms.includes('android') ? 'Android packages ready' : '', state.platforms.includes('ios') ? 'iOS build ready' : ''])}
         </div>
         <div class="success-actions">
           <a class="btn btn--primary" href="../dashboard/dashboard.html">Open Dashboard</a>
-          <a class="btn btn--outline" href="${deployment.artifacts?.websiteUrl || '#'}" target="_blank" rel="noopener noreferrer">Visit Live Website</a>
-          ${state.platforms.includes('android') ? `<a class="btn btn--outline" href="${deployment.artifacts?.androidApkUrl || '#'}">Download Android APK</a>` : ''}
-          ${state.platforms.includes('android') ? `<a class="btn btn--outline" href="${deployment.artifacts?.androidAabUrl || '#'}">Download Android AAB</a>` : ''}
-          ${state.platforms.includes('ios') ? `<a class="btn btn--outline" href="${deployment.artifacts?.iosBuildUrl || '#'}">Download iOS Build</a>` : ''}
+          ${liveWebsiteUrl ? `<a class="btn btn--outline" href="${liveWebsiteUrl}" target="_blank" rel="noopener noreferrer">Visit Live Website</a>` : '<button type="button" class="btn btn--outline" disabled>Website provisioning</button>'}
+          ${state.platforms.includes('android') ? '<button type="button" class="btn btn--outline" data-action="download-android-apk">Download Android APK</button>' : ''}
+          ${state.platforms.includes('android') ? '<button type="button" class="btn btn--outline" data-action="download-android-aab">Download Android AAB</button>' : ''}
+          ${state.platforms.includes('ios') ? '<button type="button" class="btn btn--outline" data-action="download-ios">Download iOS Build</button>' : ''}
           <button type="button" class="btn btn--ghost" data-action="copy-api-url">Copy API URL</button>
         </div>
       </section>`;
@@ -996,6 +1056,15 @@
         } catch {
           notify('Clipboard access is unavailable in this browser.', 'error');
         }
+      });
+      overlay.querySelector('[data-action="download-android-apk"]')?.addEventListener('click', () => {
+        openArtifactDownload('android-apk');
+      });
+      overlay.querySelector('[data-action="download-android-aab"]')?.addEventListener('click', () => {
+        openArtifactDownload('android-aab');
+      });
+      overlay.querySelector('[data-action="download-ios"]')?.addEventListener('click', () => {
+        openArtifactDownload('ios');
       });
     }
   }

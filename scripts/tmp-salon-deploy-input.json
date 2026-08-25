@@ -1,0 +1,118 @@
+{
+  "preview": {
+    "previewUrl": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787667755468-eabf9b41.html",
+    "appName": "sssss",
+    "prompt": "create app for  salon",
+    "color": "#2563eb",
+    "jobId": "",
+    "previewCapturedAt": "2026-08-25T14:25:14.820Z",
+    "selectedTemplate": "Salon Commerce",
+    "previewRuntime": null,
+    "businessConfiguration": {
+      "businessName": "sssss",
+      "businessCategory": "Beauty & Wellness",
+      "market": "SMB"
+    },
+    "generatedCode": { "source": "preview-workspace", "status": "generated" },
+    "assets": [{ "type": "preview", "url": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787667755468-eabf9b41.html", "title": "Live Preview" }],
+    "deploymentSettings": { "source": "preview-workspace" }
+  },
+  "plan": {
+    "catalogPlanId": "launch",
+    "planId": "launch_monthly",
+    "planName": "Launch",
+    "price": 1499,
+    "amountPaise": 149900,
+    "currency": "INR",
+    "priceLabel": "₹1,499",
+    "period": "/month",
+    "billingPeriod": "monthly",
+    "trialDays": 14,
+    "platform": "all",
+    "selectedAt": "2026-08-25T14:20:36.776Z"
+  },
+  "workspace": {
+    "workspaceName": "ttttt",
+    "businessName": "ttttt",
+    "businessCategory": "Beauty & Wellness",
+    "country": "India",
+    "timezone": "Asia/Kolkata",
+    "currency": "INR",
+    "language": "English",
+    "slug": "ttttt",
+    "workspaceId": "ws_ttttt",
+    "tenantId": "tenant_ttttt",
+    "organizationId": "org_ttttt",
+    "primaryApp": {
+      "appId": "app_0e182a714296",
+      "name": "sssss",
+      "previewUrl": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787667755468-eabf9b41.html",
+      "prompt": "create app for  salon",
+      "generatedCode": { "source": "preview-workspace", "status": "generated" },
+      "selectedTemplate": "Salon Commerce",
+      "assets": [{ "type": "preview", "url": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787667755468-eabf9b41.html", "title": "Live Preview" }],
+      "deploymentSettings": { "source": "preview-workspace" }
+    }
+  },
+  "organization": {
+    "companyName": "ttttt",
+    "gstNumber": "",
+    "phone": "8668545253",
+    "address": "mkmnjnjnj",
+    "website": "",
+    "organizationId": "org_ttttt"
+  },
+  "platforms": ["web", "android", "pwa"],
+  "features": ["AI Assistant", "Analytics", "Payments", "Email", "Booking", "Inventory", "WhatsApp", "Role Management", "Push Notifications"],
+  "domain": { "mode": "free", "customDomain": "", "purchasedDomain": "", "validation": null },
+  "billing": {
+    "paymentMethod": "Razorpay",
+    "coupon": "",
+    "promoCode": "",
+    "gstNumber": "",
+    "invoicePreference": "gst-ready",
+    "paymentStatus": "completed",
+    "razorpayPaymentId": "pay_TU2EfVWuvby99A",
+    "razorpayOrderId": "order_TU2DeyH04jQIt6",
+    "razorpaySignature": "5885680778ace4cd98e250e777dc3a5b9827a341852065ecbf93541d9e464399",
+    "paidAmountPaise": 149900,
+    "paidPlanId": "launch_monthly"
+  },
+  "developerAccounts": {
+    "googlePlayConnected": true,
+    "appleConnected": false,
+    "googleDeveloperEmail": "payghanrohan@gmail.com",
+    "appleDeveloperEmail": ""
+  },
+  "subscription": {
+    "subscriptionId": "sub_219008119526",
+    "status": "trialing",
+    "planId": "launch_monthly",
+    "planName": "Launch",
+    "amount": 149900,
+    "currency": "INR",
+    "monthlyPrice": 1499,
+    "billingPeriod": "monthly",
+    "trialDays": 14,
+    "chargeToday": 0,
+    "activatedAt": "2026-08-25T14:26:51.706321Z",
+    "nextBillingDate": "2026-09-08T14:26:51.706321Z",
+    "paymentMethod": "Razorpay",
+    "coupon": "",
+    "promoCode": "",
+    "gstNumber": "",
+    "invoicePreference": "gst-ready"
+  },
+  "payment": {
+    "razorpayPaymentId": "pay_TU2EfVWuvby99A",
+    "razorpayOrderId": "order_TU2DeyH04jQIt6",
+    "razorpaySignature": "5885680778ace4cd98e250e777dc3a5b9827a341852065ecbf93541d9e464399",
+    "paymentStatus": "completed",
+    "planId": "launch_monthly"
+  },
+  "source": "api_deploy",
+  "region": "us-east-1",
+  "amplifyAppId": "d20kfrefzf4l9a",
+  "cloudFrontDistributionIds": ["E3QNG00FON1BAQ", "ER5V9LFDEN3K4"],
+  "route53HostedZoneId": "Z03371671AGZU0W8II65W"
+}

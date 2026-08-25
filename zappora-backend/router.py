@@ -68,6 +68,10 @@ def match_route(event: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
     method = method_of(event)
     path = path_of(event)
 
+    artifact_match = re.match(r"^/api/v1/deploy/([^/]+)/artifacts/([^/]+)$", path)
+    if artifact_match:
+        return method, "deploy_artifact", f"{artifact_match.group(1)}/artifacts/{artifact_match.group(2)}"
+
     deploy_match = re.match(r"^/api/v1/deploy/([^/]+)$", path)
     if deploy_match:
         return method, "deploy_status", deploy_match.group(1)

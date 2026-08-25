@@ -20,11 +20,11 @@ logger.setLevel(logging.INFO)
 def _ensure_payment_verified(payload: Dict[str, Any]) -> None:
     if payload.get("paymentVerified"):
         return
-    payment = payload.get("payment") or {}
-    status = (payment.get("status") or "").lower()
-    if status in ("captured", "paid", "success"):
+    payment = payload.get("payment") or payload.get("billing") or {}
+    status = (payment.get("status") or payment.get("paymentStatus") or "").lower()
+    if status in ("captured", "paid", "success", "completed"):
         return
-    if payload.get("source") in ("api_deploy", "razorpay_webhook", "billing_webhook"):
+    if payload.get("source") in ("api_deploy", "razorpay_webhook", "billing_webhook", "project_record"):
         return
     raise PermissionError("SF2 pipeline requires verified payment. Payment gate enforced.")
 

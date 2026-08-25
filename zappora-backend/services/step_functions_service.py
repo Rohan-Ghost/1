@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Union
 import boto3
 from botocore.exceptions import ClientError
 
+from services.artifact_service import resolve_public_artifacts
 from services.aws_resources import state_machine_arn
 
 
@@ -149,6 +150,33 @@ def _isoformat(value: Any) -> Optional[str]:
     return str(value)
 
 
+def _prefer_working_url(output: Dict[str, Any], artifacts: Optional[Dict[str, Any]] = None) -> str:
+    """Pick a browser-reachable URL; skip fictional zappora.app subdomains when CloudFront exists."""
+    artifacts = artifacts or {}
+    candidates = [
+        output.get("liveUrl"),
+        output.get("websiteUrl"),
+        output.get("previewUrl"),
+        artifacts.get("liveUrl"),
+        artifacts.get("websiteUrl"),
+        artifacts.get("previewUrl"),
+        output.get("url"),
+    ]
+    cloudfront_url = ""
+    fallback = ""
+    for value in candidates:
+        if not isinstance(value, str) or not value.strip().startswith("http"):
+            continue
+        url = value.strip()
+        if "cloudfront.net" in url:
+            cloudfront_url = cloudfront_url or url
+            continue
+        if ".zappora.app" in url:
+            continue
+        fallback = fallback or url
+    return cloudfront_url or fallback or _live_domain_from_output(output, "")
+
+
 def _live_domain_from_output(output: Dict[str, Any], website_url: str = "") -> str:
     """Return a displayable live domain string; never a nested domain object."""
     for key in ("liveDomain", "liveUrl", "url", "websiteUrl"):
@@ -193,6 +221,7 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
 
     status = response.get("status", "UNKNOWN")
     output = _parse_output(response.get("output") or "")
+    execution_input = _parse_output(response.get("input") or "")
     deployment_id = execution_arn.rsplit(":", 1)[-1]
 
     # Use SF2 hybrid stages when output contains pipeline stages
@@ -207,17 +236,36 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     }.get(status, "queued")
 
     percent = 100 if mapped_status == "ready" else (65 if mapped_status == "deploying" else 0)
+    raw_artifacts = output.get("artifacts") if isinstance(output.get("artifacts"), dict) else {}
+    live_url = output.get("liveUrl") or output.get("websiteUrl") or output.get("url") or ""
+    app_name = ""
+    if isinstance(output.get("ir"), dict):
+        app_name = output["ir"].get("appName", "")
+    resolved_artifacts = resolve_public_artifacts(raw_artifacts, app_name=app_name)
+    preview_from_input = (
+        (execution_input.get("preview") or {}).get("previewUrl")
+        or ((execution_input.get("workspace") or {}).get("primaryApp") or {}).get("previewUrl")
+        or ""
+    )
+    website_url = _prefer_working_url(
+        {**output, "previewUrl": output.get("previewUrl") or preview_from_input},
+        resolved_artifacts,
+    )
+    if not website_url and preview_from_input:
+        website_url = preview_from_input
     artifacts = {
-        "websiteUrl": output.get("websiteUrl") or output.get("liveUrl") or output.get("url") or "",
+        "websiteUrl": website_url,
+        "liveUrl": website_url,
         "dashboardUrl": output.get("dashboardUrl") or "/dashboard/dashboard.html",
         "amplifyAppId": output.get("amplifyAppId") or "",
-        "androidApkUrl": output.get("artifacts", {}).get("androidApkUrl", "") if isinstance(output.get("artifacts"), dict) else "",
-        "androidAabUrl": output.get("artifacts", {}).get("androidAabUrl", "") if isinstance(output.get("artifacts"), dict) else "",
-        "iosBuildUrl": output.get("artifacts", {}).get("iosBuildUrl", "") if isinstance(output.get("artifacts"), dict) else "",
+        "androidApkUrl": resolved_artifacts.get("androidApkUrl", ""),
+        "androidAabUrl": resolved_artifacts.get("androidAabUrl", ""),
+        "iosBuildUrl": resolved_artifacts.get("iosBuildUrl", ""),
         "bundleIds": output.get("bundleIds") or {},
+        "previewUrl": output.get("previewUrl") or preview_from_input,
     }
     domain = {
-        "liveDomain": _live_domain_from_output(output, artifacts["websiteUrl"]),
+        "liveDomain": website_url,
         "apiUrl": output.get("apiUrl") or "",
     }
 

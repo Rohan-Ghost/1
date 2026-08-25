@@ -109,7 +109,7 @@ function renderOverview() {
     <div><span>Plan</span><strong>${escapeHtml(billing.planName || 'No plan')}</strong></div>
     <div><span>Deployment</span><strong>${escapeHtml(deployment.status === 'ready' ? 'Ready' : deployment.status || 'Not started')}</strong></div>
     <div><span>Apps</span><strong>${state.apps.length}</strong></div>
-    <div><span>Live URL</span><strong>${escapeHtml(deployment.domain?.liveDomain || deployment.artifacts?.websiteUrl || 'Pending')}</strong></div>
+    <div><span>Live URL</span><strong>${escapeHtml(deployment.artifacts?.liveUrl || deployment.domain?.liveDomain || deployment.artifacts?.websiteUrl || 'Pending')}</strong></div>
   `;
 
   document.getElementById('overview-cards').innerHTML = state.isEmpty
@@ -180,7 +180,7 @@ function renderDeployments() {
         <div><span>Platforms</span><strong>${escapeHtml(formatPlatforms(deployment.platforms))}</strong></div>
         <div><span>Domain</span><strong>${escapeHtml(deployment.domain?.liveDomain || '—')}</strong></div>
       </div>
-      ${deployment.artifacts?.websiteUrl ? `<a class="btn btn--ghost" href="${escapeHtml(deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
+      ${(deployment.artifacts?.liveUrl || deployment.artifacts?.websiteUrl) ? `<a class="btn btn--ghost" href="${escapeHtml(deployment.artifacts.liveUrl || deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
     </article>
   `).join('');
 }
