@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zappora SF2 Production Architecture — One Pager</title>
+  <style>
+    :root {
+      --purple: #6d28d9;
+      --purple-dark: #4c1d95;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --bg: #ffffff;
+      --accent: #059669;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: #f1f5f9;
+      line-height: 1.35;
+      font-size: 9.5pt;
+    }
+
+    .page {
+      max-width: 210mm;
+      min-height: 297mm;
+      margin: 16px auto;
+      background: var(--bg);
+      padding: 14mm 14mm 12mm;
+      box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 3px solid var(--purple);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      font-size: 22pt;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--purple-dark);
+    }
+
+    .brand span { color: var(--purple); }
+
+    .meta {
+      text-align: right;
+      font-size: 8pt;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    h1 {
+      font-size: 13pt;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--ink);
+    }
+
+    .tagline {
+      font-size: 9.5pt;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    section {
+      margin-bottom: 10px;
+    }
+
+    h2 {
+      font-size: 9pt;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--purple);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 9px;
+      background: #fafafa;
+    }
+
+    .card h3 {
+      font-size: 9pt;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+
+    .card p, .card li {
+      font-size: 8.2pt;
+      color: var(--muted);
+    }
+
+    .card ul {
+      margin-left: 14px;
+      margin-top: 3px;
+    }
+
+    .flow {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 8pt;
+      margin-bottom: 4px;
+    }
+
+    .flow .step {
+      background: var(--purple);
+      color: #fff;
+      padding: 3px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .flow .arrow { color: var(--muted); font-weight: 700; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.8pt;
+      margin-top: 4px;
+    }
+
+    th, td {
+      border: 1px solid var(--line);
+      padding: 4px 5px;
+      text-align: center;
+    }
+
+    th {
+      background: var(--purple-dark);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    td:first-child, th:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    .rec {
+      border-left: 4px solid var(--accent);
+      background: #ecfdf5;
+      padding: 8px 10px;
+      border-radius: 0 6px 6px 0;
+      font-size: 8.5pt;
+    }
+
+    .rec strong { color: #047857; }
+
+    .arch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .arch {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 8px;
+      page-break-inside: avoid;
+    }
+
+    .arch .num {
+      display: inline-block;
+      background: var(--purple);
+      color: #fff;
+      font-size: 7pt;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-bottom: 3px;
+    }
+
+    .arch h3 {
+      font-size: 8.5pt;
+      margin-bottom: 2px;
+    }
+
+    .arch .for {
+      font-size: 7.5pt;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .arch p {
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.5pt;
+      color: var(--muted);
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page {
+        margin: 0;
+        box-shadow: none;
+        max-width: none;
+        min-height: auto;
+        padding: 0;
+      }
+      .no-print { display: none; }
+    }
+
+    .print-hint {
+      text-align: center;
+      padding: 10px;
+      font-size: 9pt;
+      color: var(--muted);
+    }
+
+    .print-hint button {
+      background: var(--purple);
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 10pt;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <p class="print-hint no-print">
+    Open in Chrome → <strong>Ctrl+P</strong> → Save as PDF → Share on WhatsApp<br />
+    <button onclick="window.print()">Save as PDF</button>
+  </p>
+
+  <article class="page">
+    <header>
+      <div>
+        <div class="brand">zapp<span>ora</span></div>
+        <h1>SF2 Production Architecture</h1>
+        <p class="tagline">From AI Preview to Live Web, Android &amp; iOS — Industry-Grade Deployment Pipeline</p>
+      </div>
+      <div class="meta">
+        AWS Account 386441242657<br />
+        Region us-east-1<br />
+        zappora.co<br />
+        Aug 2026
+      </div>
+    </header>
+
+    <section>
+      <h2>End-to-End Flow</h2>
+      <div class="flow">
+        <span class="step">Prompt</span><span class="arrow">→</span>
+        <span class="step">SF1 Preview</span><span class="arrow">→</span>
+        <span class="step">Platform Select</span><span class="arrow">→</span>
+        <span class="step">Payment</span><span class="arrow">→</span>
+        <span class="step">SF2 Production</span><span class="arrow">→</span>
+        <span class="step">Live App</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Before Payment (Onboarding)</h3>
+          <ul>
+            <li>User selects <strong>Web / Android / iOS / PWA</strong></li>
+            <li>Preview URL, app name, domain, features locked</li>
+            <li>Google Play / Apple Developer accounts if mobile</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>After Payment (SF2 Trigger)</h3>
+          <ul>
+            <li><code>deploy_payload</code> → DynamoDB → Step Functions</li>
+            <li>SF2 fetches SF1 HTML + App Manifest from S3</li>
+            <li>Parallel branches per selected platform</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>SF2 Orchestration (All Architectures)</h2>
+      <div class="flow">
+        <span class="step">Validate</span><span class="arrow">→</span>
+        <span class="step">Fetch SF1</span><span class="arrow">→</span>
+        <span class="step">Tenant API</span><span class="arrow">→</span>
+        <span class="step">Web / Android / iOS</span><span class="arrow">→</span>
+        <span class="step">Domain + SSL</span><span class="arrow">→</span>
+        <span class="step">Publish</span>
+      </div>
+      <p style="font-size:7.8pt;color:var(--muted);margin-top:4px;">
+        MNC controls: idempotent payments · SQS + DLQ · Secrets Manager signing · per-stage DynamoDB checkpoints · rollback on failure
+      </p>
+    </section>
+
+    <section>
+      <h2>Five Production Architecture Options</h2>
+      <div class="arch-grid">
+        <div class="arch">
+          <span class="num">A1 RECOMMENDED</span>
+          <h3>Capacitor Hybrid</h3>
+          <p class="for">Fastest go-live · SMB rollout</p>
+          <p>Web on Amplify+CloudFront. Android/iOS via Capacitor shell. Reuses SF1 HTML. Deploy ~3–8 min.</p>
+        </div>
+        <div class="arch">
+          <span class="num">A2</span>
+          <h3>Monorepo (Turborepo + Expo)</h3>
+          <p class="for">Long-term product · mid-market</p>
+          <p>Next.js web + Expo RN mobile from shared manifest. True native UX. Enterprise CI/CD.</p>
+        </div>
+        <div class="arch">
+          <span class="num">A3</span>
+          <h3>AI Production Compiler</h3>
+          <p class="for">Premium tier · max design fidelity</p>
+          <p>Bedrock converts SF1 HTML → React web + React Native. Highest uniqueness. Higher cost.</p>
+        </div>
+        <div class="arch">
+          <span class="num">A4</span>
+          <h3>Per-Tenant Siloed Stack</h3>
+          <p class="for">Enterprise · SOC2 / healthcare</p>
+          <p>Isolated AWS stack per customer. Cross-account IAM. Strongest compliance story.</p>
+        </div>
+        <div class="arch" style="grid-column: span 2;">
+          <span class="num">A5</span>
+          <h3>Shared Core API + Thin Clients</h3>
+          <p class="for">10,000+ tenants · lowest COGS</p>
+          <p>One multi-tenant API. Per-tenant theme/config only. Fastest deploy (~2 min). Best unit economics at scale.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Comparison Matrix</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Criteria</th>
+            <th>A1</th>
+            <th>A2</th>
+            <th>A3</th>
+            <th>A4</th>
+            <th>A5</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Time to production</td><td>Fast</td><td>Med</td><td>Slow</td><td>Slowest</td><td>Fastest</td></tr>
+          <tr><td>SF1 visual fidelity</td><td>High</td><td>Med</td><td>Highest</td><td>High</td><td>Med</td></tr>
+          <tr><td>Native mobile quality</td><td>Med</td><td>High</td><td>High</td><td>High</td><td>Low–Med</td></tr>
+          <tr><td>Cost per tenant</td><td>Low</td><td>Med</td><td>High</td><td>Highest</td><td>Lowest</td></tr>
+          <tr><td>Enterprise compliance</td><td>Med</td><td>Med</td><td>Med</td><td>Highest</td><td>Low</td></tr>
+          <tr><td>Engineering complexity</td><td>Low</td><td>Med</td><td>High</td><td>High</td><td>Low</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Recommended Phased Rollout</h2>
+      <div class="rec">
+        <strong>Phase 1 (Now):</strong> A1 Capacitor — ship Web + Android + iOS from SF1 preview with production API swap.<br />
+        <strong>Phase 2 (3–6 mo):</strong> A2 Monorepo for Growth &amp; Scale plans — manifest as single source of truth.<br />
+        <strong>Phase 3 (Enterprise):</strong> A4 isolated stacks. A3 for premium design tier. A5 when tenant volume scales.
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <div class="card">
+        <h3>Decision Guide</h3>
+        <ul>
+          <li>Ship this quarter → <strong>A1</strong></li>
+          <li>50+ engineers → <strong>A2</strong></li>
+          <li>Premium AI design → <strong>A3</strong></li>
+          <li>Hospitals / banks → <strong>A4</strong></li>
+          <li>10k tenants → <strong>A5</strong></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Platform Outputs</h3>
+        <ul>
+          <li><strong>Web:</strong> slug.zappora.app + SSL</li>
+          <li><strong>Android:</strong> APK + AAB (S3)</li>
+          <li><strong>iOS:</strong> IPA (S3)</li>
+          <li><strong>API:</strong> Lambda + API GW + DynamoDB</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Key Deliverables</h3>
+        <ul>
+          <li>SF1 App Manifest (JSON)</li>
+          <li>SF2 Step Functions ASL</li>
+          <li>CodeBuild mobile pipelines</li>
+          <li>Tenant artifact bucket (S3)</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      <span>Zappora — Dream Prompt Deploy</span>
+      <span>SF2: sf2-production-deployment · SF1: sf1-zappora-preview-pipeline-final</span>
+    </footer>
+  </article>
+</body>
+</html>
