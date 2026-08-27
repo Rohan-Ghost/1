@@ -8,10 +8,11 @@ $ApiId = "umb7hbo965"
 $BillingArn = "arn:aws:lambda:${Region}:${AccountId}:function:zappora-billing-api"
 $PreviewArn = "arn:aws:lambda:${Region}:${AccountId}:function:zappora-preview-api"
 $DeployArn = "arn:aws:lambda:${Region}:${AccountId}:function:zappora-deploy-api"
+$UnifiedArn = "arn:aws:lambda:${Region}:${AccountId}:function:Order-Creation-Lambda"
 
 function Get-OrCreateIntegration($name, $lambdaArn) {
     $integrations = aws apigatewayv2 get-integrations --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json
-    $found = $integrations.Items | Where-Object { $_.IntegrationUri -eq $lambdaArn }
+    $found = $integrations.Items | Where-Object { $_.IntegrationUri -eq $lambdaArn } | Select-Object -First 1
     if ($found) { return $found.IntegrationId }
 
     Write-Host "Creating integration $name ..."
@@ -37,6 +38,7 @@ function Get-OrCreateIntegration($name, $lambdaArn) {
 $billingInt = Get-OrCreateIntegration "billing" $BillingArn
 $previewInt = Get-OrCreateIntegration "preview" $PreviewArn
 $deployInt = Get-OrCreateIntegration "deploy" $DeployArn
+$unifiedInt = Get-OrCreateIntegration "unified" $UnifiedArn
 
 $routeMap = @{
     "POST /signup" = $billingInt
@@ -54,6 +56,12 @@ $routeMap = @{
     "POST /api/v1/deploy" = $deployInt
     "GET /api/v1/deploy/{deploymentId}" = $deployInt
     "GET /api/v1/deploy/{deploymentId}/artifacts/{artifactType}" = $deployInt
+    "GET /api/v1/apps/{tenantId}" = $unifiedInt
+    "GET /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
+    "POST /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
+    "PUT /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
+    "PATCH /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
+    "DELETE /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
 }
 
 $routes = aws apigatewayv2 get-routes --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json

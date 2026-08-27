@@ -251,11 +251,15 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         {**output, "previewUrl": output.get("previewUrl") or preview_from_input},
         resolved_artifacts,
     )
-    if not website_url and preview_from_input:
+    api_url = output.get("apiUrl") or output.get("tenant", {}).get("apiUrl") or ""
+    if api_url and "execute-api" in api_url:
+        pass
+    elif not website_url and preview_from_input:
         website_url = preview_from_input
     artifacts = {
         "websiteUrl": website_url,
         "liveUrl": website_url,
+        "apiUrl": api_url,
         "dashboardUrl": output.get("dashboardUrl") or "/dashboard/dashboard.html",
         "amplifyAppId": output.get("amplifyAppId") or "",
         "androidApkUrl": resolved_artifacts.get("androidApkUrl", ""),

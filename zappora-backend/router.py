@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from decimal import Decimal
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 Handler = Callable[[Dict[str, Any], Any], Dict[str, Any]]
@@ -24,16 +25,22 @@ def register(method: str, path: str, handler: Handler) -> None:
 def _cors_headers() -> Dict[str, str]:
     return {
         "Access-Control-Allow-Origin": os.environ.get("ALLOWED_ORIGIN", "*"),
-        "Access-Control-Allow-Headers": "Content-Type,Authorization",
-        "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Tenant-Api-Key",
+        "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     }
+
+
+def _json_default(obj: Any) -> Any:
+    if isinstance(obj, Decimal):
+        return int(obj) if obj % 1 == 0 else float(obj)
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
 
 def response(status_code: int, body: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "statusCode": status_code,
         "headers": {**_cors_headers(), "Content-Type": "application/json"},
-        "body": json.dumps(body),
+        "body": json.dumps(body, default=_json_default),
     }
 
 
@@ -71,6 +78,11 @@ def match_route(event: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
     artifact_match = re.match(r"^/api/v1/deploy/([^/]+)/artifacts/([^/]+)$", path)
     if artifact_match:
         return method, "deploy_artifact", f"{artifact_match.group(1)}/artifacts/{artifact_match.group(2)}"
+
+    tenant_match = re.match(r"^/api/v1/apps/([^/]+)(/.*)?$", path)
+    if tenant_match:
+        suffix = (tenant_match.group(2) or "").lstrip("/")
+        return method, "tenant_api", f"{tenant_match.group(1)}/{suffix}" if suffix else tenant_match.group(1)
 
     deploy_match = re.match(r"^/api/v1/deploy/([^/]+)$", path)
     if deploy_match:

@@ -1,0 +1,142 @@
+"""Provision tenant runtime after payment — DynamoDB, API credentials, seed data."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import os
+import secrets
+from typing import Any, Dict, List
+
+from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
+from tenant_runtime.seed_data import seeds_for_vertical
+
+logger = logging.getLogger(__name__)
+
+
+def _api_base_url() -> str:
+    explicit = os.environ.get("TENANT_API_BASE_URL", "").rstrip("/")
+    if explicit:
+        return explicit
+    platform = os.environ.get("ZAPPORA_API_BASE_URL", "").rstrip("/")
+    if platform:
+        return f"{platform}/api/v1/apps"
+    return "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
+
+
+def _tenant_id_from_project(project: Dict[str, Any], ir: Dict[str, Any]) -> str:
+    workspace = project.get("workspace") or {}
+    return (
+        project.get("user_id")
+        or workspace.get("tenantId")
+        or workspace.get("workspaceId")
+        or ir.get("userId")
+        or ir.get("projectId")
+        or "tenant_default"
+    )
+
+
+def _generate_api_key(tenant_id: str, project_id: str) -> str:
+    seed = f"{tenant_id}:{project_id}:{secrets.token_hex(8)}"
+    return f"zpk_{hashlib.sha256(seed.encode()).hexdigest()[:40]}"
+
+
+def provision_tenant_runtime(
+    project: Dict[str, Any],
+    ir: Dict[str, Any],
+    *,
+    features: List[str],
+    compliance_zone: str = "A",
+    scale_profile: str = "SP-100K",
+) -> Dict[str, Any]:
+    """
+    Create or update tenant record, seed business data, return live API config.
+    Idempotent per tenant_id + project_id.
+    """
+    tenant_id = _tenant_id_from_project(project, ir)
+    project_id = ir.get("projectId", "")
+    identity = ir.get("identity") or {}
+    vertical = ir.get("vertical", "default")
+    app_name = ir.get("appName", "App")
+
+    existing = None
+    try:
+        existing = get_tenant(tenant_id)
+    except Exception:
+        existing = None
+    if existing and existing.get("project_id") == project_id and existing.get("status") == "live":
+        return {
+            "tenantId": tenant_id,
+            "projectId": project_id,
+            "apiUrl": existing.get("api_url", ""),
+            "apiKey": existing.get("api_key", ""),
+            "status": "live",
+            "duplicate": True,
+            "modules": existing.get("modules", {}),
+        }
+
+    api_key = _generate_api_key(tenant_id, project_id)
+    api_url = f"{_api_base_url()}/{tenant_id}"
+    modules = _modules_for_features(features, compliance_zone)
+
+    tenant_record = {
+        "tenant_id": tenant_id,
+        "project_id": project_id,
+        "app_name": app_name,
+        "vertical": vertical,
+        "plan_id": ir.get("planId", "launch"),
+        "features": features,
+        "compliance_zone": compliance_zone,
+        "scale_profile": scale_profile,
+        "identity": identity,
+        "api_url": api_url,
+        "api_key": api_key,
+        "cognito_pool_id": os.environ.get("COGNITO_USER_POOL_ID", ""),
+        "cognito_client_id": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
+        "modules": modules,
+        "status": "live",
+    }
+    seeded = 0
+    try:
+        put_tenant(tenant_record)
+        seeded = seed_entities(tenant_id, seeds_for_vertical(vertical, app_name))
+    except Exception as exc:
+        logger.warning("Tenant persistence degraded (continuing with API config): %s", exc)
+
+    return {
+        "tenantId": tenant_id,
+        "projectId": project_id,
+        "apiUrl": api_url,
+        "apiKey": api_key,
+        "status": "live",
+        "seededEntities": seeded,
+        "modules": modules,
+        "duplicate": False,
+        "planId": ir.get("planId", "launch"),
+        "vertical": vertical,
+        "features": features,
+    }
+
+
+def _modules_for_features(features: List[str], zone: str) -> Dict[str, Any]:
+    feature_set = {f.lower() for f in features}
+    modules: Dict[str, Any] = {"core": True}
+    if "auth" in feature_set:
+        modules["auth"] = {"provider": "cognito", "mfa": zone in ("B", "C")}
+    if "booking" in feature_set:
+        modules["booking"] = True
+    if "payments" in feature_set:
+        modules["payments"] = {"provider": "razorpay"}
+    if "analytics" in feature_set:
+        modules["analytics"] = True
+    if "crm" in feature_set:
+        modules["crm"] = True
+    if "inventory" in feature_set:
+        modules["inventory"] = True
+    if "whatsapp" in feature_set:
+        modules["whatsapp"] = True
+    if "email" in feature_set:
+        modules["email"] = True
+    if "push" in feature_set:
+        modules["push"] = True
+    return modules

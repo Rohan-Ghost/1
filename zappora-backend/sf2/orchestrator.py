@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from agents.deploy_agent import deploy as deploy_web_agent
-from services.artifact_service import ensure_mobile_artifacts, resolve_public_artifacts
+from services.artifact_service import resolve_public_artifacts
 from compilers.ir_builder import (
     compile_mobile,
     compile_ui,
@@ -15,10 +15,13 @@ from compilers.ir_builder import (
     finalize_production_ir,
 )
 from identity.app_identity import generate_app_identity
+from provisioning.mobile_builder import upload_mobile_artifacts
+from services.artifact_service import ensure_mobile_artifacts
 from provisioning.zone_provisioner import provision_infrastructure
 from sf2.payload_normalizer import normalize_deploy_payload
 from sf2.segregation import segregate_by_plan_and_features
 from store.readiness_gate import validate_store_readiness
+from tenant_runtime.provisioner import provision_tenant_runtime
 
 logger = logging.getLogger(__name__)
 
@@ -50,35 +53,38 @@ def load_project_config(payload: Dict[str, Any]) -> Dict[str, Any]:
     return {"project": project, "loadedAt": _now_iso()}
 
 
-def build_feature_backend(ir: Dict[str, Any]) -> Dict[str, Any]:
-    """Stage 7: Feature-aware backend provisioning config."""
-    features = {f.lower() for f in (ir.get("features") or [])}
-    modules: Dict[str, Any] = {}
-
-    if "auth" in features:
-        modules["auth"] = {"provider": "cognito", "mfa": ir.get("compliance", {}).get("zone") in ("B", "C")}
-    if "payments" in features:
-        modules["payments"] = {"provider": "razorpay", "pciScope": "SAQ-A"}
-    if "booking" in features:
-        modules["booking"] = {"table": f"zappora-{ir.get('projectId')}-bookings"}
-    if "crm" in features:
-        modules["crm"] = {"table": f"zappora-{ir.get('projectId')}-crm"}
-    if "push" in features:
-        modules["push"] = {"sns": True, "fcm": True, "apns": True}
-    if "analytics" in features:
-        modules["analytics"] = {"provider": "cloudwatch-embedded"}
-    if "api_access" in features:
-        modules["api"] = {"apiKey": True, "usagePlan": True}
-
+def build_feature_backend(
+    ir: Dict[str, Any],
+    project: Dict[str, Any],
+    *,
+    features: List[str],
+    compliance_zone: str,
+    scale_profile: str,
+) -> Dict[str, Any]:
+    """Stage 7: Provision real tenant runtime (DynamoDB, API, seed data)."""
+    tenant = provision_tenant_runtime(
+        project,
+        ir,
+        features=features,
+        compliance_zone=compliance_zone,
+        scale_profile=scale_profile,
+    )
     return {
-        "modules": modules,
-        "apiUrl": f"https://api.{ir.get('identity', {}).get('webSubdomain', 'app.zappora.app')}",
-        "status": "configured",
+        "modules": tenant.get("modules", {}),
+        "apiUrl": tenant.get("apiUrl", ""),
+        "tenantId": tenant.get("tenantId"),
+        "tenant": tenant,
+        "status": "live",
     }
 
 
-def deploy_web(ir: Dict[str, Any], web_compile: Dict[str, Any], project: Dict[str, Any]) -> Dict[str, Any]:
-    """Stage 10: Deploy web if platform selected."""
+def deploy_web(
+    ir: Dict[str, Any],
+    web_compile: Dict[str, Any],
+    project: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Stage 10: Deploy web with production runtime if platform selected."""
     if "web" not in (ir.get("platforms") or []):
         return {"skipped": True, "platform": "web"}
 
@@ -89,6 +95,7 @@ def deploy_web(ir: Dict[str, Any], web_compile: Dict[str, Any], project: Dict[st
         "projectId": ir.get("projectId"),
         "app_name": ir.get("appName"),
         "identity": identity,
+        "tenant_config": tenant_config,
         "url": identity.get("webUrl", ""),
     })
     live_url = result.get("url") or web_compile.get("url", "") or identity.get("webUrl", "")
@@ -98,24 +105,35 @@ def deploy_web(ir: Dict[str, Any], web_compile: Dict[str, Any], project: Dict[st
         "liveUrl": live_url,
         "framework": web_compile.get("framework", "static"),
         "status": "deployed",
+        "runtime": "production",
     }
 
 
-def build_mobile_platforms(ir: Dict[str, Any], ui_result: Dict[str, Any]) -> Dict[str, Any]:
-    """Stage 11: Build iOS/Android via Expo EAS config."""
+def build_mobile_platforms(
+    ir: Dict[str, Any],
+    ui_result: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Stage 11: Build mobile artifacts wired to tenant API."""
     artifacts: Dict[str, Any] = {}
-    identity = ir.get("identity") or {}
-    project_id = ir.get("projectId", "app")
-    short_id = identity.get("shortId", "app")
     platforms = ir.get("platforms") or []
 
-    stored = ensure_mobile_artifacts(
-        project_id=project_id,
-        short_id=short_id,
-        app_name=ir.get("appName", "App"),
-        bundle_id=identity.get("androidPackageName", ""),
-        platforms=platforms,
-    )
+    stored: Dict[str, Any] = {}
+    try:
+        stored = upload_mobile_artifacts(ir, tenant_config, platforms)
+    except Exception as exc:
+        logger.warning("Expo mobile build upload degraded: %s", exc)
+        try:
+            identity = ir.get("identity") or {}
+            stored = ensure_mobile_artifacts(
+                project_id=ir.get("projectId", "app"),
+                short_id=identity.get("shortId", "app"),
+                app_name=ir.get("appName", "App"),
+                bundle_id=identity.get("androidPackageName", ""),
+                platforms=platforms,
+            )
+        except Exception:
+            stored = {}
     artifacts.update(stored)
 
     for platform in ("android", "ios"):
@@ -125,10 +143,11 @@ def build_mobile_platforms(ir: Dict[str, Any], ui_result: Dict[str, Any]) -> Dic
         artifacts[f"{platform}Build"] = {
             **compiled,
             "status": "built",
-            "buildTool": "expo-eas",
+            "buildTool": "expo",
+            "apiUrl": tenant_config.get("apiUrl"),
         }
 
-    return resolve_public_artifacts(artifacts, app_name=ir.get("appName", "app"))
+    return resolve_public_artifacts(artifacts, app_name=ir.get("appName", "app")) if artifacts else {}
 
 
 def run_pipeline(
@@ -149,66 +168,61 @@ def run_pipeline(
         if stage_callback:
             stage_callback(stage, result)
 
-    # 1. LoadProjectConfig
     loaded = load_project_config(payload)
     project = loaded["project"]
     emit("LoadProjectConfig", loaded)
     context["project"] = project
 
-    # 2. SegregateByPlanAndFeatures
     segregation = segregate_by_plan_and_features(project)
     project["platforms"] = segregation["platforms"]
     project["features"] = segregation["features"]
     emit("SegregateByPlanAndFeatures", segregation)
     context["segregation"] = segregation
 
-    # 3. ComplianceZoneRouter
     compliance = segregation["compliance"]
     emit("ComplianceZoneRouter", compliance)
     context["compliance"] = compliance
 
     plan = segregation["plan"]
+    scale_profile = plan.get("scaleProfile", "SP-100K")
 
-    # 4. GenerateUniqueAppIdentity (before IR finalize for identity in IR)
     identity = generate_app_identity(project, plan)
     emit("GenerateUniqueAppIdentity", identity)
     context["identity"] = identity
 
-    # 5. FinalizeProductionIR
     ir = finalize_production_ir(project, plan, compliance, identity)
     emit("FinalizeProductionIR", {"irVersion": ir["irVersion"], "screens": ir["screens"]})
     context["ir"] = ir
 
-    # 6. UICompiler
     ui_result = compile_ui(ir)
     ir["ui"] = ui_result
     emit("UICompiler", {"uiTier": ui_result["uiTier"], "screenCount": ui_result["screenCount"]})
 
-    # 7. BackendBuild
-    backend = build_feature_backend(ir)
+    backend = build_feature_backend(
+        ir,
+        project,
+        features=project.get("features", []),
+        compliance_zone=compliance["zone"],
+        scale_profile=scale_profile,
+    )
     ir["backend"] = backend
-    emit("BackendBuild", {"modules": list(backend.get("modules", {}).keys())})
+    tenant_config = backend.get("tenant") or {}
+    emit("BackendBuild", {"modules": list(backend.get("modules", {}).keys()), "apiUrl": backend.get("apiUrl")})
 
-    # 8. ApplyScaleProfile
-    scale_profile = plan.get("scaleProfile", "SP-100K")
     scale_result = {"scaleProfile": scale_profile, "applied": True}
     emit("ApplyScaleProfile", scale_result)
 
-    # 9. ProvisionInfra
     infra = provision_infrastructure(ir, compliance["zone"], scale_profile)
     ir["infra"] = infra
-    emit("ProvisionInfra", {"zone": infra["zone"], "isolation": infra["isolation"]})
+    emit("ProvisionInfra", {"zone": infra["zone"], "isolation": infra["isolation"], "tenantId": tenant_config.get("tenantId")})
 
-    # 10. DeployWeb
     web_compile = compile_web(ir, ui_result)
-    web_deploy = deploy_web(ir, web_compile, project)
+    web_deploy = deploy_web(ir, web_compile, project, tenant_config)
     emit("DeployWeb", web_deploy)
 
-    # 11. BuildMobile
-    mobile_artifacts = build_mobile_platforms(ir, ui_result)
+    mobile_artifacts = build_mobile_platforms(ir, ui_result, tenant_config)
     emit("BuildMobile", mobile_artifacts)
 
-    # 12. StoreReadinessGate
     store_gate = validate_store_readiness(ir)
     if not store_gate["passed"]:
         emit("StoreReadinessGate", store_gate)
@@ -222,15 +236,16 @@ def run_pipeline(
         }
     emit("StoreReadinessGate", store_gate)
 
-    # 13. DeployProduction
     identity_data = ir.get("identity") or {}
     live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or identity_data.get("webUrl", "")
+    api_url = backend.get("apiUrl", "")
     production = {
         "status": "live",
         "websiteUrl": live_url,
         "liveUrl": live_url,
         "previewUrl": (project.get("preview") or {}).get("previewUrl", ""),
-        "apiUrl": backend.get("apiUrl", ""),
+        "apiUrl": api_url,
+        "tenantId": tenant_config.get("tenantId"),
         "dashboardUrl": f"{live_url.rstrip('/')}/admin" if live_url else "",
         "amplifyAppId": payload.get("amplifyAppId", ""),
         "bundleIds": {
@@ -240,7 +255,14 @@ def run_pipeline(
         "artifacts": {
             "websiteUrl": live_url,
             "liveUrl": live_url,
+            "apiUrl": api_url,
+            "tenantId": tenant_config.get("tenantId"),
             **mobile_artifacts,
+        },
+        "tenant": {
+            "tenantId": tenant_config.get("tenantId"),
+            "apiUrl": api_url,
+            "modules": tenant_config.get("modules", {}),
         },
         "compliance": ir.get("compliance"),
         "scaleProfile": scale_profile,

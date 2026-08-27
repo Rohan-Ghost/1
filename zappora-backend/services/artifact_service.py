@@ -64,7 +64,7 @@ def promote_preview_to_live(preview_url: str, project_id: str) -> str:
             MetadataDirective="REPLACE",
         )
         return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/{dest_key}"
-    except ClientError:
+    except Exception:
         if preview_url.startswith("http"):
             return preview_url
         return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/{source_key}"

@@ -22,13 +22,15 @@
     "productionDeployment": "sf2-production-deployment",
     "productionDeploymentArn": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
   },
-  "dynamodb": {
+    "dynamodb": {
     "earlyAccessTable": "EarlyAccessSignups-dev",
     "deploymentsTable": "zappora-deployments",
     "onboardingTable": "zappora-onboarding",
     "plansTable": "Plans",
     "paymentsTable": "zappora-payments",
-    "projectsTable": "zappora-projects"
+    "projectsTable": "zappora-projects",
+    "tenantsTable": "zappora-tenants",
+    "tenantDataTable": "zappora-tenant-data"
   },
   "eventBridge": {
     "sf2TriggerPipeName": "sf2-trigger-pipe",

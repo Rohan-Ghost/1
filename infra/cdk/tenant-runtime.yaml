@@ -1,0 +1,69 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Zappora Tenant Runtime — multi-tenant app backend tables",
+  "Resources": {
+    "TenantsTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": "zappora-tenants",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          { "AttributeName": "tenant_id", "AttributeType": "S" },
+          { "AttributeName": "project_id", "AttributeType": "S" }
+        ],
+        "KeySchema": [
+          { "AttributeName": "tenant_id", "KeyType": "HASH" }
+        ],
+        "GlobalSecondaryIndexes": [
+          {
+            "IndexName": "by-project",
+            "KeySchema": [
+              { "AttributeName": "project_id", "KeyType": "HASH" }
+            ],
+            "Projection": { "ProjectionType": "ALL" }
+          }
+        ],
+        "PointInTimeRecoverySpecification": { "PointInTimeRecoveryEnabled": true },
+        "Tags": [
+          { "Key": "Project", "Value": "Zappora" },
+          { "Key": "Component", "Value": "TenantRuntime" }
+        ]
+      }
+    },
+    "TenantDataTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": "zappora-tenant-data",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          { "AttributeName": "tenant_id", "AttributeType": "S" },
+          { "AttributeName": "entity_sk", "AttributeType": "S" },
+          { "AttributeName": "entity_type", "AttributeType": "S" }
+        ],
+        "KeySchema": [
+          { "AttributeName": "tenant_id", "KeyType": "HASH" },
+          { "AttributeName": "entity_sk", "KeyType": "RANGE" }
+        ],
+        "GlobalSecondaryIndexes": [
+          {
+            "IndexName": "by-type",
+            "KeySchema": [
+              { "AttributeName": "tenant_id", "KeyType": "HASH" },
+              { "AttributeName": "entity_type", "KeyType": "RANGE" }
+            ],
+            "Projection": { "ProjectionType": "ALL" }
+          }
+        ],
+        "PointInTimeRecoverySpecification": { "PointInTimeRecoveryEnabled": true },
+        "Tags": [
+          { "Key": "Project", "Value": "Zappora" },
+          { "Key": "Component", "Value": "TenantRuntime" }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "TenantsTableName": { "Value": { "Ref": "TenantsTable" } },
+    "TenantDataTableName": { "Value": { "Ref": "TenantDataTable" } }
+  }
+}

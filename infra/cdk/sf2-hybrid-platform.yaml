@@ -96,6 +96,30 @@
                 },
                 {
                   "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:Query"
+                  ],
+                  "Resource": [
+                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants",
+                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants/index/*",
+                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data",
+                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data/index/*"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "cognito-idp:SignUp",
+                    "cognito-idp:InitiateAuth",
+                    "cognito-idp:GetUser"
+                  ],
+                  "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/*"
+                },
+                {
+                  "Effect": "Allow",
                   "Action": ["secretsmanager:GetSecretValue"],
                   "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
                 }
@@ -117,7 +141,14 @@
         "Environment": {
           "Variables": {
             "PROJECTS_TABLE_NAME": { "Ref": "ProjectsTableName" },
-            "SF2_STATE_MACHINE_ARN": { "Ref": "Sf2StateMachineArn" }
+            "SF2_STATE_MACHINE_ARN": { "Ref": "Sf2StateMachineArn" },
+            "TENANTS_TABLE_NAME": "zappora-tenants",
+            "TENANT_DATA_TABLE_NAME": "zappora-tenant-data",
+            "COGNITO_USER_POOL_ID": "us-east-1_QV5rdAsN8",
+            "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
+            "TENANT_API_BASE_URL": "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+            "PREVIEW_HOSTING_BUCKET": "zappora-previews-prod-sf1",
+            "PREVIEW_CLOUDFRONT_DOMAIN": "d1m9w6nt5ms7rk.cloudfront.net"
           }
         },
         "Code": {

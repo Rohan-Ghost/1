@@ -60,7 +60,7 @@ if (Test-Path $Package) { Remove-Item $Package -Recurse -Force }
 New-Item -ItemType Directory -Path $Package | Out-Null
 & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
 
-$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "compliance", "identity", "store", "provisioning", "compilers", "schema")
+$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema")
 foreach ($dir in $dirsToCopy) {
     $src = Join-Path $Backend $dir
     if (Test-Path $src) { Copy-Item -Recurse -Force $src -Destination $Package }
@@ -121,7 +121,13 @@ $vars["PROJECTS_TABLE_NAME"] = "zappora-projects"
 $vars["PRODUCTION_STATE_MACHINE_ARN"] = $Sf2Arn
 $vars["SF2_STATE_MACHINE_ARN"] = $Sf2Arn
 $vars["PAYMENTS_TABLE"] = "zappora-payments"
-$vars["DEPLOYMENTS_TABLE"] = "zappora-deployments"
+$vars["TENANTS_TABLE_NAME"] = "zappora-tenants"
+$vars["TENANT_DATA_TABLE_NAME"] = "zappora-tenant-data"
+$vars["COGNITO_USER_POOL_ID"] = "us-east-1_QV5rdAsN8"
+$vars["COGNITO_APP_CLIENT_ID"] = "3g82kingkpkr5r3tiavl3ar6p6"
+$vars["TENANT_API_BASE_URL"] = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
+$vars["PREVIEW_HOSTING_BUCKET"] = "zappora-previews-prod-sf1"
+$vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1m9w6nt5ms7rk.cloudfront.net"
 $envUpdatePath = Join-Path $env:TEMP "zappora-lambda-env-update.json"
 $payload = @{ FunctionName = $UnifiedLambda; Timeout = 300; Environment = @{ Variables = $vars } }
 [System.IO.File]::WriteAllText($envUpdatePath, ($payload | ConvertTo-Json -Depth 5 -Compress))
