@@ -398,24 +398,81 @@
     /* ─────────────────────────────────────────────
        DEPLOY
     ───────────────────────────────────────────── */
+    function inferTemplateFromPrompt(prompt) {
+        const lower = String(prompt || '').toLowerCase();
+        if (lower.includes('restaurant') || lower.includes('food')) return 'Restaurant Growth';
+        if (lower.includes('gym') || lower.includes('fitness')) return 'Fitness Booking';
+        if (lower.includes('salon') || lower.includes('spa')) return 'Salon Commerce';
+        if (lower.includes('clinic') || lower.includes('health')) return 'Healthcare Experience';
+        return 'Business Starter';
+    }
+
+    function inferBusinessCategory(prompt) {
+        const lower = String(prompt || '').toLowerCase();
+        if (lower.includes('restaurant') || lower.includes('food')) return 'Food & Beverage';
+        if (lower.includes('salon') || lower.includes('spa')) return 'Beauty & Wellness';
+        if (lower.includes('clinic') || lower.includes('health')) return 'Healthcare';
+        if (lower.includes('gym') || lower.includes('fitness')) return 'Fitness';
+        if (lower.includes('retail') || lower.includes('store')) return 'Retail';
+        return 'Professional Services';
+    }
+
+    function persistBillingFromPreview(runtimeState) {
+        const planId = runtimeState?.subscription?.planId;
+        if (!planId) return;
+        const catalogPlanId = String(planId).replace(/_monthly$/, '');
+        const billingPlanId = String(planId).endsWith('_monthly') ? planId : `${catalogPlanId}_monthly`;
+        try {
+            sessionStorage.setItem('zappora_billing', JSON.stringify({
+                planId: billingPlanId,
+                catalogPlanId,
+                planName: runtimeState.subscription.planName || catalogPlanId,
+                platform: 'all',
+                currency: 'INR',
+                price: runtimeState.subscription.price || 0,
+            }));
+        } catch {
+            /* ignore */
+        }
+    }
+
     function deployPreview() {
         const previewUrl = storageGet("zappora_preview_url");
         const appName = localStorage.getItem('zappora_app_name');
         const prompt = localStorage.getItem('zappora_app_prompt');
         const color = localStorage.getItem('zappora_app_color');
+        const jobId = localStorage.getItem('zappora_job_id');
+        const selectedTemplate = localStorage.getItem('zappora_selected_template')
+            || inferTemplateFromPrompt(prompt);
         const runtimeState = window.ZapporaPreviewRuntime?.loadState?.() || null;
+        const capturedAt = new Date().toISOString();
 
         if (!previewUrl) {
             alert("No Preview Found");
             return;
         }
 
-        sessionStorage.setItem("deployment_preview", previewUrl);
-        sessionStorage.setItem("zappora_deployment_context", JSON.stringify({
+        try {
+            sessionStorage.removeItem('zappora_onboarding_runtime');
+        } catch {
+            /* ignore */
+        }
+
+        persistBillingFromPreview(runtimeState);
+
+        const deploymentContext = {
             previewUrl,
             appName,
             prompt,
             color,
+            jobId,
+            selectedTemplate,
+            previewCapturedAt: capturedAt,
+            businessConfiguration: {
+                businessName: appName || 'My Business',
+                businessCategory: inferBusinessCategory(prompt),
+                market: 'SMB',
+            },
             previewRuntime: runtimeState ? {
                 subscription: runtimeState.subscription,
                 business: runtimeState.business,
@@ -423,12 +480,19 @@
             } : null,
             generatedCode: {
                 source: 'preview-workspace',
-                status: 'generated'
+                status: jobId || previewUrl ? 'generated' : 'pending',
             },
             deploymentSettings: {
-                source: 'preview-workspace'
-            }
-        }));
+                source: 'preview-workspace',
+                region: 'us-east-1',
+                environment: 'production',
+            },
+        };
+
+        sessionStorage.setItem("deployment_preview", previewUrl);
+        localStorage.setItem("zappora_preview_url", previewUrl);
+        sessionStorage.setItem("zappora_deployment_context", JSON.stringify(deploymentContext));
+        localStorage.setItem("zappora_selected_template", selectedTemplate);
 
         window.location.href = "deploy/deploy.html?from=preview&intent=checkout";
     }

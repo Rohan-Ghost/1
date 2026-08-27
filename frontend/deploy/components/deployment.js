@@ -7,6 +7,15 @@
   const PREVIEW_KEY = 'deployment_preview';
   const CONTEXT_KEY = 'zappora_deployment_context';
 
+  const LIVE_KEYS = {
+    previewUrl: ['zappora_preview_url', PREVIEW_KEY],
+    appName: ['zappora_app_name'],
+    prompt: ['zappora_app_prompt'],
+    color: ['zappora_app_color'],
+    jobId: ['zappora_job_id'],
+    selectedTemplate: ['zappora_selected_template'],
+  };
+
   function safeJsonParse(raw) {
     try {
       return raw ? JSON.parse(raw) : null;
@@ -15,92 +24,40 @@
     }
   }
 
-  function readStorage(key) {
+  function readFromStorage(storage, key) {
     try {
-      return sessionStorage.getItem(key) || localStorage.getItem(key) || null;
+      return storage.getItem(key);
     } catch {
       return null;
     }
   }
 
-  function getPreviewUrl() {
-    return readStorage(PREVIEW_KEY);
-  }
-
-  function getPreviewContext() {
-    const storedContext = safeJsonParse(readStorage(CONTEXT_KEY));
-    const previewUrl = getPreviewUrl();
-    const appName = readStorage('zappora_app_name');
-    const prompt = readStorage('zappora_app_prompt');
-    const color = readStorage('zappora_app_color');
-    const jobId = readStorage('zappora_job_id');
-    const businessConfig = safeJsonParse(readStorage('zappora_business_config'));
-    const generatedCode = safeJsonParse(readStorage('zappora_generated_code'));
-    const generatedAssets = safeJsonParse(readStorage('zappora_generated_assets'));
-    const deploymentSettings = safeJsonParse(readStorage('zappora_deployment_settings'));
-    const selectedTemplate = readStorage('zappora_selected_template');
-
-    const derived = {
-      previewUrl,
-      appName: appName || 'Generated App',
-      prompt: prompt || '',
-      color: color || '#8a3293',
-      jobId: jobId || '',
-      previewCapturedAt: new Date().toISOString(),
-      selectedTemplate: storedContext?.selectedTemplate || selectedTemplate || inferTemplate(prompt),
-      previewRuntime: storedContext?.previewRuntime || safeJsonParse(readStorage('zappora_preview_runtime_state')),
-      businessConfiguration: storedContext?.businessConfiguration || businessConfig || inferBusinessConfiguration(prompt, appName),
-      generatedCode: storedContext?.generatedCode || generatedCode || {
-        source: 'preview-pipeline',
-        status: jobId ? 'generated' : 'pending',
-      },
-      assets: storedContext?.assets || generatedAssets || collectAssets(),
-      deploymentSettings: storedContext?.deploymentSettings || deploymentSettings || {
-        region: 'us-east-1',
-        environment: 'production',
-        amplifyAppId: 'd20kfrefzf4l9a',
-      },
-    };
-
-    return storedContext ? mergeContexts(derived, storedContext) : derived;
-  }
-
-  function mergeContexts(base, override) {
-    return {
-      ...base,
-      ...override,
-      businessConfiguration: {
-        ...(base.businessConfiguration || {}),
-        ...(override.businessConfiguration || {}),
-      },
-      generatedCode: {
-        ...(base.generatedCode || {}),
-        ...(override.generatedCode || {}),
-      },
-      deploymentSettings: {
-        ...(base.deploymentSettings || {}),
-        ...(override.deploymentSettings || {}),
-      },
-      assets: Array.isArray(override.assets) ? override.assets.slice() : (base.assets || []).slice(),
-    };
-  }
-
-  function persistPreviewContext(context) {
-    try {
-      sessionStorage.setItem(CONTEXT_KEY, JSON.stringify(context));
-    } catch {
-      /* ignore quota */
+  /** Prefer the freshest non-empty value across session + local storage. */
+  function readLiveValue(keys) {
+    const values = [];
+    for (const key of keys) {
+      const local = readFromStorage(localStorage, key);
+      const session = readFromStorage(sessionStorage, key);
+      if (local) values.push(local);
+      if (session && session !== local) values.push(session);
     }
-    return context;
+    return values[0] || '';
   }
 
-  function clearPreviewUrl() {
+  function syncPreviewKeys() {
+    const previewUrl = readLiveValue(LIVE_KEYS.previewUrl);
+    if (!previewUrl) return;
     try {
-      sessionStorage.removeItem(PREVIEW_KEY);
-      sessionStorage.removeItem(CONTEXT_KEY);
+      sessionStorage.setItem(PREVIEW_KEY, previewUrl);
+      localStorage.setItem('zappora_preview_url', previewUrl);
     } catch {
       /* ignore */
     }
+  }
+
+  function getPreviewUrl() {
+    syncPreviewKeys();
+    return readLiveValue(LIVE_KEYS.previewUrl);
   }
 
   function inferTemplate(prompt) {
@@ -128,13 +85,96 @@
     };
   }
 
-  function collectAssets() {
-    const previewUrl = getPreviewUrl();
+  function collectAssets(previewUrl) {
     const assets = [];
     if (previewUrl) {
       assets.push({ type: 'preview', url: previewUrl, title: 'Live Preview' });
     }
     return assets;
+  }
+
+  function buildFreshPreviewContext() {
+    syncPreviewKeys();
+
+    const previewUrl = getPreviewUrl();
+    const appName = readLiveValue(LIVE_KEYS.appName) || 'Generated App';
+    const prompt = readLiveValue(LIVE_KEYS.prompt);
+    const color = readLiveValue(LIVE_KEYS.color) || '#8a3293';
+    const jobId = readLiveValue(LIVE_KEYS.jobId);
+    const selectedTemplate = readLiveValue(LIVE_KEYS.selectedTemplate) || inferTemplate(prompt);
+    const businessConfig = safeJsonParse(readLiveValue(['zappora_business_config'])) || inferBusinessConfiguration(prompt, appName);
+    const generatedCode = safeJsonParse(readLiveValue(['zappora_generated_code']));
+    const generatedAssets = safeJsonParse(readLiveValue(['zappora_generated_assets']));
+    const deploymentSettings = safeJsonParse(readLiveValue(['zappora_deployment_settings']));
+    const storedContext = safeJsonParse(readLiveValue([CONTEXT_KEY]));
+
+    return {
+      previewUrl,
+      appName,
+      prompt,
+      color,
+      jobId,
+      previewCapturedAt: storedContext?.previewCapturedAt || (previewUrl ? new Date().toISOString() : ''),
+      selectedTemplate,
+      previewRuntime: storedContext?.previewRuntime || safeJsonParse(readLiveValue(['zappora_preview_runtime_state'])),
+      businessConfiguration: {
+        ...inferBusinessConfiguration(prompt, appName),
+        ...(storedContext?.businessConfiguration || {}),
+        ...businessConfig,
+        businessName: appName || businessConfig.businessName || storedContext?.businessConfiguration?.businessName,
+      },
+      generatedCode: generatedCode || storedContext?.generatedCode || {
+        source: 'preview-pipeline',
+        status: jobId || previewUrl ? 'generated' : 'pending',
+      },
+      assets: Array.isArray(generatedAssets) ? generatedAssets : (storedContext?.assets || collectAssets(previewUrl)),
+      deploymentSettings: deploymentSettings || storedContext?.deploymentSettings || {
+        region: 'us-east-1',
+        environment: 'production',
+        amplifyAppId: 'd20kfrefzf4l9a',
+      },
+    };
+  }
+
+  function getPreviewContext() {
+    return buildFreshPreviewContext();
+  }
+
+  function getFreshPreviewContext() {
+    return buildFreshPreviewContext();
+  }
+
+  function persistPreviewContext(context) {
+    try {
+      sessionStorage.setItem(CONTEXT_KEY, JSON.stringify(context));
+      if (context.previewUrl) {
+        sessionStorage.setItem(PREVIEW_KEY, context.previewUrl);
+        localStorage.setItem('zappora_preview_url', context.previewUrl);
+      }
+      if (context.appName) {
+        localStorage.setItem('zappora_app_name', context.appName);
+        sessionStorage.setItem('zappora_app_name', context.appName);
+      }
+      if (context.prompt) {
+        localStorage.setItem('zappora_app_prompt', context.prompt);
+        sessionStorage.setItem('zappora_app_prompt', context.prompt);
+      }
+      if (context.selectedTemplate) {
+        localStorage.setItem('zappora_selected_template', context.selectedTemplate);
+      }
+    } catch {
+      /* ignore quota */
+    }
+    return context;
+  }
+
+  function clearPreviewUrl() {
+    try {
+      sessionStorage.removeItem(PREVIEW_KEY);
+      sessionStorage.removeItem(CONTEXT_KEY);
+    } catch {
+      /* ignore */
+    }
   }
 
   function renderPreviewMeta(context) {
@@ -158,7 +198,7 @@
   }
 
   function renderBanner() {
-    const context = persistPreviewContext(getPreviewContext());
+    const context = persistPreviewContext(getFreshPreviewContext());
     if (!context.previewUrl) return null;
 
     const banner = document.createElement('div');
@@ -206,6 +246,7 @@
   global.ZapporaDeployment = {
     getPreviewUrl,
     getPreviewContext,
+    getFreshPreviewContext,
     persistPreviewContext,
     clearPreviewUrl,
     mount,

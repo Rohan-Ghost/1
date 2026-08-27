@@ -4,6 +4,19 @@
 (function () {
   'use strict';
 
+  function getPageParams() {
+    return new URLSearchParams(window.location.search);
+  }
+
+  function isPreviewCheckoutFlow() {
+    const params = getPageParams();
+    return params.get('from') === 'preview' && params.get('intent') === 'checkout';
+  }
+
+  function setCheckoutFlowMode(active) {
+    document.body.classList.toggle('deploy-checkout-flow', active);
+  }
+
   function toggleMobileNav() {
     const nav = document.getElementById('mobile-nav');
     const btn = document.getElementById('mobile-menu-btn');
@@ -46,11 +59,28 @@
     }
   }
 
+  function resolveCheckoutPlan() {
+    const params = getPageParams();
+    const billing = window.ZapporaBilling?.getSelectedPlan?.();
+    const planId = params.get('plan')
+      || billing?.planId
+      || billing?.catalogPlanId
+      || 'scale_monthly';
+    const platform = params.get('platform') || billing?.platform || 'all';
+    return {
+      plan: window.ZapporaPricingAPI?.getPlanById?.(planId),
+      platform,
+    };
+  }
+
   function init() {
     const pricingRoot = document.getElementById('pricing-root');
     const mainEl = document.querySelector('main');
+    const checkoutFlow = isPreviewCheckoutFlow();
 
-    if (window.ZapporaDeployment && mainEl) {
+    setCheckoutFlowMode(checkoutFlow);
+
+    if (window.ZapporaDeployment && mainEl && !checkoutFlow) {
       window.ZapporaDeployment.mount(mainEl);
     }
 
@@ -58,11 +88,13 @@
       window.ZapporaCheckout.init({ onComplete: handleCheckoutComplete });
     }
 
-    if (window.ZapporaPricing && pricingRoot) {
+    if (window.ZapporaPricing && pricingRoot && !checkoutFlow) {
       window.ZapporaPricing.mount(pricingRoot, {
         defaultPlatform: 'all',
         onPlanSelect: handlePlanSelect,
       });
+    } else if (pricingRoot && checkoutFlow) {
+      pricingRoot.hidden = true;
     }
 
     const menuBtn = document.getElementById('mobile-menu-btn');
@@ -81,22 +113,16 @@
   }
 
   function handlePreviewDeepLink() {
-    const params = new URLSearchParams(window.location.search);
+    const params = getPageParams();
     if (params.get('from') !== 'preview') return;
 
-    const context = window.ZapporaDeployment?.getPreviewContext?.();
-    if (!context?.previewUrl) return;
+    const context = window.ZapporaDeployment?.getFreshPreviewContext?.()
+      || window.ZapporaDeployment?.getPreviewContext?.();
+    if (!context?.previewUrl && !context?.appName) return;
 
-    const planId = params.get('plan') || 'launch_monthly';
-    const platform = params.get('platform') || 'web';
-    const plan = window.ZapporaPricingAPI?.getPlanById?.(planId);
+    window.ZapporaDeployment?.persistPreviewContext?.(context);
 
-    if (params.get('intent') === 'checkout') {
-      const pricingRoot = document.getElementById('pricing-root');
-      if (pricingRoot) {
-        pricingRoot.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
+    const { plan, platform } = resolveCheckoutPlan();
 
     const tryOpenOnboarding = () => {
       if (!window.ZapporaOnboarding || !plan) return false;

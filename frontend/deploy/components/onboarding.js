@@ -98,6 +98,71 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     }
   }
 
+  function buildPreviewFingerprint(preview) {
+    if (!preview) return '';
+    return [
+      preview.previewUrl || '',
+      preview.appName || '',
+      preview.prompt || '',
+      preview.jobId || '',
+      preview.selectedTemplate || '',
+    ].join('|');
+  }
+
+  function readFreshPreviewContext() {
+    const deployment = global.ZapporaDeployment;
+    if (!deployment) return {};
+    const fresh = deployment.getFreshPreviewContext?.() || deployment.getPreviewContext?.() || {};
+    return deployment.persistPreviewContext?.(fresh) || fresh;
+  }
+
+  function sanitizePersistedState(persisted, freshPreview) {
+    if (!persisted) return null;
+    const freshFingerprint = buildPreviewFingerprint(freshPreview);
+    const persistedFingerprint = buildPreviewFingerprint(persisted.preview);
+    if (freshFingerprint === persistedFingerprint) return persisted;
+
+    return {
+      auth: persisted.auth,
+      billing: persisted.billing,
+      platforms: persisted.platforms,
+      features: persisted.features,
+      selectedPlan: persisted.selectedPlan,
+      developerAccounts: persisted.developerAccounts,
+    };
+  }
+
+  function ensureLatestPreviewInState() {
+    if (!state) return;
+
+    const fresh = readFreshPreviewContext();
+    const previousFingerprint = buildPreviewFingerprint(state.preview);
+    const freshFingerprint = buildPreviewFingerprint(fresh);
+    if (!freshFingerprint || previousFingerprint === freshFingerprint) return;
+
+    const previousAppName = state.preview?.appName || '';
+    state.preview = fresh;
+
+    if (!state.workspace.workspaceName || state.workspace.workspaceName === previousAppName) {
+      state.workspace.workspaceName = fresh.appName || state.workspace.workspaceName;
+    }
+    if (!state.workspace.businessName || state.workspace.businessName === previousAppName) {
+      state.workspace.businessName = fresh.businessConfiguration?.businessName || fresh.appName || state.workspace.businessName;
+    }
+    if (fresh.businessConfiguration?.businessCategory) {
+      state.workspace.businessCategory = fresh.businessConfiguration.businessCategory;
+    }
+
+    if (!state.organization.companyName || state.organization.companyName === previousAppName) {
+      state.organization.companyName = fresh.businessConfiguration?.businessName || fresh.appName || state.organization.companyName;
+    }
+    if (fresh.previewUrl) {
+      state.organization.website = fresh.previewUrl;
+    }
+
+    safeWrite(state);
+  }
+
   function createOverlay() {
     if (overlay) return overlay;
 
@@ -108,6 +173,18 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     overlay.setAttribute('aria-labelledby', 'onboarding-title');
     overlay.setAttribute('aria-hidden', 'true');
     overlay.innerHTML = `
+      <div class="onboarding-overlay__frame">
+        <header class="onboarding-flow-bar">
+          <a href="../preview.html" class="onboarding-flow-bar__back">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Back to preview
+          </a>
+          <div class="onboarding-flow-bar__center">
+            <span class="onboarding-flow-bar__mark" aria-hidden="true">Z</span>
+            <span class="onboarding-flow-bar__title">Deploy to production</span>
+          </div>
+          <span class="onboarding-flow-bar__badge">Secure setup</span>
+        </header>
       <div class="onboarding-shell" role="document">
         <aside class="onboarding-sidebar">
           <div class="onboarding-brand">
@@ -130,6 +207,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
           <div class="onboarding-main__body" id="onboarding-body"></div>
           <footer class="onboarding-main__footer" id="onboarding-footer"></footer>
         </section>
+      </div>
       </div>`;
 
     document.body.appendChild(overlay);
@@ -158,7 +236,13 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     if (!overlay) return;
     overlay.classList.remove('is-open');
     overlay.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('onboarding-active');
     document.body.style.overflow = '';
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') === 'preview') {
+      window.location.href = '../preview.html';
+    }
   }
 
   function notify(message, type) {
@@ -189,8 +273,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   }
 
   function createInitialState(plan, platform) {
-    const preview = global.ZapporaDeployment?.persistPreviewContext(global.ZapporaDeployment.getPreviewContext()) || {};
-    const persisted = readRuntimeState();
+    const preview = readFreshPreviewContext();
+    const persisted = sanitizePersistedState(readRuntimeState(), preview);
     const session = AuthService.getCurrentUser();
     const planSummary = global.ZapporaPricingAPI?.toBillingSnapshot(plan, platform)
       || global.ZapporaBilling?.formatBillingSummary()
@@ -280,7 +364,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       domain: { ...base.domain, ...(incoming?.domain || {}) },
       billing: { ...base.billing, ...(incoming?.billing || {}) },
       deployment: { ...base.deployment, ...(incoming?.deployment || {}) },
-      preview: { ...base.preview, ...(incoming?.preview || {}) },
+      preview: { ...(incoming?.preview || {}), ...(base.preview || {}) },
       selectedPlan: { ...(base.selectedPlan || {}), ...(incoming?.selectedPlan || {}) },
       platforms: Array.isArray(incoming?.platforms) ? incoming.platforms.slice() : base.platforms.slice(),
       features: Array.isArray(incoming?.features) ? incoming.features.slice() : base.features.slice(),
@@ -343,12 +427,15 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     createOverlay();
     overlay.classList.add('is-open');
     overlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('onboarding-active');
     document.body.style.overflow = 'hidden';
     render();
   }
 
   function render() {
     if (!overlay || !state) return;
+
+    ensureLatestPreviewInState();
 
     const visibleSteps = getVisibleSteps();
     const step = visibleSteps[currentStepIndex];
@@ -387,21 +474,48 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       </div>`;
   }
 
+  function formatPreviewStatus(preview) {
+    if (!preview?.previewUrl) return 'Not ready';
+    try {
+      const parsed = new URL(preview.previewUrl);
+      const host = parsed.hostname;
+      const label = host.length > 22 ? `${host.slice(0, 20)}…` : host;
+      return `Live · ${label}`;
+    } catch {
+      return truncate(preview.previewUrl, 26);
+    }
+  }
+
+  function formatCapturedAt(preview) {
+    const raw = preview?.previewCapturedAt;
+    if (!raw) return '';
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return '';
+    return `Updated ${date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+  }
+
   function renderPreviewPanel() {
     const preview = state.preview || {};
     const plan = state.selectedPlan || {};
     const platforms = state.platforms.map(formatPlatform).join(', ');
+    const capturedAt = formatCapturedAt(preview);
+    const previewStatus = formatPreviewStatus(preview);
+    const statusClass = preview.previewUrl ? 'is-live' : 'is-pending';
     return `
       <div class="preview-card">
-        <p class="preview-card__eyebrow">Carried from preview</p>
+        <div class="preview-card__head">
+          <p class="preview-card__eyebrow">Carried from preview</p>
+          ${capturedAt ? `<span class="preview-card__stamp">${escapeHtml(capturedAt)}</span>` : ''}
+        </div>
         <h4 class="preview-card__title">${escapeHtml(preview.appName || 'Generated App')}</h4>
         <p class="preview-card__copy">${escapeHtml(preview.prompt || 'Your AI-generated application stays attached to this deployment journey.')}</p>
         <div class="preview-card__grid">
           <div><span>Plan</span><strong>${escapeHtml(plan.planName || 'Not selected')}</strong></div>
-          <div><span>Preview</span><strong>${escapeHtml(truncate(preview.previewUrl || 'Pending', 26))}</strong></div>
+          <div><span>Preview</span><strong class="preview-card__status ${statusClass}">${escapeHtml(previewStatus)}</strong></div>
           <div><span>Template</span><strong>${escapeHtml(preview.selectedTemplate || 'Business Starter')}</strong></div>
           <div><span>Platforms</span><strong>${escapeHtml(platforms || 'Web')}</strong></div>
         </div>
+        ${preview.previewUrl ? `<a href="${escapeAttribute(preview.previewUrl)}" class="preview-card__link" target="_blank" rel="noopener noreferrer">Open live preview</a>` : ''}
       </div>`;
   }
 
