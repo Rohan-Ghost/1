@@ -24,7 +24,23 @@
   function headers(config) {
     const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (config.apiKey) h['X-Tenant-Api-Key'] = config.apiKey;
-    const token = config.accessToken || localStorage.getItem('zappora_access_token');
+    let token = config.accessToken;
+    if (!token) {
+      for (const source of [sessionStorage, localStorage]) {
+        try {
+          const raw = source.getItem('zappora.auth.tokens');
+          if (!raw) continue;
+          const stored = JSON.parse(raw);
+          if (stored.expiresAt > Date.now()) {
+            token = stored.accessToken || stored.idToken;
+            break;
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (!token) token = localStorage.getItem('zappora_access_token');
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   }

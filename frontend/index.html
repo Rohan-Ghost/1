@@ -480,7 +480,10 @@ function inferPreviewCategory(prompt) {
     return 'Business Services';
 }
 
+let isGenerating = false;
+
 async function zapporaGenerate() {
+    if (isGenerating) return;
     const auth = window.AuthService;
     if (!auth?.isAuthenticated?.()) { openModal('loginModal'); showAuthToast('Please log in or sign up to generate an app.'); return; }
 
@@ -489,11 +492,14 @@ async function zapporaGenerate() {
     if (!prompt || !appName) { alert('Prompt and App name are required.'); return; }
 
     const loadingEl = document.getElementById('zp-loading');
+    const generateBtn = document.getElementById('zp-appname')?.parentElement?.querySelector('button');
     const color     = document.getElementById('zp-color').value;
     const user      = auth.getCurrentUser?.() || {};
-    const token     = await auth.getAccessToken?.();
+    const token     = await auth.getApiToken?.();
     const userId    = user.sub || user.email || 'anonymous';
 
+    isGenerating = true;
+    if (generateBtn) generateBtn.disabled = true;
     loadingEl.classList.remove('hidden');
 
     localStorage.setItem('zappora_app_name', appName);
@@ -545,6 +551,8 @@ async function zapporaGenerate() {
         localStorage.setItem('zappora_job_status', 'failed');
         alert('Failed to submit request to AWS queue.');
         loadingEl.classList.add('hidden');
+        isGenerating = false;
+        if (generateBtn) generateBtn.disabled = false;
     }
 }
 

@@ -69,6 +69,36 @@
     }
   }
 
+  let authTokenProvider = null;
+
+  function setAuthTokenProvider(provider) {
+    authTokenProvider = typeof provider === 'function' ? provider : null;
+  }
+
+  async function resolveAuthToken() {
+    if (authTokenProvider) {
+      try {
+        const token = await authTokenProvider();
+        if (token) return token;
+      } catch {
+        /* fall through */
+      }
+    }
+    for (const source of [sessionStorage, localStorage]) {
+      try {
+        const raw = source.getItem('zappora.auth.tokens');
+        if (!raw) continue;
+        const tokens = JSON.parse(raw);
+        if (tokens.expiresAt > Date.now()) {
+          return tokens.accessToken || tokens.idToken || null;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    return null;
+  }
+
   async function request(path, options) {
     const url = `${apiBase()}${path}`;
     const headers = {
@@ -76,6 +106,9 @@
       Accept: 'application/json',
       ...(options?.headers || {}),
     };
+
+    const token = await resolveAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
 
     const res = await fetch(url, { ...options, headers });
     let body = {};
@@ -140,6 +173,7 @@
 
   global.ZapporaDeployAPI = {
     get apiBase() { return apiBase(); },
+    setAuthTokenProvider,
     COUNTRIES,
     TIMEZONES,
     CURRENCIES,

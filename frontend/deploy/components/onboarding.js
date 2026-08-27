@@ -1,5 +1,9 @@
 ﻿import { AuthService } from '../../components/auth/auth-service.js';
 
+if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvider) {
+  window.ZapporaDeployAPI.setAuthTokenProvider(() => AuthService.getApiToken());
+}
+
 /**
  * Zappora Onboarding — premium multi-step deployment onboarding flow.
  */
@@ -355,6 +359,16 @@
     overlay.querySelector('#onboarding-body').innerHTML = renderStepBody(step.id);
     overlay.querySelector('#onboarding-footer').innerHTML = renderFooter(step.id, visibleSteps.length);
     bindStepEvents(step.id);
+  }
+
+  function updateDeploymentProgress() {
+    if (!overlay || !state || getCurrentStep().id !== 'deployment') return;
+    const deployment = state.deployment;
+    const body = overlay.querySelector('#onboarding-body');
+    if (body) body.innerHTML = renderDeploymentStep();
+    const active = deployment.stages?.find((stage) => stage.status === 'in_progress');
+    const titleEl = overlay.querySelector('#onboarding-step-title');
+    if (titleEl && active?.label) titleEl.textContent = active.label;
   }
 
   function renderStepItem(step, index) {
@@ -1429,7 +1443,7 @@
       try {
         const result = await global.ZapporaDeployAPI.getDeploymentStatus(deploymentId);
         saveState({ deployment: result.deployment });
-        render();
+        updateDeploymentProgress();
         if (result.deployment.status === 'ready') {
           stopPolling();
           finalizeDeployment(result.deployment);

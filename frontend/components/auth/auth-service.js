@@ -16,9 +16,11 @@ export const AuthService = Object.freeze({
   resendVerificationCode(email) { return userPool('ResendConfirmationCode', { ClientId: CognitoConfig.clientId, Username: email }); },
   async refreshSession() { return TokenManager.refresh(); },
   async getApiToken() {
-    const saved = TokenManager.load();
-    if (saved?.accessToken) return saved.accessToken;
-    if (saved?.idToken) return saved.idToken;
+    const stored = StorageService.loadTokens();
+    if (!stored) return null;
+    if (stored.tokens.expiresAt > Date.now()) {
+      return stored.tokens.accessToken || stored.tokens.idToken || null;
+    }
     try {
       const refreshed = await TokenManager.refresh();
       return refreshed.accessToken || refreshed.idToken || null;

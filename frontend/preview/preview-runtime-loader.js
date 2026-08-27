@@ -46,12 +46,10 @@
     const v = ASSET_VERSION;
     await loadStylesheet(`${BASE}/preview-shell.css?${v}`);
 
-    if (!global.ZapporaPreviewDomainPacks) {
-      await loadScript(`${BASE}/preview-domain-packs.js?${v}`);
-    }
-    if (!global.ZapporaPreviewMockData) {
-      await loadScript(`${BASE}/preview-mock-data.js?${v}`);
-    }
+    await Promise.all([
+      !global.ZapporaPreviewDomainPacks ? loadScript(`${BASE}/preview-domain-packs.js?${v}`) : Promise.resolve(),
+      !global.ZapporaPreviewMockData ? loadScript(`${BASE}/preview-mock-data.js?${v}`) : Promise.resolve(),
+    ]);
     if (!global.ZapporaPreviewRuntime) {
       await loadScript(`${BASE}/preview-runtime.js?${v}`);
     }

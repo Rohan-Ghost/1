@@ -292,36 +292,41 @@
     openAppShell('booking-wizard');
   }
 
-  function hidePublicDashboardRegions() {
+  function hidePublicDashboardRegions(root = document) {
     const skip = '#zp-shell-overlay, #zp-shell-mount, #zp-app-shell-root, #zp-marketing-panel, .app-shell, #zp-auth-fallback';
     const hidden = new Set();
 
     const hideEl = (el) => {
       if (!el || hidden.has(el)) return;
       if (el.closest(skip)) return;
+      if (el.classList.contains('zp-public-dashboard-hidden')) return;
       hidden.add(el);
       el.hidden = true;
       el.setAttribute('aria-hidden', 'true');
       el.classList.add('zp-public-dashboard-hidden');
     };
 
-    document.querySelectorAll('[data-zp-region="dashboard"]').forEach(hideEl);
+    const scope = root === document ? document : root;
+    scope.querySelectorAll?.('[data-zp-region="dashboard"]').forEach(hideEl);
 
-    document.querySelectorAll('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]').forEach((el) => {
+    scope.querySelectorAll?.('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]').forEach((el) => {
       const section = el.closest('section, article, aside, [class*="dashboard" i], main > div');
       if (section) hideEl(section);
       else hideEl(el.closest('div'));
     });
 
-    document.querySelectorAll('h1, h2, h3, h4, label, span, small').forEach((el) => {
-      const text = (el.textContent || '').trim().toLowerCase();
-      if (text === 'live dashboard' || /at a glance/.test(text)) {
-        const section = el.closest('section, article, aside, [class*="dashboard" i], main > div');
-        if (section && section.querySelector('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]')) {
-          hideEl(section);
+    if (root === document) {
+      document.querySelectorAll('h1, h2, h3, h4, label, span, small').forEach((el) => {
+        if (el.classList.contains('zp-public-dashboard-hidden')) return;
+        const text = (el.textContent || '').trim().toLowerCase();
+        if (text === 'live dashboard' || /at a glance/.test(text)) {
+          const section = el.closest('section, article, aside, [class*="dashboard" i], main > div');
+          if (section && section.querySelector('[data-zp-bind^="dashboard."], [data-zp-bind="bookings.list"]')) {
+            hideEl(section);
+          }
         }
-      }
-    });
+      });
+    }
   }
 
   function showDashboardPanel(user) {
@@ -791,6 +796,30 @@
     });
   }
 
+  let observerFrame = 0;
+  let observerConfig = null;
+
+  function runObserverWork() {
+    const config = observerConfig;
+    if (!config) return;
+    injectFallbackAuth(config);
+    hidePublicDashboardRegions();
+    ensureSectionAnchors();
+    wireDataZpActions();
+    wireHashNavigation();
+    wireMarketingNav();
+    wireAuthForms();
+    wireContactForms();
+    wireHeuristicCtas();
+    bindDataTargets();
+  }
+
+  function scheduleObserverWork(config) {
+    observerConfig = config;
+    cancelAnimationFrame(observerFrame);
+    observerFrame = requestAnimationFrame(runObserverWork);
+  }
+
   function boot() {
     if (!RT() || !global.ZapporaPreviewMockData) {
       console.warn('[ZapporaPreview] Runtime not loaded — preview served without proxy injection.');
@@ -820,17 +849,17 @@
     wireHeuristicCtas();
     bindDataTargets();
 
-    const observer = new MutationObserver(() => {
-      injectFallbackAuth(config);
-      hidePublicDashboardRegions();
-      ensureSectionAnchors();
-      wireDataZpActions();
-      wireHashNavigation();
-      wireMarketingNav();
-      wireAuthForms();
-      wireContactForms();
-      wireHeuristicCtas();
-      bindDataTargets();
+    const observer = new MutationObserver((mutations) => {
+      const roots = [];
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) roots.push(node);
+        }
+      }
+      if (roots.length) {
+        roots.forEach((root) => hidePublicDashboardRegions(root));
+      }
+      scheduleObserverWork(config);
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
 

@@ -121,7 +121,9 @@
       };
 
       if (global.ZapporaDeployAPI) {
-        global.ZapporaDeployAPI.startTrial(payload).catch(() => {});
+        global.ZapporaDeployAPI.startTrial(payload).catch((error) => {
+          console.error('[ZapporaCheckout] Trial signup failed:', error);
+        });
       }
 
       close();
@@ -206,7 +208,9 @@
           email,
           company,
           message: form.message.value.trim(),
-        }).catch(() => {});
+        }).catch((error) => {
+          console.error('[ZapporaCheckout] Contact sales failed:', error);
+        });
       }
 
       close();

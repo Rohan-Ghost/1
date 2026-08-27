@@ -14,6 +14,7 @@ const SECTION_META = {
 
 let state = null;
 let activeSection = 'overview';
+const renderedSections = new Set();
 
 function escapeHtml(value) {
   return String(value || '')
@@ -92,6 +93,30 @@ function navigateTo(section, updateHash = false) {
   document.getElementById('section-eyebrow').textContent = meta.eyebrow;
   document.getElementById('section-title').textContent = meta.title;
   document.title = `${meta.title} — Zappora Dashboard`;
+
+  if (!renderedSections.has(activeSection)) {
+    renderSection(activeSection);
+    renderedSections.add(activeSection);
+  }
+}
+
+function renderSection(section) {
+  switch (section) {
+    case 'overview':
+      renderOverview();
+      break;
+    case 'apps':
+      renderApps();
+      break;
+    case 'deployments':
+      renderDeployments();
+      break;
+    case 'billing':
+      renderBilling();
+      break;
+    default:
+      break;
+  }
 }
 
 function renderOverview() {
@@ -271,12 +296,17 @@ function bindLogout() {
 
 function renderAll() {
   renderSidebar();
-  renderOverview();
-  renderApps();
-  renderDeployments();
-  renderBilling();
+  const initialSection = normalizeSection(window.location.hash || 'overview');
+  renderedSections.clear();
+  if (initialSection === 'overview') {
+    renderOverview();
+    renderedSections.add('overview');
+  } else {
+    renderSection(initialSection);
+    renderedSections.add(initialSection);
+  }
   bindSupportLinks();
-  navigateTo(window.location.hash || 'overview', false);
+  navigateTo(initialSection, false);
 }
 
 function init() {

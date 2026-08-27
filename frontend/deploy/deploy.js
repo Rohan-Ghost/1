@@ -40,7 +40,9 @@
         planId: payload.planId,
         email: payload.email,
         business: payload.business,
-      }).catch(() => {});
+      }).catch((error) => {
+        console.error('[ZapporaDeploy] Background deployment failed:', error);
+      });
     }
   }
 

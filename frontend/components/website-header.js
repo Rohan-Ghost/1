@@ -4,6 +4,9 @@ import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } fr
 
 /** Initialise one website header instance without introducing global state. */
 export function initialiseHeader(host) {
+  if (host.dataset.headerInit === 'true') return;
+  host.dataset.headerInit = 'true';
+
   const toggle = host.querySelector('.zappora-header__toggle');
   const drawer = host.querySelector('.zappora-header__drawer');
   const setDrawer = (open) => {
@@ -12,7 +15,7 @@ export function initialiseHeader(host) {
     toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   };
   toggle.addEventListener('click', () => setDrawer(drawer.hidden));
-  document.addEventListener('keydown', (event) => {
+  host.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setDrawer(false);
   });
   setCurrentPage(host);

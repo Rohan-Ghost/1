@@ -12,6 +12,23 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
   menu.querySelectorAll('a, button').forEach((item) => item.setAttribute('role', 'menuitem'));
 
   let repositionFrame = 0;
+  let layoutListenersBound = false;
+
+  const onLayoutChange = () => schedulePosition();
+
+  const bindLayoutListeners = () => {
+    if (layoutListenersBound) return;
+    layoutListenersBound = true;
+    window.addEventListener('resize', onLayoutChange, { passive: true });
+    window.addEventListener('scroll', onLayoutChange, { passive: true, capture: true });
+  };
+
+  const unbindLayoutListeners = () => {
+    if (!layoutListenersBound) return;
+    layoutListenersBound = false;
+    window.removeEventListener('resize', onLayoutChange);
+    window.removeEventListener('scroll', onLayoutChange, true);
+  };
 
   const position = () => {
     const triggerRect = trigger.getBoundingClientRect();
@@ -47,6 +64,7 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
     menu.hidden = false;
     menu.classList.add('is-open');
     trigger.setAttribute('aria-expanded', 'true');
+    bindLayoutListeners();
     schedulePosition();
     const firstItem = menu.querySelector('[role="menuitem"]');
     firstItem?.focus({ preventScroll: true });
@@ -56,6 +74,7 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
     menu.hidden = true;
     menu.classList.remove('is-open');
     trigger.setAttribute('aria-expanded', 'false');
+    unbindLayoutListeners();
     onClose?.();
   };
 
@@ -81,9 +100,6 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
       trigger.focus();
     }
   });
-
-  window.addEventListener('resize', schedulePosition, { passive: true });
-  window.addEventListener('scroll', schedulePosition, { passive: true, capture: true });
 
   return { open, close, toggle, position: schedulePosition };
 }

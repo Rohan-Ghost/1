@@ -242,7 +242,7 @@
                     </div>
                 </div>
 
-                <iframe id="zp-preview-frame" src="" loading="eager"
+                <iframe id="zp-preview-frame" src="" loading="lazy"
                     sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
                     class="opacity-0"></iframe>
 
@@ -274,7 +274,9 @@
     const POLL_INTERVAL_MS  = 5000;
 
     let activePollInterval = null;
+    let pollInFlight = false;
     let lastOriginalPreviewUrl = '';
+    let previewWidthFrame = 0;
 
     function inferPreviewCategory(prompt) {
         const lower = String(prompt || '').toLowerCase();
@@ -488,6 +490,7 @@
         const timeout = setTimeout(() => {
             console.warn('[ZapporaPreview] Bridge did not report ready within 15s.');
             setPreviewBridgeWarning(true);
+            window.removeEventListener('message', onMessage);
         }, 15000);
 
         const readyTypes = new Set(['bridge.ready', 'runtime.embedded', 'shell.open']);
@@ -508,36 +511,39 @@
        Desktop = 100% width, no margins (fills any monitor)
     ───────────────────────────────────────────── */
     function setPreviewWidth(type) {
-        const container = document.getElementById("preview-container");
-        if (!container) return;
+        cancelAnimationFrame(previewWidthFrame);
+        previewWidthFrame = requestAnimationFrame(() => {
+            const container = document.getElementById("preview-container");
+            if (!container) return;
 
-        if (type === "mobile") {
-            container.style.width        = "430px";
-            container.style.maxWidth     = "430px";
-            container.style.marginLeft   = "auto";
-            container.style.marginRight  = "auto";
-            container.style.borderRadius = "12px";
-            container.style.boxShadow    = "0 0 0 1px #30363d, 0 24px 64px rgba(0,0,0,0.7)";
-        } else if (type === "tablet") {
-            container.style.width        = "768px";
-            container.style.maxWidth     = "768px";
-            container.style.marginLeft   = "auto";
-            container.style.marginRight  = "auto";
-            container.style.borderRadius = "12px";
-            container.style.boxShadow    = "0 0 0 1px #30363d, 0 24px 64px rgba(0,0,0,0.7)";
-        } else { // desktop
-            container.style.width        = "100%";
-            container.style.maxWidth     = "100%";
-            container.style.marginLeft   = "0";
-            container.style.marginRight  = "0";
-            container.style.borderRadius = "0";
-            container.style.boxShadow    = "none";
-        }
+            if (type === "mobile") {
+                container.style.width        = "430px";
+                container.style.maxWidth     = "430px";
+                container.style.marginLeft   = "auto";
+                container.style.marginRight  = "auto";
+                container.style.borderRadius = "12px";
+                container.style.boxShadow    = "0 0 0 1px #30363d, 0 24px 64px rgba(0,0,0,0.7)";
+            } else if (type === "tablet") {
+                container.style.width        = "768px";
+                container.style.maxWidth     = "768px";
+                container.style.marginLeft   = "auto";
+                container.style.marginRight  = "auto";
+                container.style.borderRadius = "12px";
+                container.style.boxShadow    = "0 0 0 1px #30363d, 0 24px 64px rgba(0,0,0,0.7)";
+            } else {
+                container.style.width        = "100%";
+                container.style.maxWidth     = "100%";
+                container.style.marginLeft   = "0";
+                container.style.marginRight  = "0";
+                container.style.borderRadius = "0";
+                container.style.boxShadow    = "none";
+            }
 
-        ["mobile", "tablet", "desktop"].forEach(d =>
-            document.getElementById(`dev-${d}`)?.classList.toggle("active", d === type)
-        );
-        storageSet("preview-device", type);
+            storageSet("preview-device", type);
+            document.querySelectorAll(".ide-device-btn").forEach(btn => btn.classList.remove("active"));
+            const activeBtn = document.getElementById(`dev-${type}`);
+            if (activeBtn) activeBtn.classList.add("active");
+        });
     }
 
     /* ─────────────────────────────────────────────
@@ -590,6 +596,8 @@
         setTerminalLoader(true, messages[0], `Check 0 of ${MAX_POLL_ATTEMPTS}`);
 
         activePollInterval = setInterval(async () => {
+            if (pollInFlight) return;
+            pollInFlight = true;
             attempts++;
             try {
                 const actualData = await fetchJobStatus(jobId);
@@ -619,6 +627,8 @@
                 }
             } catch (err) {
                 console.error('Polling connection glitch:', err);
+            } finally {
+                pollInFlight = false;
             }
 
             if (attempts >= MAX_POLL_ATTEMPTS) {
@@ -659,6 +669,7 @@
        UNLOAD SAFETY
     ───────────────────────────────────────────── */
     window.addEventListener("beforeunload", () => {
+        if (activePollInterval) clearInterval(activePollInterval);
         if (storageGet("zappora_job_status") === "completed") {
             storageRemove("zappora_job_id");
         }
@@ -683,8 +694,12 @@
 
         const savedJobId   = storageGet('zappora_job_id');
         const savedPreview = storageGet('zappora_preview_url');
+        const jobStatus    = storageGet('zappora_job_status');
 
-        if (savedJobId) {
+        if (savedPreview && jobStatus === 'completed') {
+            setStatus("LIVE");
+            loadPreviewFrame(savedPreview);
+        } else if (savedJobId) {
             pollJobStatus(savedJobId);
         } else if (savedPreview) {
             setStatus("LIVE");
