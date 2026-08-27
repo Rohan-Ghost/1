@@ -1,7 +1,7 @@
 import { AuthService } from '../components/auth/auth-service.js';
 import { requireAuthentication } from '../components/auth/route-guard.js';
-import { getAccountLinks, normalizeSection } from '../components/dashboard-paths.js';
-import { loadWorkspaceState, updateWorkspaceSettings } from './workspace-store.js';
+import { getAccountLinks, getDeployHref, getPreviewHref, normalizeSection } from '../components/dashboard-paths.js';
+import { loadWorkspaceState, refreshDeploymentFromApi, updateWorkspaceSettings } from './workspace-store.js';
 
 const SECTION_META = {
   overview: { eyebrow: 'Dashboard', title: 'Overview' },
@@ -15,6 +15,7 @@ const SECTION_META = {
 let state = null;
 let activeSection = 'overview';
 const renderedSections = new Set();
+let deploymentPoll = null;
 
 function escapeHtml(value) {
   return String(value || '')
@@ -98,6 +99,10 @@ function navigateTo(section, updateHash = false) {
     renderSection(activeSection);
     renderedSections.add(activeSection);
   }
+
+  if (activeSection === 'settings') {
+    populateSettingsForm();
+  }
 }
 
 function renderSection(section) {
@@ -138,7 +143,7 @@ function renderOverview() {
   `;
 
   document.getElementById('overview-cards').innerHTML = state.isEmpty
-    ? renderEmptyCard('Create your first app', 'Start from pricing, complete onboarding, and deploy your generated application.', 'Go to Pricing', '../deploy/deploy.html')
+    ? renderEmptyCard('Create your first app', 'Start from pricing, complete onboarding, and deploy your generated application.', 'Go to Pricing', getDeployHref())
     : [
         renderKeyValueCard('Workspace', [
           { label: 'Workspace ID', value: workspace.workspaceId },
@@ -158,7 +163,7 @@ function renderOverview() {
 function renderApps() {
   const container = document.getElementById('apps-list');
   if (!state.apps.length) {
-    container.innerHTML = renderEmptyCard('No apps yet', 'Generate a preview and deploy it to create your first application.', 'Start Deployment', '../deploy/deploy.html');
+    container.innerHTML = renderEmptyCard('No apps yet', 'Generate a preview and deploy it to create your first application.', 'Start Deployment', getDeployHref());
     return;
   }
 
@@ -178,7 +183,9 @@ function renderApps() {
         <div><span>Live URL</span><strong>${escapeHtml(app.liveUrl || 'Not deployed')}</strong></div>
         <div><span>Workspace</span><strong>${escapeHtml(state.workspace.workspaceName)}</strong></div>
       </div>
+      ${app.previewUrl ? `<a class="btn btn--primary" href="${escapeHtml(getPreviewHref())}">Open Preview</a>` : ''}
       ${app.liveUrl ? `<a class="btn btn--ghost" href="${escapeHtml(app.liveUrl)}" target="_blank" rel="noopener noreferrer">Visit Live App</a>` : ''}
+      <a class="btn btn--ghost" href="${escapeHtml(getDeployHref())}">Deploy / Upgrade</a>
     </article>
   `).join('');
 }
@@ -186,7 +193,7 @@ function renderApps() {
 function renderDeployments() {
   const container = document.getElementById('deployments-list');
   if (!state.deployments.length) {
-    container.innerHTML = renderEmptyCard('No deployments yet', 'Deployments appear here after you complete onboarding and payment.', 'Deploy Now', '../deploy/deploy.html');
+    container.innerHTML = renderEmptyCard('No deployments yet', 'Deployments appear here after you complete onboarding and payment.', 'Deploy Now', getDeployHref());
     return;
   }
 
@@ -206,6 +213,7 @@ function renderDeployments() {
         <div><span>Domain</span><strong>${escapeHtml(deployment.domain?.liveDomain || '—')}</strong></div>
       </div>
       ${(deployment.artifacts?.liveUrl || deployment.artifacts?.websiteUrl) ? `<a class="btn btn--ghost" href="${escapeHtml(deployment.artifacts.liveUrl || deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
+      ${deployment.status && deployment.status !== 'ready' ? `<button type="button" class="btn btn--ghost" data-action="refresh-deployment">Refresh Status</button>` : ''}
     </article>
   `).join('');
 }
@@ -230,7 +238,7 @@ function renderBilling() {
         <div><span>Trial</span><strong>${billing.trialDays || 14}-day trial</strong></div>
         <div><span>Coupon</span><strong>${escapeHtml(billing.coupon || 'No coupon applied')}</strong></div>
       </div>
-      <a class="btn btn--primary" href="../deploy/deploy.html">Change Plan</a>
+      <a class="btn btn--primary" href="${escapeHtml(getDeployHref())}">Change Plan</a>
     </article>
     <article class="dashboard-card">
       <p class="dashboard-card__eyebrow">Invoices</p>
@@ -240,8 +248,9 @@ function renderBilling() {
   `;
 }
 
-function bindSettingsForm() {
+function populateSettingsForm() {
   const form = document.getElementById('settings-form');
+  if (!form || !state) return;
   const workspace = state.workspace;
   const organization = state.organization;
 
@@ -253,8 +262,63 @@ function bindSettingsForm() {
   form.language.value = workspace.language || '';
   form.phone.value = organization.phone || '';
   form.address.value = organization.address || '';
+}
 
-  form.addEventListener('submit', (event) => {
+function invalidateRenderedSections() {
+  renderedSections.clear();
+}
+
+async function reloadState() {
+  state = loadWorkspaceState();
+  invalidateRenderedSections();
+  renderSidebar();
+  navigateTo(activeSection, false);
+}
+
+async function refreshDeploymentStatus() {
+  const deploymentId = state?.deployment?.id;
+  if (!deploymentId) return;
+  try {
+    await refreshDeploymentFromApi(deploymentId);
+    await reloadState();
+    if (state.deployment.status === 'ready') {
+      stopDeploymentPolling();
+    }
+  } catch (error) {
+    console.warn('[Dashboard] Could not refresh deployment status:', error);
+  }
+}
+
+function stopDeploymentPolling() {
+  if (deploymentPoll) {
+    clearInterval(deploymentPoll);
+    deploymentPoll = null;
+  }
+}
+
+function startDeploymentPolling() {
+  const deploymentId = state?.deployment?.id;
+  if (!deploymentId || state.deployment.status === 'ready') return;
+  stopDeploymentPolling();
+  deploymentPoll = window.setInterval(() => {
+    refreshDeploymentStatus();
+  }, 5000);
+}
+
+function bindDeploymentActions() {
+  document.getElementById('deployments-list')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="refresh-deployment"]');
+    if (!button) return;
+    event.preventDefault();
+    refreshDeploymentStatus();
+  });
+}
+
+function bindSettingsForm() {
+  const form = document.getElementById('settings-form');
+  populateSettingsForm();
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const status = document.getElementById('settings-status');
     const payload = {
@@ -266,14 +330,13 @@ function bindSettingsForm() {
       language: form.language.value.trim(),
       phone: form.phone.value.trim(),
       address: form.address.value.trim(),
-      website: organization.website || '',
-      gstNumber: organization.gstNumber || '',
+      website: state.organization.website || '',
+      gstNumber: state.organization.gstNumber || '',
     };
 
     updateWorkspaceSettings(payload);
-    state = loadWorkspaceState();
     status.textContent = 'Settings saved successfully.';
-    renderOverview();
+    await reloadState();
     setTimeout(() => { status.textContent = ''; }, 2500);
   });
 }
@@ -309,17 +372,34 @@ function renderAll() {
   navigateTo(initialSection, false);
 }
 
+function refreshSupportLinks() {
+  const supportLink = document.getElementById('support-email-link');
+  if (supportLink && state?.workspace?.workspaceName) {
+    const subject = encodeURIComponent(`Zappora Support - ${state.workspace.workspaceName}`);
+    supportLink.href = `mailto:support@zappora.co?subject=${subject}`;
+  }
+}
+
 function init() {
   if (!requireAuthentication()) return;
+
+  if (window.ZapporaDeployAPI?.setAuthTokenProvider) {
+    window.ZapporaDeployAPI.setAuthTokenProvider(() => AuthService.getApiToken());
+  }
 
   state = loadWorkspaceState();
   bindSettingsForm();
   bindLogout();
+  bindDeploymentActions();
   renderAll();
+  refreshSupportLinks();
+  startDeploymentPolling();
 
   window.addEventListener('hashchange', () => {
     navigateTo(window.location.hash, false);
   });
+
+  window.addEventListener('beforeunload', () => stopDeploymentPolling());
 }
 
 init();

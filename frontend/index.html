@@ -654,6 +654,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     updateUIForAuthState();
 
+    const authParams = new URLSearchParams(window.location.search);
+    if (authParams.get('auth') === 'required') {
+        openModal('loginModal');
+        showAuthToast('Please sign in to continue.');
+        const returnTo = authParams.get('returnTo');
+        if (returnTo && window.ZapporaAuthReturn?.storeAuthReturnTarget) {
+            window.ZapporaAuthReturn.storeAuthReturnTarget(decodeURIComponent(returnTo));
+        }
+    }
+
+    if (window.AuthService?.isAuthenticated?.() && window.ZapporaAuthReturn?.consumeAuthReturnTarget) {
+        const returnTo = window.ZapporaAuthReturn.consumeAuthReturnTarget();
+        if (returnTo) {
+            window.location.replace(returnTo);
+            return;
+        }
+    }
+
     // Redirect to preview if an unfinished background build job is already running
     const activeJob = localStorage.getItem("zappora_job_id");
     const activeStatus = localStorage.getItem("zappora_job_status");
@@ -695,6 +713,8 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(() => {
                 showAuthToast('Welcome back.');
                 updateUIForAuthState();
+                const returnTo = window.ZapporaAuthReturn?.consumeAuthReturnTarget?.();
+                if (returnTo) window.location.replace(returnTo);
             })
             .catch(err => showAuthToast(err?.message || 'Login failed.'));
         closeModal('loginModal');
@@ -705,7 +725,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <script type="module">
 import { AuthService } from './components/auth/auth-service.js';
+import { consumeAuthReturnTarget, storeAuthReturnTarget } from './components/auth/route-guard.js';
+
 window.AuthService = AuthService;
+window.ZapporaAuthReturn = { consumeAuthReturnTarget, storeAuthReturnTarget };
 </script>
 
 

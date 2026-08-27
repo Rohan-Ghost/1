@@ -88,7 +88,10 @@ export function attachAccountMenu(trigger, menu, { onClose } = {}) {
     toggle();
   });
 
-  menu.addEventListener('click', (event) => event.stopPropagation());
+  menu.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (event.target.closest('a[href]')) close();
+  });
 
   document.addEventListener('click', (event) => {
     if (!menu.hidden && !trigger.contains(event.target) && !menu.contains(event.target)) close();

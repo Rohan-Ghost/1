@@ -4,6 +4,7 @@ const DASHBOARD_KEY = 'zappora_dashboard_state';
 const ONBOARDING_KEY = 'zappora_onboarding_runtime';
 const ONBOARDING_API_KEY = 'zappora_onboarding_state';
 const BILLING_KEY = 'zappora_billing';
+const WORKSPACE_PREFS_PREFIX = 'zappora_workspace_prefs';
 
 function safeRead(storage, key) {
   try {
@@ -22,30 +23,80 @@ function safeWrite(storage, key, value) {
   }
 }
 
+function readRaw(key) {
+  try {
+    return sessionStorage.getItem(key) || localStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function workspacePrefsKey(user) {
+  const id = user?.sub || user?.email || 'default';
+  return `${WORKSPACE_PREFS_PREFIX}:${id}`;
+}
+
+function loadWorkspacePrefs(user) {
+  return safeRead(localStorage, workspacePrefsKey(user)) || {};
+}
+
+function saveWorkspacePrefs(user, prefs) {
+  safeWrite(localStorage, workspacePrefsKey(user), prefs);
+}
+
+function safeJsonParse(raw) {
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readLocalPreviewContext() {
+  const previewUrl = readRaw('zappora_preview_url');
+  const appName = readRaw('zappora_app_name');
+  const prompt = readRaw('zappora_app_prompt');
+  if (!previewUrl && !appName && !prompt) return null;
+
+  return {
+    previewUrl,
+    appName: appName || 'My App',
+    prompt,
+    color: readRaw('zappora_app_color') || '#8a3293',
+    selectedTemplate: readRaw('zappora_selected_template') || 'Business Starter',
+    jobId: readRaw('zappora_job_id') || '',
+    businessConfiguration: safeJsonParse(readRaw('zappora_business_config')),
+    generatedCode: safeJsonParse(readRaw('zappora_generated_code')),
+    deploymentSettings: safeJsonParse(readRaw('zappora_deployment_settings')),
+  };
+}
+
 function buildDefaultWorkspace(user) {
   const email = user?.email || '';
   const name = user?.name || email.split('@')[0] || 'Workspace';
+  const prefs = loadWorkspacePrefs(user);
   return {
     workspaceId: '',
     tenantId: '',
-    workspaceName: `${name}'s Workspace`,
-    businessName: name,
-    businessCategory: 'General',
-    country: 'India',
-    timezone: 'Asia/Kolkata',
-    currency: 'INR',
-    language: 'English',
+    workspaceName: prefs.workspaceName || `${name}'s Workspace`,
+    businessName: prefs.businessName || name,
+    businessCategory: prefs.businessCategory || 'General',
+    country: prefs.country || 'India',
+    timezone: prefs.timezone || 'Asia/Kolkata',
+    currency: prefs.currency || 'INR',
+    language: prefs.language || 'English',
   };
 }
 
 function buildAppFromPreview(preview = {}) {
   return {
-    appId: preview.appId || '',
+    appId: preview.appId || preview.jobId || '',
     appName: preview.appName || 'My App',
     prompt: preview.prompt || '',
     previewUrl: preview.previewUrl || '',
     selectedTemplate: preview.selectedTemplate || 'Business Starter',
     status: preview.previewUrl ? 'preview' : 'draft',
+    color: preview.color || '',
   };
 }
 
@@ -59,52 +110,79 @@ function normalizeDeployment(item = {}) {
     domain: item.domain || {},
     workspace: item.workspace || {},
     artifacts: item.artifacts || {},
+    stages: item.stages || [],
+    estimatedSecondsRemaining: item.estimatedSecondsRemaining || 0,
   };
+}
+
+function ensureDashboardSeed(localPreview) {
+  const existing = safeRead(sessionStorage, DASHBOARD_KEY);
+  if (existing?.app?.previewUrl || existing?.deployment?.id) return existing;
+
+  if (!localPreview?.previewUrl && !localPreview?.appName) return existing;
+
+  const app = buildAppFromPreview(localPreview);
+  const seed = {
+    app,
+    preview: app,
+    features: [],
+    platforms: ['web'],
+  };
+  safeWrite(sessionStorage, DASHBOARD_KEY, { ...(existing || {}), ...seed });
+  return safeRead(sessionStorage, DASHBOARD_KEY);
 }
 
 export function loadWorkspaceState() {
   const user = AuthService.getCurrentUser();
+  const localPreview = readLocalPreviewContext();
+  ensureDashboardSeed(localPreview);
+
   const dashboardState = safeRead(sessionStorage, DASHBOARD_KEY);
   const onboardingRuntime = safeRead(sessionStorage, ONBOARDING_KEY);
   const onboardingSaved = safeRead(sessionStorage, ONBOARDING_API_KEY);
   const billingSelection = safeRead(sessionStorage, BILLING_KEY);
+  const savedPrefs = loadWorkspacePrefs(user);
   const onboarding = onboardingRuntime || onboardingSaved || {};
+
   const deployments = dashboardState?.deployment
     ? [normalizeDeployment(dashboardState.deployment)]
     : onboarding.deployment?.id || onboarding.deployment?.deploymentId
       ? [normalizeDeployment(onboarding.deployment)]
       : [];
+
   const workspace = {
     ...buildDefaultWorkspace(user),
+    ...savedPrefs,
     ...(dashboardState?.workspace || {}),
     ...(onboarding.workspace || {}),
   };
 
   const app = buildAppFromPreview({
+    ...(localPreview || {}),
     ...(dashboardState?.app || {}),
     ...(onboarding.preview || {}),
   });
 
   const billing = {
-    planName: billingSelection?.planName || dashboardState?.billing?.planName || 'No active plan',
-    planId: billingSelection?.planId || dashboardState?.billing?.planId || '',
-    price: billingSelection?.price || dashboardState?.billing?.price || null,
-    priceLabel: billingSelection?.priceLabel || dashboardState?.billing?.priceLabel || '',
-    period: billingSelection?.period || dashboardState?.billing?.period || '/month',
-    currency: billingSelection?.currency || dashboardState?.billing?.currency || 'INR',
+    planName: billingSelection?.planName || dashboardState?.billing?.planName || onboarding.selectedPlan?.name || 'No active plan',
+    planId: billingSelection?.planId || dashboardState?.billing?.planId || onboarding.selectedPlan?.billingPlanId || '',
+    price: billingSelection?.price || dashboardState?.billing?.price || onboarding.selectedPlan?.price || null,
+    priceLabel: billingSelection?.priceLabel || dashboardState?.billing?.priceLabel || onboarding.selectedPlan?.priceLabel || '',
+    period: billingSelection?.period || dashboardState?.billing?.period || onboarding.selectedPlan?.period || '/month',
+    currency: billingSelection?.currency || dashboardState?.billing?.currency || onboarding.selectedPlan?.currency || 'INR',
     paymentMethod: dashboardState?.billing?.paymentMethod || onboarding.billing?.paymentMethod || '',
-    paymentStatus: dashboardState?.billing?.paymentStatus || '',
-    trialDays: billingSelection?.trialDays || dashboardState?.billing?.trialDays || 14,
+    paymentStatus: dashboardState?.billing?.paymentStatus || onboarding.billing?.paymentStatus || '',
+    trialDays: billingSelection?.trialDays || dashboardState?.billing?.trialDays || onboarding.selectedPlan?.trialDays || 14,
     coupon: dashboardState?.billing?.coupon || onboarding.billing?.coupon || '',
     promoCode: dashboardState?.billing?.promoCode || onboarding.billing?.promoCode || '',
   };
 
   const organization = {
     companyName: workspace.businessName,
-    phone: '',
-    address: '',
-    website: '',
-    gstNumber: '',
+    phone: savedPrefs.phone || '',
+    address: savedPrefs.address || '',
+    website: savedPrefs.website || '',
+    gstNumber: savedPrefs.gstNumber || '',
     ...(dashboardState?.organization || {}),
     ...(onboarding.organization || {}),
   };
@@ -127,7 +205,10 @@ export function loadWorkspaceState() {
       isPrimary: true,
       workspaceId: workspace.workspaceId,
       deploymentStatus: latestDeployment.status,
-      liveUrl: latestDeployment.artifacts?.liveUrl || latestDeployment.domain?.liveDomain || latestDeployment.artifacts?.websiteUrl || app.previewUrl || '',
+      liveUrl: latestDeployment.artifacts?.liveUrl
+        || latestDeployment.domain?.liveDomain
+        || latestDeployment.artifacts?.websiteUrl
+        || '',
     });
   }
 
@@ -141,10 +222,11 @@ export function loadWorkspaceState() {
     deployment: latestDeployment,
     deployments: allDeployments,
     features: dashboardState?.features || onboarding.features || [],
-    platforms: dashboardState?.platforms || onboarding.platforms || [],
+    platforms: dashboardState?.platforms || onboarding.platforms || ['web'],
     developerAccounts: dashboardState?.developerAccounts || onboarding.developerAccounts || {},
     hasCompletedOnboarding: Boolean(dashboardState?.deployment?.status === 'ready' || latestDeployment.status === 'ready'),
     isEmpty: apps.length === 0 && allDeployments.length === 0,
+    localPreview,
   };
 }
 
@@ -164,6 +246,21 @@ export function saveWorkspaceState(patch) {
 }
 
 export function updateWorkspaceSettings(settings) {
+  const user = AuthService.getCurrentUser();
+  const prefs = {
+    workspaceName: settings.workspaceName,
+    businessName: settings.businessName,
+    country: settings.country,
+    timezone: settings.timezone,
+    currency: settings.currency,
+    language: settings.language,
+    phone: settings.phone,
+    address: settings.address,
+    website: settings.website,
+    gstNumber: settings.gstNumber,
+  };
+  saveWorkspacePrefs(user, prefs);
+
   return saveWorkspaceState({
     workspace: settings,
     organization: {
@@ -174,4 +271,12 @@ export function updateWorkspaceSettings(settings) {
       gstNumber: settings.gstNumber,
     },
   });
+}
+
+export async function refreshDeploymentFromApi(deploymentId) {
+  if (!deploymentId || !globalThis.ZapporaDeployAPI?.getDeploymentStatus) return null;
+  const result = await globalThis.ZapporaDeployAPI.getDeploymentStatus(deploymentId);
+  if (!result?.deployment) return null;
+  saveWorkspaceState({ deployment: result.deployment });
+  return result.deployment;
 }

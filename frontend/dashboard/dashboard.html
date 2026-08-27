@@ -82,7 +82,7 @@
             <h3>Get support for your workspace</h3>
             <p class="card-copy">Our team can help with deployment, billing, domains, and app publishing.</p>
             <div class="support-actions">
-              <a class="btn btn--primary" href="mailto:support@zappora.co">Email Support</a>
+              <a class="btn btn--primary" id="support-email-link" href="mailto:support@zappora.co?subject=Zappora%20Workspace%20Support">Email Support</a>
               <a class="btn btn--ghost" href="../deploy/deploy.html">View Pricing</a>
             </div>
           </article>
@@ -99,6 +99,9 @@
     </main>
   </div>
 
+  <script src="../config/aws-production.js"></script>
+  <script src="../deploy/api/api-config.js"></script>
+  <script src="../deploy/api/deploy-api.js"></script>
   <script type="module" src="dashboard.js"></script>
 </body>
 </html>

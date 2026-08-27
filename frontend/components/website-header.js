@@ -1,11 +1,33 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
-import { getAccountLinks } from './dashboard-paths.js';
+import { getAccountLinks, getDeployHref, getHomeHref } from './dashboard-paths.js';
 import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
+
+function resolveLogoutTarget() {
+  const home = getHomeHref();
+  return home === '/' ? '/' : home;
+}
+
+function applyHeaderPaths(host) {
+  const brand = host.querySelector('.zappora-header__brand');
+  if (brand) brand.setAttribute('href', getHomeHref());
+
+  host.querySelectorAll('a[href="/deploy/deploy.html"]').forEach((link) => {
+    link.setAttribute('href', getDeployHref());
+  });
+  host.querySelectorAll('a[href="/#why"]').forEach((link) => {
+    link.setAttribute('href', `${getHomeHref()}#why`);
+  });
+  host.querySelectorAll('a[href="/#how"]').forEach((link) => {
+    link.setAttribute('href', `${getHomeHref()}#how`);
+  });
+}
 
 /** Initialise one website header instance without introducing global state. */
 export function initialiseHeader(host) {
   if (host.dataset.headerInit === 'true') return;
   host.dataset.headerInit = 'true';
+
+  applyHeaderPaths(host);
 
   const toggle = host.querySelector('.zappora-header__toggle');
   const drawer = host.querySelector('.zappora-header__drawer');
@@ -46,7 +68,7 @@ function renderAuth(host) {
     if (area.matches('[data-mobile-auth]')) {
       area.append(buildMobileAccountSection(state.user, button('Log out', () => {
         logout();
-        window.location.assign('/');
+        window.location.assign(resolveLogoutTarget());
       }), links));
       return;
     }
@@ -85,7 +107,7 @@ function userMenu(user, links) {
   });
   menu.append(button('Log out', () => {
     logout();
-    window.location.assign('/');
+    window.location.assign(resolveLogoutTarget());
   }));
   attachAccountMenu(trigger, menu);
   wrap.append(trigger);

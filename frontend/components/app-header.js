@@ -1,9 +1,44 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
-import { getAccountLinks } from './dashboard-paths.js';
+import { dashboardHref, getAccountLinks, getDeployHref, getHomeHref } from './dashboard-paths.js';
 import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
+
+function resolveLogoutTarget() {
+  const home = getHomeHref();
+  return home === '/' ? '/' : home;
+}
+
+function applyHeaderPaths(host) {
+  const brand = host.querySelector('.zappora-header__brand');
+  if (brand) brand.setAttribute('href', getHomeHref());
+
+  const sectionLinks = [
+    { section: 'overview', href: dashboardHref() },
+    { section: 'apps', href: dashboardHref('apps') },
+    { section: 'deployments', href: dashboardHref('deployments') },
+  ];
+
+  host.querySelectorAll('.zappora-header__nav a, .zappora-header__drawer nav a').forEach((link, index) => {
+    const mapped = sectionLinks[index];
+    if (mapped) link.setAttribute('href', mapped.href);
+  });
+
+  host.querySelectorAll('a[href="/deploy/deploy.html"]').forEach((link) => {
+    link.setAttribute('href', getDeployHref());
+  });
+  host.querySelectorAll('a[href="/"]').forEach((link) => {
+    if (!link.classList.contains('zappora-header__brand')) {
+      link.setAttribute('href', getHomeHref());
+    }
+  });
+}
 
 /** Initialise one application header instance without introducing global state. */
 export function initialiseHeader(host) {
+  if (host.dataset.headerInit === 'true') return;
+  host.dataset.headerInit = 'true';
+
+  applyHeaderPaths(host);
+
   const toggle = host.querySelector('.zappora-header__toggle');
   const drawer = host.querySelector('.zappora-header__drawer');
   const setDrawer = (open) => {
@@ -12,7 +47,7 @@ export function initialiseHeader(host) {
     toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   };
   toggle.addEventListener('click', () => setDrawer(drawer.hidden));
-  document.addEventListener('keydown', (event) => {
+  host.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') setDrawer(false);
   });
   renderAuth(host);
@@ -41,7 +76,7 @@ function renderAuth(host) {
     }
     area.append(buildMobileAccountSection(state.user, action('Log out', () => {
       logout();
-      window.location.assign('/');
+      window.location.assign(resolveLogoutTarget());
     }), links));
   });
 }
@@ -85,7 +120,7 @@ function account(user, links) {
   });
   menu.append(action('Log out', () => {
     logout();
-    window.location.assign('/');
+    window.location.assign(resolveLogoutTarget());
   }));
   attachAccountMenu(trigger, menu);
   wrap.append(trigger);

@@ -1,13 +1,47 @@
 /**
  * Resolve dashboard URLs from any page in the app.
  */
+function normalizePath(path = window.location.pathname) {
+  return String(path).replace(/\\/g, '/');
+}
+
+function isPreviewPage(path) {
+  const normalized = normalizePath(path);
+  return normalized.includes('/preview/') || normalized.endsWith('/preview.html') || normalized.endsWith('preview.html');
+}
+
+/** App root relative prefix for the current page. */
+export function getAppRoot() {
+  const path = normalizePath();
+
+  if (path.includes('/dashboard/')) return '../';
+  if (path.includes('/deploy/') || path.includes('/auth/')) return '../';
+  if (isPreviewPage(path)) return './';
+  return '';
+}
+
+export function getHomeHref() {
+  const root = getAppRoot();
+  return root ? `${root}index.html` : '/';
+}
+
+export function getPreviewHref() {
+  const root = getAppRoot();
+  return `${root || ''}preview.html`;
+}
+
+export function getDeployHref() {
+  const root = getAppRoot();
+  return `${root}deploy/deploy.html`;
+}
+
 export function getDashboardBase() {
-  const path = window.location.pathname.replace(/\\/g, '/');
+  const path = normalizePath();
 
   if (path.includes('/dashboard/')) {
     return './dashboard.html';
   }
-  if (path.includes('/deploy/') || path.includes('/auth/') || path.includes('/preview/')) {
+  if (path.includes('/deploy/') || path.includes('/auth/') || isPreviewPage(path)) {
     return '../dashboard/dashboard.html';
   }
   return 'dashboard/dashboard.html';
