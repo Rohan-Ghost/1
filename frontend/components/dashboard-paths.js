@@ -35,6 +35,10 @@ export function getDeployHref() {
   return `${root}deploy/deploy.html`;
 }
 
+export function getPricingHref() {
+  return `${getDeployHref()}?from=dashboard`;
+}
+
 export function getDashboardBase() {
   const path = normalizePath();
 

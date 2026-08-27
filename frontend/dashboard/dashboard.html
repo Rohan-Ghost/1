@@ -7,14 +7,19 @@
   <meta name="description" content="Manage apps, deployments, billing, settings, and support from the Zappora dashboard.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
   <div class="dashboard-shell">
     <aside class="dashboard-sidebar">
-      <a href="../index.html" class="dashboard-logo">zappora</a>
-      <p class="dashboard-user" id="sidebar-user-email"></p>
+      <div class="dashboard-brand">
+        <a href="../index.html" class="dashboard-logo">zappora</a>
+      </div>
+      <div class="dashboard-user-card">
+        <p class="dashboard-user-card__label">Signed in as</p>
+        <p class="dashboard-user" id="sidebar-user-email"></p>
+      </div>
       <nav class="dashboard-nav" id="dashboard-nav" aria-label="Dashboard navigation"></nav>
       <button type="button" class="dashboard-logout" id="dashboard-logout">Log out</button>
     </aside>
@@ -24,8 +29,12 @@
         <div>
           <p class="dashboard-topbar__eyebrow" id="section-eyebrow">Dashboard</p>
           <h1 class="dashboard-topbar__title" id="section-title">Overview</h1>
+          <p class="dashboard-topbar__desc" id="section-desc">Your workspace command center for apps, deployments, and billing.</p>
         </div>
-        <a href="../deploy/deploy.html" class="btn btn--primary" id="dashboard-cta">Deploy New App</a>
+        <div class="dashboard-topbar__actions">
+          <a href="../index.html" class="btn btn--secondary" id="dashboard-home-cta">Create App</a>
+          <a href="../preview.html" class="btn btn--primary" id="dashboard-cta">Open Workspace</a>
+        </div>
       </header>
 
       <section class="dashboard-section is-active" data-section="overview" id="overview">
@@ -41,57 +50,69 @@
       </section>
 
       <section class="dashboard-section" data-section="apps" id="apps">
-        <div class="section-toolbar"><p>All generated applications linked to your workspace.</p></div>
+        <div class="section-toolbar">
+          <p>All generated applications linked to your workspace. Open preview or continue building from the homepage.</p>
+        </div>
         <div class="dashboard-grid" id="apps-list"></div>
       </section>
 
       <section class="dashboard-section" data-section="deployments" id="deployments">
-        <div class="section-toolbar"><p>Track provisioning progress and live deployment artifacts.</p></div>
+        <div class="section-toolbar">
+          <p>Track provisioning progress, infrastructure stages, and live deployment artifacts.</p>
+        </div>
         <div class="dashboard-grid" id="deployments-list"></div>
       </section>
 
       <section class="dashboard-section" data-section="billing" id="billing">
-        <div class="section-toolbar"><p>Subscription plan, trial status, and payment details.</p></div>
+        <div class="section-toolbar">
+          <p>Subscription plan, trial status, payment method, and billing history.</p>
+        </div>
         <div class="dashboard-grid" id="billing-panel"></div>
       </section>
 
       <section class="dashboard-section" data-section="settings" id="settings">
-        <div class="section-toolbar"><p>Workspace profile, localization, and feature modules.</p></div>
-        <form class="settings-form" id="settings-form">
-          <div class="form-grid">
-            <label class="field"><span>Workspace Name</span><input class="form-input" type="text" name="workspaceName" required></label>
-            <label class="field"><span>Business Name</span><input class="form-input" type="text" name="businessName" required></label>
-            <label class="field"><span>Country</span><input class="form-input" type="text" name="country" required></label>
-            <label class="field"><span>Timezone</span><input class="form-input" type="text" name="timezone" required></label>
-            <label class="field"><span>Currency</span><input class="form-input" type="text" name="currency" required></label>
-            <label class="field"><span>Language</span><input class="form-input" type="text" name="language" required></label>
-            <label class="field field--full"><span>Company Phone</span><input class="form-input" type="tel" name="phone"></label>
-            <label class="field field--full"><span>Business Address</span><textarea class="form-input" name="address" rows="3"></textarea></label>
-          </div>
-          <div class="settings-actions">
-            <button type="submit" class="btn btn--primary">Save Settings</button>
-            <p class="form-status" id="settings-status" role="status"></p>
-          </div>
-        </form>
+        <div class="section-toolbar">
+          <p>Workspace profile, localization defaults, and business contact details.</p>
+        </div>
+        <div class="settings-panel">
+          <form class="settings-form" id="settings-form">
+            <div class="form-grid">
+              <label class="field"><span>Workspace Name</span><input class="form-input" type="text" name="workspaceName" required></label>
+              <label class="field"><span>Business Name</span><input class="form-input" type="text" name="businessName" required></label>
+              <label class="field"><span>Country</span><input class="form-input" type="text" name="country" required></label>
+              <label class="field"><span>Timezone</span><input class="form-input" type="text" name="timezone" required></label>
+              <label class="field"><span>Currency</span><input class="form-input" type="text" name="currency" required></label>
+              <label class="field"><span>Language</span><input class="form-input" type="text" name="language" required></label>
+              <label class="field field--full"><span>Company Phone</span><input class="form-input" type="tel" name="phone"></label>
+              <label class="field field--full"><span>Business Address</span><textarea class="form-input" name="address" rows="3"></textarea></label>
+            </div>
+            <div class="settings-actions">
+              <button type="submit" class="btn btn--primary">Save Settings</button>
+              <p class="form-status" id="settings-status" role="status"></p>
+            </div>
+          </form>
+        </div>
       </section>
 
       <section class="dashboard-section" data-section="support" id="support">
-        <div class="dashboard-grid">
+        <div class="support-grid">
           <article class="dashboard-card">
             <p class="dashboard-card__eyebrow">Help Center</p>
             <h3>Get support for your workspace</h3>
             <p class="card-copy">Our team can help with deployment, billing, domains, and app publishing.</p>
-            <div class="support-actions">
+            <div class="support-actions dashboard-card__actions">
               <a class="btn btn--primary" id="support-email-link" href="mailto:support@zappora.co?subject=Zappora%20Workspace%20Support">Email Support</a>
-              <a class="btn btn--ghost" href="../deploy/deploy.html">View Pricing</a>
+              <a class="btn btn--secondary" href="../index.html">Back to Homepage</a>
             </div>
           </article>
           <article class="dashboard-card">
             <p class="dashboard-card__eyebrow">Quick Links</p>
+            <h3>Workspace shortcuts</h3>
             <ul class="support-list">
-              <li><a href="#deployments">Check deployment status</a></li>
-              <li><a href="#billing">Review billing and plan</a></li>
-              <li><a href="#settings">Update workspace settings</a></li>
+              <li><a href="#deployments">→ Check deployment status</a></li>
+              <li><a href="#billing">→ Review billing and plan</a></li>
+              <li><a href="#settings">→ Update workspace settings</a></li>
+              <li><a href="../index.html">→ Create a new app on homepage</a></li>
             </ul>
           </article>
         </div>

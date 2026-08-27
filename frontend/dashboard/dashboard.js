@@ -1,15 +1,54 @@
 import { AuthService } from '../components/auth/auth-service.js';
 import { requireAuthentication } from '../components/auth/route-guard.js';
-import { getAccountLinks, getDeployHref, getPreviewHref, normalizeSection } from '../components/dashboard-paths.js';
+import {
+  getAccountLinks,
+  getHomeHref,
+  getPreviewHref,
+  getPricingHref,
+  normalizeSection,
+} from '../components/dashboard-paths.js';
 import { loadWorkspaceState, refreshDeploymentFromApi, updateWorkspaceSettings } from './workspace-store.js';
 
 const SECTION_META = {
-  overview: { eyebrow: 'Dashboard', title: 'Overview' },
-  apps: { eyebrow: 'Applications', title: 'My Apps' },
-  deployments: { eyebrow: 'Infrastructure', title: 'Deployments' },
-  billing: { eyebrow: 'Subscription', title: 'Billing' },
-  settings: { eyebrow: 'Workspace', title: 'Settings' },
-  support: { eyebrow: 'Help', title: 'Support' },
+  overview: {
+    eyebrow: 'Dashboard',
+    title: 'Overview',
+    desc: 'Workspace health, deployment status, and subscription snapshot.',
+  },
+  apps: {
+    eyebrow: 'Applications',
+    title: 'My Apps',
+    desc: 'Generated applications linked to your workspace.',
+  },
+  deployments: {
+    eyebrow: 'Infrastructure',
+    title: 'Deployments',
+    desc: 'Provisioning progress and live deployment artifacts.',
+  },
+  billing: {
+    eyebrow: 'Subscription',
+    title: 'Billing',
+    desc: 'Plan details, trial status, and payment information.',
+  },
+  settings: {
+    eyebrow: 'Workspace',
+    title: 'Settings',
+    desc: 'Business profile, localization, and contact details.',
+  },
+  support: {
+    eyebrow: 'Help',
+    title: 'Support',
+    desc: 'Contact our team or jump to common workspace tasks.',
+  },
+};
+
+const NAV_ICONS = {
+  overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  apps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>',
+  deployments: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>',
+  billing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>',
+  support: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>',
 };
 
 let state = null;
@@ -31,26 +70,90 @@ function formatPlatforms(platforms) {
   return (platforms || []).map((item) => labels[item] || item).join(', ') || 'Web';
 }
 
-function renderEmptyCard(title, copy, ctaLabel, ctaHref) {
+function formatStatusLabel(status) {
+  const value = String(status || 'unknown').toLowerCase();
+  if (value === 'ready') return 'Live';
+  if (value === 'idle') return 'Not deployed';
+  if (value === 'preview') return 'Preview';
+  if (value === 'draft') return 'Draft';
+  return status || 'Unknown';
+}
+
+function statusBadgeClass(status) {
+  const value = String(status || '').toLowerCase();
+  if (['ready', 'completed', 'success', 'live'].includes(value)) return 'status-badge--success';
+  if (['idle', 'pending', 'draft', 'preview', 'queued', 'deploying'].includes(value)) return 'status-badge--idle';
+  if (['failed', 'error'].includes(value)) return 'status-badge--failed';
+  return 'status-badge--default';
+}
+
+function statusBadge(status) {
+  return `<span class="status-badge ${statusBadgeClass(status)}">${escapeHtml(formatStatusLabel(status))}</span>`;
+}
+
+function getWorkspaceHref() {
+  const preview = state?.apps[0]?.previewUrl || state?.localPreview?.previewUrl;
+  return preview ? getPreviewHref() : getHomeHref();
+}
+
+function getCreateAppHref() {
+  return getHomeHref();
+}
+
+function truncateUrl(url, max = 42) {
+  const text = String(url || '');
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}…`;
+}
+
+function emptyStateIcon() {
   return `
-    <article class="dashboard-card dashboard-card--empty">
+    <div class="empty-icon" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>`;
+}
+
+function renderEmptyCard(title, copy, ctaLabel, ctaHref, secondaryLabel, secondaryHref) {
+  const secondary = secondaryLabel && secondaryHref
+    ? `<a class="btn btn--secondary" href="${escapeHtml(secondaryHref)}">${escapeHtml(secondaryLabel)}</a>`
+    : '';
+  return `
+    <article class="dashboard-card dashboard-card--empty dashboard-grid--full">
+      ${emptyStateIcon()}
       <p class="dashboard-card__eyebrow">Getting started</p>
       <h3>${escapeHtml(title)}</h3>
       <p class="card-copy">${escapeHtml(copy)}</p>
-      <a class="btn btn--primary" href="${escapeHtml(ctaHref)}">${escapeHtml(ctaLabel)}</a>
+      <div class="dashboard-card__actions" style="justify-content:center;">
+        <a class="btn btn--primary" href="${escapeHtml(ctaHref)}">${escapeHtml(ctaLabel)}</a>
+        ${secondary}
+      </div>
     </article>`;
 }
 
 function renderKeyValueCard(title, rows) {
   const items = rows.filter((row) => row.value).map((row) => `
-    <div><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>
+    <div class="metric-tile"><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>
   `).join('');
 
   return `
     <article class="dashboard-card">
       <p class="dashboard-card__eyebrow">${escapeHtml(title)}</p>
-      <div class="dashboard-list">${items || '<p class="card-copy">No data yet.</p>'}</div>
+      <div class="metric-grid">${items || '<p class="card-copy">No data yet.</p>'}</div>
     </article>`;
+}
+
+function renderProgressBar(percent, label) {
+  const value = Math.max(0, Math.min(100, Number(percent) || 0));
+  return `
+    <div class="progress-block">
+      <div class="progress-block__label">
+        <span>${escapeHtml(label || 'Progress')}</span>
+        <span>${value}%</span>
+      </div>
+      <div class="progress-track"><span style="width:${value}%"></span></div>
+    </div>`;
 }
 
 function renderSidebar() {
@@ -58,7 +161,8 @@ function renderSidebar() {
   const links = getAccountLinks();
   nav.innerHTML = links.map((item) => `
     <a href="${item.href}" data-section-link="${item.id}"${item.id === activeSection ? ' class="is-active" aria-current="page"' : ''}>
-      ${escapeHtml(item.label)}
+      ${NAV_ICONS[item.id] || ''}
+      <span>${escapeHtml(item.label)}</span>
     </a>
   `).join('');
 
@@ -70,6 +174,13 @@ function renderSidebar() {
   });
 
   document.getElementById('sidebar-user-email').textContent = state.user?.email || state.user?.name || '';
+}
+
+function bindTopbarActions() {
+  const workspaceCta = document.getElementById('dashboard-cta');
+  const homeCta = document.getElementById('dashboard-home-cta');
+  if (workspaceCta) workspaceCta.href = getWorkspaceHref();
+  if (homeCta) homeCta.href = getCreateAppHref();
 }
 
 function navigateTo(section, updateHash = false) {
@@ -93,6 +204,8 @@ function navigateTo(section, updateHash = false) {
   const meta = SECTION_META[activeSection] || SECTION_META.overview;
   document.getElementById('section-eyebrow').textContent = meta.eyebrow;
   document.getElementById('section-title').textContent = meta.title;
+  const descEl = document.getElementById('section-desc');
+  if (descEl) descEl.textContent = meta.desc;
   document.title = `${meta.title} — Zappora Dashboard`;
 
   if (!renderedSections.has(activeSection)) {
@@ -100,9 +213,7 @@ function navigateTo(section, updateHash = false) {
     renderedSections.add(activeSection);
   }
 
-  if (activeSection === 'settings') {
-    populateSettingsForm();
-  }
+  if (activeSection === 'settings') populateSettingsForm();
 }
 
 function renderSection(section) {
@@ -132,30 +243,37 @@ function renderOverview() {
   document.getElementById('overview-badge').textContent = state.hasCompletedOnboarding ? 'Live Workspace' : 'Workspace';
   document.getElementById('overview-workspace-name').textContent = workspace.workspaceName || 'Your Workspace';
   document.getElementById('overview-workspace-copy').textContent = state.isEmpty
-    ? 'Deploy your first app to unlock deployments, billing, and live URLs.'
+    ? 'Generate an app from the homepage, then return here to manage preview, deployment, and billing.'
     : 'Your generated app, deployment status, and subscription are synced here.';
 
   document.getElementById('overview-stats').innerHTML = `
     <div><span>Plan</span><strong>${escapeHtml(billing.planName || 'No plan')}</strong></div>
-    <div><span>Deployment</span><strong>${escapeHtml(deployment.status === 'ready' ? 'Ready' : deployment.status || 'Not started')}</strong></div>
+    <div><span>Deployment</span><strong>${escapeHtml(formatStatusLabel(deployment.status === 'ready' ? 'ready' : deployment.status || 'idle'))}</strong></div>
     <div><span>Apps</span><strong>${state.apps.length}</strong></div>
-    <div><span>Live URL</span><strong>${escapeHtml(deployment.artifacts?.liveUrl || deployment.domain?.liveDomain || deployment.artifacts?.websiteUrl || 'Pending')}</strong></div>
+    <div><span>Live URL</span><strong>${escapeHtml(truncateUrl(deployment.artifacts?.liveUrl || deployment.domain?.liveDomain || deployment.artifacts?.websiteUrl || 'Pending'))}</strong></div>
   `;
 
   document.getElementById('overview-cards').innerHTML = state.isEmpty
-    ? renderEmptyCard('Create your first app', 'Start from pricing, complete onboarding, and deploy your generated application.', 'Go to Pricing', getDeployHref())
+    ? renderEmptyCard(
+      'Create your first app',
+      'Start on the Zappora homepage with a prompt. Your app will appear here automatically.',
+      'Go to Homepage',
+      getCreateAppHref(),
+      'Open Workspace',
+      getWorkspaceHref(),
+    )
     : [
         renderKeyValueCard('Workspace', [
-          { label: 'Workspace ID', value: workspace.workspaceId },
+          { label: 'Workspace ID', value: workspace.workspaceId || 'Pending' },
           { label: 'Business', value: workspace.businessName },
           { label: 'Timezone', value: workspace.timezone },
           { label: 'Currency', value: workspace.currency },
         ]),
         renderKeyValueCard('Latest Deployment', [
-          { label: 'Status', value: deployment.status },
-          { label: 'Progress', value: deployment.percent ? `${deployment.percent}%` : '' },
+          { label: 'Status', value: formatStatusLabel(deployment.status) },
+          { label: 'Progress', value: deployment.percent ? `${deployment.percent}%` : '—' },
           { label: 'Platforms', value: formatPlatforms(state.platforms) },
-          { label: 'Domain', value: deployment.domain?.liveDomain },
+          { label: 'Domain', value: deployment.domain?.liveDomain || '—' },
         ]),
       ].join('');
 }
@@ -163,7 +281,14 @@ function renderOverview() {
 function renderApps() {
   const container = document.getElementById('apps-list');
   if (!state.apps.length) {
-    container.innerHTML = renderEmptyCard('No apps yet', 'Generate a preview and deploy it to create your first application.', 'Start Deployment', getDeployHref());
+    container.innerHTML = renderEmptyCard(
+      'No apps yet',
+      'Generate an app from the homepage. Once created, it will sync to this workspace.',
+      'Go to Homepage',
+      getCreateAppHref(),
+      'Open Workspace',
+      getWorkspaceHref(),
+    );
     return;
   }
 
@@ -174,18 +299,20 @@ function renderApps() {
           <p class="dashboard-card__eyebrow">${app.isPrimary ? 'Primary App' : 'Application'}</p>
           <h3>${escapeHtml(app.appName)}</h3>
         </div>
-        <span class="dashboard-chip">${escapeHtml(app.deploymentStatus || app.status || 'draft')}</span>
+        ${statusBadge(app.deploymentStatus || app.status)}
       </div>
       <p class="card-copy">${escapeHtml(app.prompt || 'Imported from your generated preview.')}</p>
       <div class="dashboard-list">
-        <div><span>Template</span><strong>${escapeHtml(app.selectedTemplate || 'Business Starter')}</strong></div>
-        <div><span>Preview</span><strong>${escapeHtml(app.previewUrl || 'Not available')}</strong></div>
-        <div><span>Live URL</span><strong>${escapeHtml(app.liveUrl || 'Not deployed')}</strong></div>
-        <div><span>Workspace</span><strong>${escapeHtml(state.workspace.workspaceName)}</strong></div>
+        <div class="metric-tile"><span>Template</span><strong>${escapeHtml(app.selectedTemplate || 'Business Starter')}</strong></div>
+        <div class="metric-tile"><span>Preview</span><strong>${escapeHtml(app.previewUrl ? truncateUrl(app.previewUrl) : 'Not available')}</strong></div>
+        <div class="metric-tile"><span>Live URL</span><strong>${escapeHtml(app.liveUrl ? truncateUrl(app.liveUrl) : 'Not deployed')}</strong></div>
+        <div class="metric-tile"><span>Workspace</span><strong>${escapeHtml(state.workspace.workspaceName)}</strong></div>
       </div>
-      ${app.previewUrl ? `<a class="btn btn--primary" href="${escapeHtml(getPreviewHref())}">Open Preview</a>` : ''}
-      ${app.liveUrl ? `<a class="btn btn--ghost" href="${escapeHtml(app.liveUrl)}" target="_blank" rel="noopener noreferrer">Visit Live App</a>` : ''}
-      <a class="btn btn--ghost" href="${escapeHtml(getDeployHref())}">Deploy / Upgrade</a>
+      <div class="dashboard-card__actions">
+        <a class="btn btn--primary" href="${escapeHtml(getWorkspaceHref())}">Open Workspace</a>
+        <a class="btn btn--secondary" href="${escapeHtml(getCreateAppHref())}">Create New App</a>
+        ${app.liveUrl ? `<a class="btn btn--ghost" href="${escapeHtml(app.liveUrl)}" target="_blank" rel="noopener noreferrer">Visit Live App</a>` : ''}
+      </div>
     </article>
   `).join('');
 }
@@ -193,7 +320,14 @@ function renderApps() {
 function renderDeployments() {
   const container = document.getElementById('deployments-list');
   if (!state.deployments.length) {
-    container.innerHTML = renderEmptyCard('No deployments yet', 'Deployments appear here after you complete onboarding and payment.', 'Deploy Now', getDeployHref());
+    container.innerHTML = renderEmptyCard(
+      'No deployments yet',
+      'Open your preview workspace to continue building, or start a new app from the homepage.',
+      'Open Workspace',
+      getWorkspaceHref(),
+      'Go to Homepage',
+      getCreateAppHref(),
+    );
     return;
   }
 
@@ -204,16 +338,20 @@ function renderDeployments() {
           <p class="dashboard-card__eyebrow">Deployment</p>
           <h3>${escapeHtml(deployment.id || 'Deployment')}</h3>
         </div>
-        <span class="dashboard-chip">${escapeHtml(deployment.status || 'unknown')}</span>
+        ${statusBadge(deployment.status)}
       </div>
+      ${deployment.percent ? renderProgressBar(deployment.percent, 'Provisioning progress') : ''}
       <div class="dashboard-list">
-        <div><span>Progress</span><strong>${deployment.percent ? `${deployment.percent}%` : '—'}</strong></div>
-        <div><span>Started</span><strong>${escapeHtml(deployment.startedAt || '—')}</strong></div>
-        <div><span>Platforms</span><strong>${escapeHtml(formatPlatforms(deployment.platforms))}</strong></div>
-        <div><span>Domain</span><strong>${escapeHtml(deployment.domain?.liveDomain || '—')}</strong></div>
+        <div class="metric-tile"><span>Progress</span><strong>${deployment.percent ? `${deployment.percent}%` : '—'}</strong></div>
+        <div class="metric-tile"><span>Started</span><strong>${escapeHtml(deployment.startedAt || '—')}</strong></div>
+        <div class="metric-tile"><span>Platforms</span><strong>${escapeHtml(formatPlatforms(deployment.platforms))}</strong></div>
+        <div class="metric-tile"><span>Domain</span><strong>${escapeHtml(deployment.domain?.liveDomain || '—')}</strong></div>
       </div>
-      ${(deployment.artifacts?.liveUrl || deployment.artifacts?.websiteUrl) ? `<a class="btn btn--ghost" href="${escapeHtml(deployment.artifacts.liveUrl || deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
-      ${deployment.status && deployment.status !== 'ready' ? `<button type="button" class="btn btn--ghost" data-action="refresh-deployment">Refresh Status</button>` : ''}
+      <div class="dashboard-card__actions">
+        ${(deployment.artifacts?.liveUrl || deployment.artifacts?.websiteUrl) ? `<a class="btn btn--primary" href="${escapeHtml(deployment.artifacts.liveUrl || deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
+        <a class="btn btn--secondary" href="${escapeHtml(getWorkspaceHref())}">Open Workspace</a>
+        ${deployment.status && deployment.status !== 'ready' ? '<button type="button" class="btn btn--ghost" data-action="refresh-deployment">Refresh Status</button>' : ''}
+      </div>
     </article>
   `).join('');
 }
@@ -230,15 +368,20 @@ function renderBilling() {
     <article class="dashboard-card">
       <p class="dashboard-card__eyebrow">Current Plan</p>
       <h3>${escapeHtml(billing.planName || 'No active plan')}</h3>
-      <div class="dashboard-list">
-        <div><span>Monthly Price</span><strong>${escapeHtml(priceDisplay)}</strong></div>
-        <div><span>Plan ID</span><strong>${escapeHtml(billing.planId || '—')}</strong></div>
-        <div><span>Payment Method</span><strong>${escapeHtml(billing.paymentMethod || 'Not configured')}</strong></div>
-        <div><span>Payment Status</span><strong>${escapeHtml(billing.paymentStatus || (billing.planId ? 'Trial / Pending' : '—'))}</strong></div>
-        <div><span>Trial</span><strong>${billing.trialDays || 14}-day trial</strong></div>
-        <div><span>Coupon</span><strong>${escapeHtml(billing.coupon || 'No coupon applied')}</strong></div>
+      <div class="plan-highlight">
+        <strong>${escapeHtml(priceDisplay)}</strong>
       </div>
-      <a class="btn btn--primary" href="${escapeHtml(getDeployHref())}">Change Plan</a>
+      <div class="dashboard-list">
+        <div class="metric-tile"><span>Plan ID</span><strong>${escapeHtml(billing.planId || '—')}</strong></div>
+        <div class="metric-tile"><span>Payment Method</span><strong>${escapeHtml(billing.paymentMethod || 'Not configured')}</strong></div>
+        <div class="metric-tile"><span>Payment Status</span><strong>${escapeHtml(billing.paymentStatus || (billing.planId ? 'Trial / Pending' : '—'))}</strong></div>
+        <div class="metric-tile"><span>Trial</span><strong>${billing.trialDays || 14}-day trial</strong></div>
+        <div class="metric-tile"><span>Coupon</span><strong>${escapeHtml(billing.coupon || 'No coupon applied')}</strong></div>
+      </div>
+      <div class="dashboard-card__actions">
+        <a class="btn btn--primary" href="${escapeHtml(getPricingHref())}">Change Plan</a>
+        <a class="btn btn--secondary" href="${escapeHtml(getHomeHref())}">Back to Homepage</a>
+      </div>
     </article>
     <article class="dashboard-card">
       <p class="dashboard-card__eyebrow">Invoices</p>
@@ -272,6 +415,7 @@ async function reloadState() {
   state = loadWorkspaceState();
   invalidateRenderedSections();
   renderSidebar();
+  bindTopbarActions();
   navigateTo(activeSection, false);
 }
 
@@ -281,9 +425,7 @@ async function refreshDeploymentStatus() {
   try {
     await refreshDeploymentFromApi(deploymentId);
     await reloadState();
-    if (state.deployment.status === 'ready') {
-      stopDeploymentPolling();
-    }
+    if (state.deployment.status === 'ready') stopDeploymentPolling();
   } catch (error) {
     console.warn('[Dashboard] Could not refresh deployment status:', error);
   }
@@ -300,9 +442,7 @@ function startDeploymentPolling() {
   const deploymentId = state?.deployment?.id;
   if (!deploymentId || state.deployment.status === 'ready') return;
   stopDeploymentPolling();
-  deploymentPoll = window.setInterval(() => {
-    refreshDeploymentStatus();
-  }, 5000);
+  deploymentPoll = window.setInterval(() => refreshDeploymentStatus(), 5000);
 }
 
 function bindDeploymentActions() {
@@ -353,12 +493,13 @@ function bindSupportLinks() {
 function bindLogout() {
   document.getElementById('dashboard-logout').addEventListener('click', () => {
     AuthService.logout();
-    window.location.assign('../index.html');
+    window.location.assign(getHomeHref());
   });
 }
 
 function renderAll() {
   renderSidebar();
+  bindTopbarActions();
   const initialSection = normalizeSection(window.location.hash || 'overview');
   renderedSections.clear();
   if (initialSection === 'overview') {
