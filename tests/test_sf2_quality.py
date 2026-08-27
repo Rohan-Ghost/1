@@ -1,0 +1,63 @@
+"""Tests for SF2 quality gate and Kiro spec."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1] / "zappora-backend"
+sys.path.insert(0, str(BACKEND_ROOT))
+
+from services.artifact_service import is_valid_apk_bytes
+from sf2.kiro.engine import run_kiro_spec_pipeline
+from sf2.quality_gate import run_quality_gate, validate_html_quality
+
+
+class TestQualityGate(unittest.TestCase):
+    def test_valid_html_passes(self):
+        html = (
+            "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width'>"
+            "<title>Salon Pro</title></head><body><main>"
+            "<section id='about'><h1>About our salon</h1><p>Professional beauty services in India.</p></section>"
+            "<section id='services'><h2>Services</h2><p>Haircut, facial, manicure and more.</p>"
+            "<button data-zp-action='book'>Book now</button></section>"
+            "<section id='pricing'><h2>Pricing</h2><p>Plans from ₹499.</p></section>"
+            "<section id='contact'><h2>Contact</h2><p>Call us today.</p></section>"
+            "</main></body></html>"
+        )
+        issues, warnings = validate_html_quality(html)
+        self.assertEqual(issues, [])
+
+    def test_fake_apk_detected(self):
+        fake = b"PK\x03\x04README placeholder"
+        self.assertFalse(is_valid_apk_bytes(fake))
+
+    def test_quality_gate_lenient_offline(self):
+        result = run_quality_gate(
+            html="",
+            api_url="https://example.com/api/v1/apps/t1",
+            api_key="key",
+            artifacts={"expoSourceZipUrl": "s3://bucket/key.zip"},
+            ir={"platforms": ["web", "android"]},
+        )
+        self.assertTrue(result["passed"])
+
+
+class TestKiroSpec(unittest.TestCase):
+    def test_fallback_spec_without_bedrock(self):
+        import os
+
+        os.environ["SF2_BEDROCK_ENABLED"] = "false"
+        spec = run_kiro_spec_pipeline(
+            {"appName": "Salon", "prompt": "salon app", "features": ["booking"]},
+            {"planId": "launch", "name": "Launch", "features": ["booking"]},
+            {"vertical": "beauty", "zone": "A"},
+        )
+        self.assertEqual(spec["status"], "completed")
+        self.assertIn("requirements", spec)
+        self.assertIn("design", spec)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -122,6 +122,16 @@
                   "Effect": "Allow",
                   "Action": ["secretsmanager:GetSecretValue"],
                   "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["bedrock:InvokeModel", "bedrock:Converse"],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"],
+                  "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build"
                 }
               ]
             }
@@ -148,7 +158,11 @@
             "COGNITO_APP_CLIENT_ID": "3g82kingkpkr5r3tiavl3ar6p6",
             "TENANT_API_BASE_URL": "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps",
             "PREVIEW_HOSTING_BUCKET": "zappora-previews-prod-sf1",
-            "PREVIEW_CLOUDFRONT_DOMAIN": "d1m9w6nt5ms7rk.cloudfront.net"
+            "PREVIEW_CLOUDFRONT_DOMAIN": "d1m9w6nt5ms7rk.cloudfront.net",
+            "SF2_BEDROCK_ENABLED": "true",
+            "BEDROCK_MODEL_ID": "global.anthropic.claude-opus-4-6-v1",
+            "MOBILE_CODEBUILD_PROJECT": "zappora-mobile-apk-build",
+            "SF2_QUALITY_GATE_STRICT": "false"
           }
         },
         "Code": {

@@ -998,15 +998,28 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   async function openArtifactDownload(artifactType) {
     const deployment = state.deployment || {};
     const deploymentId = deployment.deploymentId || deployment.id;
+    const artifacts = deployment.artifacts || {};
     const fieldMap = {
       'android-apk': 'androidApkUrl',
       'android-aab': 'androidAabUrl',
       ios: 'iosBuildUrl',
     };
+    const fallbackMap = {
+      'android-apk': 'expoSourceZipUrl',
+      'android-aab': 'expoSourceZipUrl',
+      ios: 'iosSourceZipUrl',
+    };
     const field = fieldMap[artifactType];
     const directUrl = field ? getArtifactDownloadUrl(deployment, field) : '';
     if (directUrl) {
       window.open(directUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const fallbackField = fallbackMap[artifactType];
+    const fallbackUrl = fallbackField ? getArtifactDownloadUrl(deployment, fallbackField) : '';
+    if (fallbackUrl) {
+      notify('Installable APK is still building. Downloading mobile source project instead.', 'info');
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     if (!deploymentId) {

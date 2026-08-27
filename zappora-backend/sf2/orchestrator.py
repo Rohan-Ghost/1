@@ -18,7 +18,14 @@ from identity.app_identity import generate_app_identity
 from provisioning.mobile_builder import upload_mobile_artifacts
 from services.artifact_service import ensure_mobile_artifacts
 from provisioning.zone_provisioner import provision_infrastructure
+from sf2.bedrock_production import (
+    generate_production_backend_data,
+    generate_production_frontend,
+    generate_production_mobile_source,
+)
+from sf2.kiro.engine import run_kiro_spec_pipeline
 from sf2.payload_normalizer import normalize_deploy_payload
+from sf2.quality_gate import run_quality_gate
 from sf2.segregation import segregate_by_plan_and_features
 from store.readiness_gate import validate_store_readiness
 from tenant_runtime.provisioner import provision_tenant_runtime
@@ -29,14 +36,17 @@ STAGE_NAMES = [
     "LoadProjectConfig",
     "SegregateByPlanAndFeatures",
     "ComplianceZoneRouter",
+    "KiroSpecGeneration",
     "FinalizeProductionIR",
     "GenerateUniqueAppIdentity",
     "UICompiler",
     "BackendBuild",
+    "BedrockProductionFrontend",
     "ApplyScaleProfile",
     "ProvisionInfra",
     "DeployWeb",
     "BuildMobile",
+    "ProductionQualityGate",
     "StoreReadinessGate",
     "DeployProduction",
 ]
@@ -60,20 +70,29 @@ def build_feature_backend(
     features: List[str],
     compliance_zone: str,
     scale_profile: str,
+    kiro_spec: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Stage 7: Provision real tenant runtime (DynamoDB, API, seed data)."""
+    """Stage 7: Provision real tenant runtime (DynamoDB, API, Kiro/Bedrock seed data)."""
+    bedrock_backend = generate_production_backend_data(
+        project,
+        kiro_spec=kiro_spec or {},
+        vertical=ir.get("vertical", "default"),
+        features=features,
+    )
     tenant = provision_tenant_runtime(
         project,
         ir,
         features=features,
         compliance_zone=compliance_zone,
         scale_profile=scale_profile,
+        bedrock_backend=bedrock_backend,
     )
     return {
         "modules": tenant.get("modules", {}),
         "apiUrl": tenant.get("apiUrl", ""),
         "tenantId": tenant.get("tenantId"),
         "tenant": tenant,
+        "bedrockBackend": bedrock_backend.get("source"),
         "status": "live",
     }
 
@@ -113,16 +132,35 @@ def build_mobile_platforms(
     ir: Dict[str, Any],
     ui_result: Dict[str, Any],
     tenant_config: Dict[str, Any],
+    *,
+    kiro_spec: Optional[Dict[str, Any]] = None,
+    project: Optional[Dict[str, Any]] = None,
+    live_url: str = "",
+    production_html: str = "",
 ) -> Dict[str, Any]:
-    """Stage 11: Build mobile artifacts wired to tenant API."""
+    """Stage 11: Build mobile artifacts wired to tenant API (Bedrock + CodeBuild APK)."""
     artifacts: Dict[str, Any] = {}
     platforms = ir.get("platforms") or []
+    project = project or {}
+
+    app_tsx = generate_production_mobile_source(
+        project,
+        kiro_spec=kiro_spec or {},
+        tenant_config=tenant_config,
+    )
 
     stored: Dict[str, Any] = {}
     try:
-        stored = upload_mobile_artifacts(ir, tenant_config, platforms)
+        stored = upload_mobile_artifacts(
+            ir,
+            tenant_config,
+            platforms,
+            live_url=live_url,
+            production_html=production_html,
+            app_tsx=app_tsx,
+        )
     except Exception as exc:
-        logger.warning("Expo mobile build upload degraded: %s", exc)
+        logger.warning("Mobile build upload degraded: %s", exc)
         try:
             identity = ir.get("identity") or {}
             stored = ensure_mobile_artifacts(
@@ -186,11 +224,16 @@ def run_pipeline(
     plan = segregation["plan"]
     scale_profile = plan.get("scaleProfile", "SP-100K")
 
+    kiro_spec = run_kiro_spec_pipeline(project, plan, compliance)
+    emit("KiroSpecGeneration", {"status": kiro_spec.get("status"), "source": kiro_spec.get("source")})
+    context["kiro"] = kiro_spec
+
     identity = generate_app_identity(project, plan)
     emit("GenerateUniqueAppIdentity", identity)
     context["identity"] = identity
 
     ir = finalize_production_ir(project, plan, compliance, identity)
+    ir["kiro"] = kiro_spec
     emit("FinalizeProductionIR", {"irVersion": ir["irVersion"], "screens": ir["screens"]})
     context["ir"] = ir
 
@@ -204,10 +247,27 @@ def run_pipeline(
         features=project.get("features", []),
         compliance_zone=compliance["zone"],
         scale_profile=scale_profile,
+        kiro_spec=kiro_spec,
     )
     ir["backend"] = backend
     tenant_config = backend.get("tenant") or {}
-    emit("BackendBuild", {"modules": list(backend.get("modules", {}).keys()), "apiUrl": backend.get("apiUrl")})
+    emit("BackendBuild", {"modules": list(backend.get("modules", {}).keys()), "apiUrl": backend.get("apiUrl"), "bedrock": backend.get("bedrockBackend")})
+
+    preview_url = (
+        project.get("previewUrl")
+        or (project.get("preview") or {}).get("previewUrl")
+        or ""
+    )
+    frontend_result = generate_production_frontend(
+        project,
+        kiro_spec=kiro_spec,
+        preview_url=preview_url,
+        api_url=backend.get("apiUrl", ""),
+    )
+    production_html = frontend_result.get("html", "")
+    project["production_html"] = production_html
+    ir["productionFrontend"] = frontend_result
+    emit("BedrockProductionFrontend", {"source": frontend_result.get("source"), "enhanced": frontend_result.get("enhanced")})
 
     scale_result = {"scaleProfile": scale_profile, "applied": True}
     emit("ApplyScaleProfile", scale_result)
@@ -220,8 +280,36 @@ def run_pipeline(
     web_deploy = deploy_web(ir, web_compile, project, tenant_config)
     emit("DeployWeb", web_deploy)
 
-    mobile_artifacts = build_mobile_platforms(ir, ui_result, tenant_config)
+    live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or ""
+    mobile_artifacts = build_mobile_platforms(
+        ir,
+        ui_result,
+        tenant_config,
+        kiro_spec=kiro_spec,
+        project=project,
+        live_url=live_url,
+        production_html=production_html,
+    )
     emit("BuildMobile", mobile_artifacts)
+
+    quality_gate = run_quality_gate(
+        html=production_html,
+        api_url=backend.get("apiUrl", ""),
+        api_key=tenant_config.get("apiKey", ""),
+        artifacts=mobile_artifacts,
+        ir=ir,
+    )
+    if not quality_gate["passed"]:
+        emit("ProductionQualityGate", quality_gate)
+        return {
+            "success": False,
+            "status": "failed",
+            "error": "ProductionQualityGate failed",
+            "qualityGate": quality_gate,
+            "stages": stages,
+            "ir": ir,
+        }
+    emit("ProductionQualityGate", quality_gate)
 
     store_gate = validate_store_readiness(ir)
     if not store_gate["passed"]:
@@ -267,6 +355,8 @@ def run_pipeline(
         "compliance": ir.get("compliance"),
         "scaleProfile": scale_profile,
         "storeGate": store_gate,
+        "qualityGate": quality_gate,
+        "kiro": kiro_spec,
         "notifiedAt": _now_iso(),
     }
     emit("DeployProduction", production)

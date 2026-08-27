@@ -30,16 +30,19 @@ SF1 Preview → /generate → awaiting_payment
 1. LoadProjectConfig
 2. SegregateByPlanAndFeatures
 3. ComplianceZoneRouter
-4. FinalizeProductionIR
-5. GenerateUniqueAppIdentity
-6. UICompiler
-7. BackendBuild
-8. ApplyScaleProfile
-9. ProvisionInfra
-10. DeployWeb
-11. BuildMobile
-12. StoreReadinessGate
-13. DeployProduction
+4. KiroSpecGeneration (requirements + design spec via Bedrock)
+5. FinalizeProductionIR
+6. GenerateUniqueAppIdentity
+7. UICompiler
+8. BackendBuild (tenant runtime + Bedrock/Kiro seed data)
+9. BedrockProductionFrontend (production HTML enhancement)
+10. ApplyScaleProfile
+11. ProvisionInfra
+12. DeployWeb
+13. BuildMobile (Expo source + CodeBuild APK when configured)
+14. ProductionQualityGate (HTML, API, mobile artifact validation)
+15. StoreReadinessGate
+16. DeployProduction
 
 ## Plan Catalog
 

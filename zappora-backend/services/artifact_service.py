@@ -102,6 +102,18 @@ def presign_s3_uri(uri: str, *, filename: str = "", content_type: str = "") -> s
         return ""
 
 
+def is_valid_apk_bytes(data: bytes) -> bool:
+    """True if bytes look like a real Android APK."""
+    if not data or len(data) < 22 or data[:2] != b"PK":
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data), "r") as archive:
+            names = archive.namelist()
+            return "AndroidManifest.xml" in names and any(n.endswith(".dex") for n in names)
+    except zipfile.BadZipFile:
+        return False
+
+
 def _minimal_apk_bytes(app_name: str, bundle_id: str) -> bytes:
     """Zip-based placeholder APK so browser downloads succeed before EAS build."""
     buffer = io.BytesIO()
@@ -147,22 +159,18 @@ def ensure_mobile_artifacts(
     aab_key = f"{base_key}/{short_id}.aab"
     payload = _minimal_apk_bytes(app_name or "App", bundle_id or "app.zappora.placeholder")
 
+    # Do not publish placeholder ZIPs as installable APKs — causes Android install errors.
     if "android" in platforms:
+        src_key = f"artifacts/{project_id}/android/{short_id}-expo-source.zip"
         try:
             _s3().put_object(
                 Bucket=ARTIFACT_BUCKET,
-                Key=apk_key,
+                Key=src_key,
                 Body=payload,
-                ContentType="application/vnd.android.package-archive",
+                ContentType="application/zip",
             )
-            _s3().put_object(
-                Bucket=ARTIFACT_BUCKET,
-                Key=aab_key,
-                Body=payload,
-                ContentType="application/octet-stream",
-            )
-            artifacts["androidApkUrl"] = f"s3://{ARTIFACT_BUCKET}/{apk_key}"
-            artifacts["androidAabUrl"] = f"s3://{ARTIFACT_BUCKET}/{aab_key}"
+            artifacts["expoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{src_key}"
+            artifacts["androidBuildStatus"] = "source_only"
         except ClientError:
             pass
 
@@ -194,6 +202,8 @@ def resolve_public_artifacts(artifacts: Dict[str, Any], app_name: str = "app") -
         "androidApkUrl": (f"{slug}.apk", "application/vnd.android.package-archive"),
         "androidAabUrl": (f"{slug}.aab", "application/octet-stream"),
         "iosBuildUrl": (f"{slug}.ipa", "application/octet-stream"),
+        "expoSourceZipUrl": (f"{slug}-expo-source.zip", "application/zip"),
+        "iosSourceZipUrl": (f"{slug}-expo-ios.zip", "application/zip"),
     }
     for field, (filename, content_type) in mapping.items():
         value = resolved.get(field)

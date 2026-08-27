@@ -40,6 +40,7 @@ def deploy_frontend(project: Dict[str, Any]) -> str:
                     "businessConfiguration": preview.get("businessConfiguration") or {},
                 },
                 app_name=app_name,
+                production_html=project.get("production_html") or "",
             )
         except Exception:
             pass

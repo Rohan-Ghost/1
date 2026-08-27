@@ -44,15 +44,18 @@ def deploy_production_web(
     project_id: str,
     tenant_config: Dict[str, Any],
     app_name: str = "App",
+    production_html: str = "",
 ) -> str:
     """Promote preview to live path with production API runtime injected."""
     preview_url = (preview_url or "").strip()
     project_id = (project_id or "app").strip()
-    if not preview_url:
+    if not preview_url and not production_html:
         return ""
 
     source_key = _preview_key_from_url(preview_url)
-    html = fetch_preview_html(preview_url) if preview_url.startswith("http") else ""
+    html = (production_html or "").strip()
+    if not html and preview_url.startswith("http"):
+        html = fetch_preview_html(preview_url)
     if not html and source_key:
         obj = _s3().get_object(Bucket=PREVIEW_BUCKET, Key=source_key)
         html = obj["Body"].read().decode("utf-8", errors="replace")

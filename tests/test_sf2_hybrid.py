@@ -127,7 +127,11 @@ class TestFullPipeline(unittest.TestCase):
         self.assertTrue(result["bundleIds"]["ios"])
         self.assertTrue(result["bundleIds"]["android"])
         self.assertTrue(result["storeGate"]["passed"])
-        self.assertTrue(result["artifacts"].get("androidApkUrl") or result["artifacts"].get("androidBuild"))
+        self.assertTrue(
+            result["artifacts"].get("androidApkUrl")
+            or result["artifacts"].get("androidBuild")
+            or result["artifacts"].get("expoSourceZipUrl")
+        )
 
     def test_finance_scale_zone_b_dedicated_signing(self):
         payload = {

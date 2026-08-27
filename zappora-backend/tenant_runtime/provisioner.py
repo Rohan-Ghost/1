@@ -6,7 +6,7 @@ import hashlib
 import logging
 import os
 import secrets
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
 from tenant_runtime.seed_data import seeds_for_vertical
@@ -48,6 +48,7 @@ def provision_tenant_runtime(
     features: List[str],
     compliance_zone: str = "A",
     scale_profile: str = "SP-100K",
+    bedrock_backend: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Create or update tenant record, seed business data, return live API config.
@@ -99,7 +100,10 @@ def provision_tenant_runtime(
     seeded = 0
     try:
         put_tenant(tenant_record)
-        seeded = seed_entities(tenant_id, seeds_for_vertical(vertical, app_name))
+        seed_list = seeds_for_vertical(vertical, app_name)
+        if bedrock_backend and bedrock_backend.get("custom") and bedrock_backend.get("data"):
+            seed_list = _merge_bedrock_seeds(seed_list, bedrock_backend["data"])
+        seeded = seed_entities(tenant_id, seed_list)
     except Exception as exc:
         logger.warning("Tenant persistence degraded (continuing with API config): %s", exc)
 
@@ -140,3 +144,22 @@ def _modules_for_features(features: List[str], zone: str) -> Dict[str, Any]:
     if "push" in feature_set:
         modules["push"] = True
     return modules
+
+
+def _merge_bedrock_seeds(base: List[Dict[str, Any]], bedrock_data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Merge Kiro/Bedrock-generated services and customers into vertical seeds."""
+    merged = list(base)
+    for svc in bedrock_data.get("services") or []:
+        entity_id = svc.get("id") or svc.get("entity_id") or f"svc-{len(merged)}"
+        merged.append({
+            "entity_type": "SERVICE",
+            "entity_id": entity_id,
+            "data": {k: v for k, v in svc.items() if k not in ("id", "entity_id")},
+        })
+    for cust in bedrock_data.get("customers") or []:
+        merged.append({
+            "entity_type": "CUSTOMER",
+            "entity_id": cust.get("id", f"cust-{len(merged)}"),
+            "data": cust,
+        })
+    return merged
