@@ -11,14 +11,19 @@
       var path = window.location.pathname.replace(/\\/g, '/');
       var search = window.location.search || '';
       var hash = window.location.hash || '';
+      if (path === '/home/' || path.toLowerCase() === '/home/') {
+        window.location.replace('/home' + search + hash);
+        return;
+      }
       var segment = (path.split('/').pop() || '').toLowerCase();
       if (segment === 'index.html') {
-        history.replaceState(null, '', path.slice(0, -(segment.length)) + 'home' + search + hash);
+        history.replaceState(null, '', path.slice(0, -segment.length) + 'home' + search + hash);
       } else if (path === '/' || path === '') {
         history.replaceState(null, '', '/home' + search + hash);
       }
     })();
     </script>
+    <base href="/">
     
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>Z</text></svg>">
 

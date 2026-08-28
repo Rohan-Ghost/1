@@ -6,8 +6,13 @@
   },
   {
     "source": "/home/",
-    "target": "/index.html",
-    "status": "200"
+    "target": "/home",
+    "status": "301"
+  },
+  {
+    "source": "/home/<*>",
+    "target": "/home",
+    "status": "301"
   },
   {
     "source": "/index.html",

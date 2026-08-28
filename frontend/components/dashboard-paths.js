@@ -25,7 +25,8 @@ export function getAppRoot() {
 
 export function getHomeHref() {
   const root = getAppRoot();
-  return root ? `${root}${HOME_PATH}` : '/home';
+  const href = root ? `${root}${HOME_PATH}` : '/home';
+  return href.replace(/\/+$/, '') || '/home';
 }
 
 /** True when the current path is the marketing homepage. */
@@ -34,6 +35,15 @@ export function isHomePage(path = window.location.pathname) {
   if (normalized === '/' || normalized === '') return true;
   const segment = normalized.split('/').pop() || '';
   return segment === HOME_PATH || segment === 'index.html';
+}
+
+/** Normalize homepage URLs to /home without a trailing slash. */
+export function canonicalizeHomeUrl(pathname = window.location.pathname, search = window.location.search, hash = window.location.hash) {
+  const normalized = normalizePath(pathname);
+  if (normalized === '/home/' || /^\/home\/+$/i.test(normalized)) {
+    return `/home${search || ''}${hash || ''}`;
+  }
+  return null;
 }
 
 export function getPreviewHref() {
