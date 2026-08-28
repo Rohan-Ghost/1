@@ -83,7 +83,11 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
   function safeWrite(value) {
     try {
-      sessionStorage.setItem(ONBOARDING_KEY, JSON.stringify(value));
+      const payload = {
+        ...value,
+        auth: value?.auth ? { ...value.auth, pendingPassword: undefined } : value?.auth,
+      };
+      sessionStorage.setItem(ONBOARDING_KEY, JSON.stringify(payload));
     } catch {
       /* ignore */
     }
@@ -123,7 +127,14 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     if (freshFingerprint === persistedFingerprint) return persisted;
 
     return {
-      auth: persisted.auth,
+      auth: {
+        mode: 'signup',
+        provider: '',
+        verified: false,
+        sessionAcknowledged: false,
+        pendingPassword: '',
+        rememberSession: persisted.auth?.rememberSession ?? true,
+      },
       billing: persisted.billing,
       platforms: persisted.platforms,
       features: persisted.features,
@@ -285,12 +296,15 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       selectedPlan: planSummary,
       preview,
       auth: {
-        provider: session ? 'cognito' : '',
+        mode: session ? 'session' : 'signup',
+        provider: '',
         name: session?.name || '',
         email: session?.email || '',
         rememberSession: true,
         verificationMethod: 'code',
-        verified: Boolean(session),
+        verified: false,
+        sessionAcknowledged: false,
+        pendingPassword: '',
       },
       workspace: {
         workspaceName: preview.appName || '',
@@ -561,6 +575,21 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         <a href="../dashboard/dashboard.html" class="btn btn--primary">Open Dashboard</a>`;
     }
 
+    if (stepId === 'auth') {
+      const session = AuthService.getCurrentUser();
+      const mode = state.auth?.mode || 'signup';
+      if (session && !state.auth?.sessionAcknowledged) {
+        return `
+          <button type="button" class="btn btn--ghost" data-action="back" disabled>Back</button>
+          <button type="button" class="btn btn--primary" disabled>Select an account option above</button>`;
+      }
+      const isFirst = currentStepIndex === 0;
+      const primaryLabel = mode === 'signin' ? 'Sign in' : 'Create account';
+      return `
+        <button type="button" class="btn btn--ghost" data-action="back"${isFirst ? ' disabled' : ''}>Back</button>
+        <button type="button" class="btn btn--primary" data-action="next">${primaryLabel}</button>`;
+    }
+
     const isFirst = currentStepIndex === 0;
     const isReview = stepId === 'review';
     const nextLabel = isReview ? 'Deploy Now' : currentStepIndex === stepCount - 1 ? 'Finish' : 'Continue';
@@ -574,26 +603,36 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       { id: 'google', label: 'Continue with Google', badge: 'OAuth' },
     ];
     const session = AuthService.getCurrentUser();
+    const mode = state.auth?.mode || (session ? 'session' : 'signup');
+    const showSessionCard = Boolean(session) && mode !== 'signup' && mode !== 'signin';
 
     return `
       <section class="onboarding-section">
         <div class="section-header">
           <div>
             <p class="section-eyebrow">Step 1</p>
-            <h4>Sign in to continue your deployment</h4>
+            <h4>${showSessionCard ? 'Choose how to continue' : 'Create an account or sign in'}</h4>
           </div>
-          <p class="section-copy">Continue with Google or use email verification to securely finish your deployment setup.</p>
+          <p class="section-copy">${showSessionCard
+    ? 'You already have an active session. Continue with it, or sign out to use a different account.'
+    : 'Create a new Zappora account for this deployment, or sign in with an existing one. Email sign-up requires verification before provisioning.'}</p>
         </div>
-        ${session ? `
+        ${showSessionCard ? `
           <div class="session-card">
             <p class="session-card__eyebrow">Active session</p>
             <h5>${escapeHtml(session.name || session.email || 'Signed in user')}</h5>
-            <p>${escapeHtml(session.user?.email || '')} · ${escapeHtml(capitalize(session.user?.provider || 'account'))}</p>
+            <p>${escapeHtml(session.email || '')} · ${escapeHtml(capitalize(session.provider || 'account'))}</p>
             <div class="session-card__actions">
               <button type="button" class="btn btn--outline btn--sm" data-action="keep-session">Continue as current user</button>
               <button type="button" class="btn btn--ghost btn--sm" data-action="sign-out">Use another account</button>
             </div>
-          </div>` : ''}
+          </div>
+          <div class="auth-divider"><span>or use a different account</span></div>` : ''}
+        ${!showSessionCard ? `
+        <div class="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="auth-mode-tab${mode === 'signup' ? ' is-active' : ''}" data-auth-mode="signup" role="tab" aria-selected="${mode === 'signup'}">Create account</button>
+          <button type="button" class="auth-mode-tab${mode === 'signin' ? ' is-active' : ''}" data-auth-mode="signin" role="tab" aria-selected="${mode === 'signin'}">Sign in</button>
+        </div>` : ''}
         <div class="provider-grid">
           ${providers.map((provider) => `
             <button type="button" class="provider-card" data-provider="${provider.id}">
@@ -601,29 +640,42 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
               <span class="provider-card__badge">${provider.badge}</span>
             </button>`).join('')}
         </div>
+        ${!showSessionCard ? `
         <div class="form-panel">
           <div class="form-panel__header">
             <div>
-              <p class="section-eyebrow">Email Sign Up</p>
-              <h5>Continue with email</h5>
+              <p class="section-eyebrow">${mode === 'signin' ? 'Email Sign In' : 'Email Sign Up'}</p>
+              <h5>${mode === 'signin' ? 'Sign in with email' : 'Create your account'}</h5>
             </div>
           </div>
           <div class="form-grid form-grid--two">
+            ${mode === 'signup' ? `
             <label class="field">
               <span>Full Name</span>
               <input class="form-input" id="auth-name" type="text" value="${escapeAttribute(state.auth.name)}" autocomplete="name" placeholder="Aarav Kapoor">
-            </label>
-            <label class="field">
+            </label>` : ''}
+            <label class="field${mode === 'signin' ? ' field--span-2' : ''}">
               <span>Work Email</span>
               <input class="form-input" id="auth-email" type="email" value="${escapeAttribute(state.auth.email)}" autocomplete="email" placeholder="founder@business.com">
             </label>
+            <label class="field field--span-2">
+              <span>Password</span>
+              <input class="form-input" id="auth-password" type="password" value="" autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}" placeholder="${mode === 'signin' ? 'Enter your password' : 'At least 8 characters'}">
+            </label>
+            ${mode === 'signup' ? `
+            <label class="field field--span-2">
+              <span>Confirm Password</span>
+              <input class="form-input" id="auth-password-confirm" type="password" value="" autocomplete="new-password" placeholder="Re-enter your password">
+            </label>` : ''}
           </div>
           <label class="checkbox-row">
             <input type="checkbox" id="auth-remember"${state.auth.rememberSession ? ' checked' : ''}>
             <span>Remember this device and restore the session automatically.</span>
           </label>
-          <p class="helper-copy">Production path: secure cookies + JWT access tokens + rotating refresh tokens. Local preview mode persists the session only for this prototype environment.</p>
-        </div>
+          <p class="helper-copy">${mode === 'signin'
+    ? 'Sign in only completes after your credentials are verified. You will not be signed in until you submit this form.'
+    : 'A verification code will be emailed before workspace provisioning. Your account is not active until verification is complete.'}</p>
+        </div>` : ''}
       </section>`;
   }
 
@@ -1108,11 +1160,14 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         if (!session) return;
         saveState({
           auth: {
-            provider: 'cognito',
+            mode: 'session',
+            provider: session.provider || 'cognito',
             name: session.name,
             email: session.email,
             rememberSession: true,
             verified: true,
+            sessionAcknowledged: true,
+            pendingPassword: '',
           },
         });
         nextStep();
@@ -1122,15 +1177,32 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         AuthService.logout();
         saveState({
           auth: {
+            mode: 'signup',
             provider: '',
             name: '',
             email: '',
             rememberSession: true,
             verificationMethod: 'code',
             verified: false,
+            sessionAcknowledged: false,
+            pendingPassword: '',
           },
         });
         render();
+      });
+
+      overlay.querySelectorAll('[data-auth-mode]').forEach((button) => {
+        button.addEventListener('click', () => {
+          saveState({
+            auth: {
+              mode: button.dataset.authMode,
+              sessionAcknowledged: false,
+              verified: false,
+              pendingPassword: '',
+            },
+          });
+          render();
+        });
       });
     }
 
@@ -1345,28 +1417,67 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
   async function handleAuthContinue() {
     const session = AuthService.getCurrentUser();
-    if (session?.email) {
+    if (session && !state.auth?.sessionAcknowledged) {
+      throw new Error('Select "Continue as current user" or sign out to use a different account.');
+    }
+    if (state.auth?.sessionAcknowledged && session) {
+      nextStep();
+      return;
+    }
+
+    const mode = state.auth?.mode || 'signup';
+    const email = getValue('auth-email');
+    const password = getValue('auth-password');
+    const rememberSession = Boolean(overlay.querySelector('#auth-remember')?.checked);
+
+    if (!email || !password) {
+      throw new Error('Email and password are required.');
+    }
+
+    if (mode === 'signin') {
+      await AuthService.loginWithEmail(email, password, rememberSession);
+      saveState({
+        auth: {
+          mode: 'signin',
+          provider: 'email',
+          name: state.auth.name,
+          email,
+          rememberSession,
+          verificationMethod: 'code',
+          verified: true,
+          sessionAcknowledged: true,
+          pendingPassword: '',
+        },
+      });
       nextStep();
       return;
     }
 
     const name = getValue('auth-name');
-    const email = getValue('auth-email');
-    const password = getValue('auth-password');
-    const rememberSession = Boolean(overlay.querySelector('#auth-remember')?.checked);
-    if (!name || !email || !password) {
-      throw new Error('Name, email, and password are required.');
+    const confirmPassword = getValue('auth-password-confirm');
+    if (!name) {
+      throw new Error('Full name is required to create an account.');
     }
+    if (password.length < 8) {
+      throw new Error('Password must be at least 8 characters.');
+    }
+    if (password !== confirmPassword) {
+      throw new Error('Passwords do not match.');
+    }
+
     await AuthService.signup(email, password, name);
 
     saveState({
       auth: {
+        mode: 'signup',
         provider: 'email',
         name,
         email,
         rememberSession,
         verificationMethod: state.auth.verificationMethod,
         verified: false,
+        sessionAcknowledged: false,
+        pendingPassword: password,
       },
     });
     nextStep();
@@ -1376,7 +1487,25 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     const code = getValue('verify-code');
     if (!code) throw new Error('Enter the verification code from your email.');
     await AuthService.confirmSignup(state.auth.email, code);
-    saveState({ auth: { verified: true } });
+
+    const password = state.auth.pendingPassword;
+    if (!password) {
+      throw new Error('Your sign-up session expired. Go back and create your account again.');
+    }
+
+    await AuthService.loginWithEmail(
+      state.auth.email,
+      password,
+      Boolean(state.auth.rememberSession),
+    );
+
+    saveState({
+      auth: {
+        verified: true,
+        sessionAcknowledged: true,
+        pendingPassword: '',
+      },
+    });
     nextStep();
   }
 

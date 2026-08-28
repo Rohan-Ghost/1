@@ -956,6 +956,54 @@ button {
   font-weight: 700;
 }
 
+.auth-mode-tabs {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-full);
+  background: rgba(15, 23, 42, 0.06);
+  margin-bottom: 1rem;
+}
+
+.auth-mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+}
+
+.auth-mode-tab.is-active {
+  background: #ffffff;
+  color: var(--grad-1);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(15, 23, 42, 0.1);
+}
+
+.field--span-2 {
+  grid-column: 1 / -1;
+}
+
 .form-panel,
 .verification-card,
 .session-card,

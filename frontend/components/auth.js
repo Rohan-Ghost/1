@@ -40,5 +40,51 @@ export function getAuthState() {
   return { isAuthenticated: true, user: { ...user, name, initial: name.charAt(0).toUpperCase() } };
 }
 
-export function startCognitoAuth() { return AuthService.loginWithGoogle(); }
+const AUTH_MODAL_IDS = {
+  login: 'loginModal',
+  signup: 'signupModal',
+};
+
+function normalizeAuthMode(mode) {
+  return mode === 'signup' ? 'signup' : 'login';
+}
+
+/** Open the page-local auth modal when available. */
+export function openAuthModal(mode = 'login') {
+  const resolved = normalizeAuthMode(mode);
+  const modalId = AUTH_MODAL_IDS[resolved];
+  const modal = document.getElementById(modalId);
+
+  if (modal && typeof window.openModal === 'function') {
+    window.openModal(modalId);
+    return true;
+  }
+
+  document.dispatchEvent(new CustomEvent('zappora:auth-open', {
+    detail: { mode: resolved },
+  }));
+  return Boolean(modal);
+}
+
+/**
+ * Start authentication.
+ * Sign up opens the email registration modal (never silent OAuth login).
+ * Log in opens the login modal when present, otherwise Google OAuth.
+ */
+export function startCognitoAuth(mode = 'login') {
+  const resolved = normalizeAuthMode(mode);
+
+  if (resolved === 'signup') {
+    if (openAuthModal('signup')) return undefined;
+    const home = document.querySelector('a[href*="index.html"]')?.getAttribute('href') || 'index.html';
+    const target = new URL(home, window.location.href);
+    target.searchParams.set('auth', 'signup');
+    window.location.assign(target.toString());
+    return undefined;
+  }
+
+  if (openAuthModal('login')) return undefined;
+  return AuthService.loginWithGoogle();
+}
+
 export function logout() { return AuthService.logout(); }
