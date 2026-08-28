@@ -1,5 +1,5 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
-import { getAccountLinks, getDeployHref, getHomeHref } from './dashboard-paths.js';
+import { getAccountLinks, getDeployHref, getHomeHref, isHomePage } from './dashboard-paths.js';
 import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
 
 function resolveLogoutTarget() {
@@ -48,7 +48,7 @@ function setCurrentPage(host) {
   const current = `${window.location.pathname}${window.location.hash}`;
   host.querySelectorAll('a[href]').forEach((link) => {
     const target = new URL(link.href, window.location.origin);
-    if (`${target.pathname}${target.hash}` === current || (target.pathname === '/' && current === '/index.html')) {
+    if (`${target.pathname}${target.hash}` === current || isHomePage(target.pathname)) {
       link.setAttribute('aria-current', 'page');
     }
   });

@@ -386,13 +386,13 @@
        NAVIGATION
     ───────────────────────────────────────────── */
     function exitWorkspace() {
-        window.location.href = 'index.html';
+        window.location.href = 'home';
     }
 
     function retryBuildHandshaking() {
         storageRemove('zappora_preview_url');
         storageSet("zappora_job_status", "failed");
-        window.location.href = 'index.html';
+        window.location.href = 'home';
     }
 
     /* ─────────────────────────────────────────────

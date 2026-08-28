@@ -1,4 +1,5 @@
 import { AuthService } from './auth-service.js';
+import { getHomeHref } from '../dashboard-paths.js';
 
 const RETURN_KEY = 'zappora_auth_return';
 
@@ -21,11 +22,7 @@ export function consumeAuthReturnTarget() {
 }
 
 function homeLoginPath() {
-  const path = window.location.pathname.replace(/\\/g, '/');
-  if (path.includes('/dashboard/') || path.includes('/deploy/') || path.includes('/auth/')) {
-    return '../index.html';
-  }
-  return 'index.html';
+  return getHomeHref();
 }
 
 export function requireAuthentication() {

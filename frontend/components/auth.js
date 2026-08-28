@@ -1,4 +1,5 @@
 import { AuthService } from './auth/auth-service.js';
+import { getHomeHref } from './dashboard-paths.js';
 
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
@@ -76,8 +77,7 @@ export function startCognitoAuth(mode = 'login') {
 
   if (resolved === 'signup') {
     if (openAuthModal('signup')) return undefined;
-    const home = document.querySelector('a[href*="index.html"]')?.getAttribute('href') || 'index.html';
-    const target = new URL(home, window.location.href);
+    const target = new URL(getHomeHref(), window.location.href);
     target.searchParams.set('auth', 'signup');
     window.location.assign(target.toString());
     return undefined;

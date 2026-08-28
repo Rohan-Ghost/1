@@ -1,0 +1,22 @@
+[
+  {
+    "source": "/home",
+    "target": "/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/home/",
+    "target": "/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/index.html",
+    "target": "/home",
+    "status": "301"
+  },
+  {
+    "source": "/",
+    "target": "/home",
+    "status": "301"
+  }
+]

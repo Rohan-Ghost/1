@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zappora - Turn Your Business into a Professional App</title>
     <meta name="description" content="From Prompt to Product - in a Zapp. Zappora lets creators, startups, and solopreneurs generate fully functional mobile & web apps using simple prompts.">
+    <link rel="canonical" href="https://www.zappora.co/home">
+    <script>
+    (function () {
+      var path = window.location.pathname.replace(/\\/g, '/');
+      var search = window.location.search || '';
+      var hash = window.location.hash || '';
+      var segment = (path.split('/').pop() || '').toLowerCase();
+      if (segment === 'index.html') {
+        history.replaceState(null, '', path.slice(0, -(segment.length)) + 'home' + search + hash);
+      } else if (path === '/' || path === '') {
+        history.replaceState(null, '', '/home' + search + hash);
+      }
+    })();
+    </script>
     
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>Z</text></svg>">
 

@@ -1,6 +1,9 @@
 /**
  * Resolve dashboard URLs from any page in the app.
  */
+/** Public URL segment for the homepage (physical file remains index.html). */
+export const HOME_PATH = 'home';
+
 function normalizePath(path = window.location.pathname) {
   return String(path).replace(/\\/g, '/');
 }
@@ -22,7 +25,15 @@ export function getAppRoot() {
 
 export function getHomeHref() {
   const root = getAppRoot();
-  return root ? `${root}index.html` : '/';
+  return root ? `${root}${HOME_PATH}` : '/home';
+}
+
+/** True when the current path is the marketing homepage. */
+export function isHomePage(path = window.location.pathname) {
+  const normalized = normalizePath(path).toLowerCase().replace(/\/+$/, '') || '/';
+  if (normalized === '/' || normalized === '') return true;
+  const segment = normalized.split('/').pop() || '';
+  return segment === HOME_PATH || segment === 'index.html';
 }
 
 export function getPreviewHref() {
