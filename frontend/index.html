@@ -11,12 +11,10 @@
       var path = window.location.pathname.replace(/\\/g, '/');
       var search = window.location.search || '';
       var hash = window.location.hash || '';
-      if (path === '/home/' || path.toLowerCase() === '/home/') {
-        window.location.replace('/home' + search + hash);
-        return;
-      }
       var segment = (path.split('/').pop() || '').toLowerCase();
-      if (segment === 'index.html') {
+      if (path === '/home/' || /^\/home\/+$/i.test(path)) {
+        history.replaceState(null, '', '/home' + search + hash);
+      } else if (segment === 'index.html') {
         history.replaceState(null, '', path.slice(0, -segment.length) + 'home' + search + hash);
       } else if (path === '/' || path === '') {
         history.replaceState(null, '', '/home' + search + hash);
