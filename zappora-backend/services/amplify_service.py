@@ -1,18 +1,20 @@
-"""Deploy generated web apps to production hosting (S3 + CloudFront + tenant API)."""
+"""Deploy generated web apps to production hosting (Amplify + CloudFront + tenant API)."""
 
 from __future__ import annotations
 
 from typing import Any, Dict
 
+from services.amplify_hosting_service import deploy_to_amplify
 from services.artifact_service import promote_preview_to_live
 from services.web_deploy_service import deploy_production_web
 
 
-def deploy_frontend(project: Dict[str, Any]) -> str:
+def deploy_frontend(project: Dict[str, Any]) -> Dict[str, Any]:
     preview = project.get("preview") or {}
     workspace = project.get("workspace") or {}
     primary_app = workspace.get("primaryApp") or {}
     tenant_config = project.get("tenant_config") or {}
+    architecture = project.get("plan_architecture") or tenant_config.get("architecture") or {}
 
     preview_url = (
         project.get("previewUrl")
@@ -28,32 +30,58 @@ def deploy_frontend(project: Dict[str, Any]) -> str:
         or "app"
     )
     app_name = project.get("app_name") or preview.get("appName") or primary_app.get("name") or "App"
+    plan_tier = (
+        architecture.get("tier")
+        or tenant_config.get("planId")
+        or project.get("planId")
+        or "launch"
+    )
+    production_html = project.get("production_html") or ""
 
     if tenant_config.get("apiUrl"):
+        tenant_config = {
+            **tenant_config,
+            "appName": app_name,
+            "previewUrl": preview_url,
+            "businessConfiguration": preview.get("businessConfiguration") or {},
+        }
+        if production_html:
+            try:
+                amplify_result = deploy_to_amplify(
+                    html=production_html,
+                    project_id=project_id,
+                    app_name=app_name,
+                    tenant_config=tenant_config,
+                    plan_tier=plan_tier,
+                    amplify_app_id=architecture.get("hosting", {}).get("amplifyAppId"),
+                )
+                if amplify_result.get("liveUrl"):
+                    return amplify_result
+            except Exception:
+                pass
+
         try:
-            return deploy_production_web(
+            live_url = deploy_production_web(
                 preview_url=preview_url,
                 project_id=project_id,
-                tenant_config={
-                    **tenant_config,
-                    "appName": app_name,
-                    "businessConfiguration": preview.get("businessConfiguration") or {},
-                },
+                tenant_config=tenant_config,
                 app_name=app_name,
-                production_html=project.get("production_html") or "",
+                production_html=production_html,
             )
+            if live_url:
+                return {"url": live_url, "liveUrl": live_url, "websiteUrl": live_url, "provider": "cloudfront"}
         except Exception:
             pass
 
     try:
         live_url = promote_preview_to_live(preview_url, project_id)
         if live_url:
-            return live_url
+            return {"url": live_url, "liveUrl": live_url, "websiteUrl": live_url, "provider": "cloudfront"}
     except Exception:
         pass
 
     if preview_url.startswith("http"):
-        return preview_url
+        return {"url": preview_url, "liveUrl": preview_url, "websiteUrl": preview_url, "provider": "preview"}
 
     identity_url = (project.get("identity") or {}).get("webUrl") or project.get("url") or ""
-    return identity_url
+    return {"url": identity_url, "liveUrl": identity_url, "websiteUrl": identity_url, "provider": "identity"}

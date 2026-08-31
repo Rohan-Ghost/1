@@ -46,6 +46,29 @@
   "amplify": {
     "appId": "d20kfrefzf4l9a"
   },
+  "tenantApiGateways": {
+    "launch": {
+      "name": "zappora-launch-tenant-api",
+      "id": "a98tu4d6c9",
+      "baseUrl": "https://a98tu4d6c9.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+      "envVar": "LAUNCH_TENANT_API_BASE_URL",
+      "apiIdEnvVar": "LAUNCH_TENANT_API_ID"
+    },
+    "growth": {
+      "name": "zappora-growth-tenant-api",
+      "id": "unqwouw33f",
+      "baseUrl": "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+      "envVar": "GROWTH_TENANT_API_BASE_URL",
+      "apiIdEnvVar": "GROWTH_TENANT_API_ID"
+    },
+    "scale": {
+      "name": "zappora-scale-tenant-api",
+      "id": "ftwpksh8dj",
+      "baseUrl": "https://ftwpksh8dj.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+      "envVar": "SCALE_TENANT_API_BASE_URL",
+      "apiIdEnvVar": "SCALE_TENANT_API_ID"
+    }
+  },
   "cloudFront": {
     "distributionIds": ["E3QNG00FON1BAQ", "ER5V9LFDEN3K4"]
   },

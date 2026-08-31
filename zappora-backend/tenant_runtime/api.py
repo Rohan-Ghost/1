@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import boto3
 from botocore.exceptions import ClientError
 
+from tenant_runtime import extended_api
+from tenant_runtime.plan_gate import check_route_access
 from tenant_runtime.repository import get_tenant, list_entities, put_entity
 
 COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
@@ -222,6 +224,10 @@ def dispatch_tenant_request(
             return 404, {"error": "Tenant not found."}
 
     resource = segments[0] if segments else ""
+    allowed, gate_error = check_route_access(tenant or {}, resource)
+    if not allowed:
+        return 403, {"error": gate_error, "upgradeRequired": True}
+
     try:
         if resource == "config" and method == "GET":
             return 200, get_config(tenant_id)
@@ -244,6 +250,46 @@ def dispatch_tenant_request(
                 return 201, signup(tenant_id, body)
             if segments[1] == "signin" and method == "POST":
                 return 200, signin(tenant_id, body)
+        if resource == "payments":
+            if method == "GET":
+                return 200, {"payments": extended_api.list_payments(tenant_id)}
+            if method == "POST" and len(segments) > 1 and segments[1] == "verify":
+                return 200, extended_api.verify_payment(tenant_id, body)
+            if method == "POST":
+                return 201, extended_api.create_payment_order(tenant_id, body)
+        if resource == "email" and method == "POST":
+            return 202, extended_api.send_email(tenant_id, body)
+        if resource == "whatsapp" and method == "POST":
+            return 202, extended_api.send_whatsapp(tenant_id, body)
+        if resource == "inventory":
+            if method == "GET":
+                return 200, {"inventory": extended_api.list_inventory(tenant_id)}
+            if method == "POST":
+                return 201, extended_api.upsert_inventory(tenant_id, body)
+            if len(segments) > 2 and segments[1] == "adjust" and method == "POST":
+                return 200, extended_api.adjust_inventory(tenant_id, segments[2], body)
+        if resource == "push":
+            if method == "POST" and len(segments) > 1 and segments[1] == "register":
+                return 201, extended_api.register_push_device(tenant_id, body)
+            if method == "POST":
+                return 202, extended_api.send_push(tenant_id, body)
+        if resource == "crm":
+            if method == "GET" and (len(segments) == 1 or segments[1] == "leads"):
+                return 200, {"leads": extended_api.list_crm_leads(tenant_id)}
+            if method == "POST" and (len(segments) == 1 or segments[1] == "leads"):
+                return 201, extended_api.create_crm_lead(tenant_id, body)
+        if resource == "maps" and method == "POST":
+            return 200, extended_api.geocode_location(tenant_id, body)
+        if resource == "branding":
+            if method == "GET":
+                return 200, extended_api.get_branding(tenant_id)
+            if method == "PUT" or method == "PATCH" or method == "POST":
+                return 200, extended_api.update_branding(tenant_id, body)
+        if resource == "api-keys":
+            if method == "GET":
+                return 200, {"apiKeys": extended_api.list_api_keys(tenant_id)}
+            if method == "POST":
+                return 201, extended_api.create_api_key(tenant_id, body)
         return 404, {"error": f"No route for {method} /{path}"}
     except KeyError as exc:
         return 404, {"error": str(exc)}

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 
 SCALE_PROFILES = {
@@ -65,16 +65,22 @@ def provision_infrastructure(
     ir: Dict[str, Any],
     zone: str,
     scale_profile: str,
+    plan_architecture: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Provision infrastructure based on compliance zone and scale profile."""
+    """Provision infrastructure based on compliance zone, scale profile, and plan tier."""
     zone_config = ZONE_PROVISIONING.get(zone, ZONE_PROVISIONING["A"])
     scale_config = SCALE_PROFILES.get(scale_profile, SCALE_PROFILES["SP-100K"])
     identity = ir.get("identity") or {}
+    plan_arch = plan_architecture or ir.get("planArchitecture") or {}
 
     infra = {
         "zone": zone,
         "scaleProfile": scale_profile,
-        "isolation": zone_config["isolation"],
+        "isolation": plan_arch.get("isolation") or zone_config["isolation"],
+        "planTier": plan_arch.get("tier"),
+        "apiGateway": plan_arch.get("apiGateway", {}),
+        "hosting": plan_arch.get("hosting", {}),
+        "observability": plan_arch.get("observability", {}),
         "provisioning": {
             "vpcId": f"vpc-{identity.get('shortId', 'shared')}" if zone_config.get("vpc") else None,
             "securityGroupId": f"sg-{identity.get('shortId', 'shared')}" if zone_config.get("vpc") else None,

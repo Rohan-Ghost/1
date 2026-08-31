@@ -40,6 +40,7 @@ def _handle_tenant_api(event: Dict[str, Any], context) -> Dict[str, Any]:
         origin.endswith(".cloudfront.net")
         or origin.endswith(".zappora.co")
         or origin.endswith(".zappora.app")
+        or origin.endswith(".amplifyapp.com")
     ):
         result["headers"]["Access-Control-Allow-Origin"] = origin
     return result

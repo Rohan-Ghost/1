@@ -26,6 +26,8 @@ from sf2.bedrock_production import (
 from sf2.kiro.engine import run_kiro_spec_pipeline
 from sf2.payload_normalizer import normalize_deploy_payload
 from sf2.quality_gate import run_quality_gate
+from sf2.deployment_manifest import build_deployment_manifest, persist_deployment_manifest
+from sf2.plan_architecture import build_architecture_context, get_plan_architecture
 from sf2.segregation import segregate_by_plan_and_features
 from store.readiness_gate import validate_store_readiness
 from tenant_runtime.provisioner import provision_tenant_runtime
@@ -35,6 +37,7 @@ logger = logging.getLogger(__name__)
 STAGE_NAMES = [
     "LoadProjectConfig",
     "SegregateByPlanAndFeatures",
+    "ApplyPlanArchitecture",
     "ComplianceZoneRouter",
     "KiroSpecGeneration",
     "FinalizeProductionIR",
@@ -48,6 +51,7 @@ STAGE_NAMES = [
     "BuildMobile",
     "ProductionQualityGate",
     "StoreReadinessGate",
+    "DeploymentManifest",
     "DeployProduction",
 ]
 
@@ -71,8 +75,9 @@ def build_feature_backend(
     compliance_zone: str,
     scale_profile: str,
     kiro_spec: Optional[Dict[str, Any]] = None,
+    plan_architecture: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Stage 7: Provision real tenant runtime (DynamoDB, API, Kiro/Bedrock seed data)."""
+    """Stage 8: Provision real tenant runtime on plan-tier API Gateway."""
     bedrock_backend = generate_production_backend_data(
         project,
         kiro_spec=kiro_spec or {},
@@ -86,6 +91,7 @@ def build_feature_backend(
         compliance_zone=compliance_zone,
         scale_profile=scale_profile,
         bedrock_backend=bedrock_backend,
+        plan_architecture=plan_architecture,
     )
     return {
         "modules": tenant.get("modules", {}),
@@ -94,6 +100,7 @@ def build_feature_backend(
         "tenant": tenant,
         "bedrockBackend": bedrock_backend.get("source"),
         "status": "live",
+        "planArchitecture": plan_architecture or {},
     }
 
 
@@ -115,9 +122,11 @@ def deploy_web(
         "app_name": ir.get("appName"),
         "identity": identity,
         "tenant_config": tenant_config,
+        "plan_architecture": ir.get("planArchitecture") or {},
+        "production_html": project.get("production_html") or ir.get("productionFrontend", {}).get("html", ""),
         "url": identity.get("webUrl", ""),
     })
-    live_url = result.get("url") or web_compile.get("url", "") or identity.get("webUrl", "")
+    live_url = result.get("liveUrl") or result.get("websiteUrl") or result.get("url") or web_compile.get("url", "") or identity.get("webUrl", "")
     return {
         "platform": "web",
         "websiteUrl": live_url,
@@ -125,6 +134,9 @@ def deploy_web(
         "framework": web_compile.get("framework", "static"),
         "status": "deployed",
         "runtime": "production",
+        "provider": result.get("provider", "amplify"),
+        "amplifyAppId": result.get("amplifyAppId", ""),
+        "amplifyBranch": result.get("amplifyBranch", ""),
     }
 
 
@@ -138,9 +150,11 @@ def build_mobile_platforms(
     live_url: str = "",
     production_html: str = "",
 ) -> Dict[str, Any]:
-    """Stage 11: Build mobile artifacts wired to tenant API (Bedrock + CodeBuild APK)."""
+    """Stage 12: Build mobile artifacts only for selected platforms."""
     artifacts: Dict[str, Any] = {}
     platforms = ir.get("platforms") or []
+    if not any(p in platforms for p in ("android", "ios")):
+        return {"skipped": True, "platforms": platforms}
     project = project or {}
 
     app_tsx = generate_production_mobile_source(
@@ -217,12 +231,27 @@ def run_pipeline(
     emit("SegregateByPlanAndFeatures", segregation)
     context["segregation"] = segregation
 
+    plan = segregation["plan"]
+    plan_architecture = build_architecture_context(
+        plan.get("planId", project.get("planId", "launch")),
+        segregation["platforms"],
+    )
+    project["planArchitecture"] = plan_architecture
+    emit("ApplyPlanArchitecture", {
+        "tier": plan_architecture["tier"],
+        "tenantApiBaseUrl": plan_architecture["tenantApiBaseUrl"],
+        "apiGateway": plan_architecture["apiGateway"],
+        "features": plan_architecture["features"],
+        "hosting": plan_architecture["hosting"],
+    })
+    context["planArchitecture"] = plan_architecture
+
     compliance = segregation["compliance"]
     emit("ComplianceZoneRouter", compliance)
     context["compliance"] = compliance
 
     plan = segregation["plan"]
-    scale_profile = plan.get("scaleProfile", "SP-100K")
+    scale_profile = plan_architecture.get("scaleProfile") or plan.get("scaleProfile", "SP-100K")
 
     kiro_spec = run_kiro_spec_pipeline(project, plan, compliance)
     emit("KiroSpecGeneration", {"status": kiro_spec.get("status"), "source": kiro_spec.get("source")})
@@ -234,6 +263,8 @@ def run_pipeline(
 
     ir = finalize_production_ir(project, plan, compliance, identity)
     ir["kiro"] = kiro_spec
+    ir["planArchitecture"] = plan_architecture
+    ir["platforms"] = segregation["platforms"]
     emit("FinalizeProductionIR", {"irVersion": ir["irVersion"], "screens": ir["screens"]})
     context["ir"] = ir
 
@@ -244,10 +275,11 @@ def run_pipeline(
     backend = build_feature_backend(
         ir,
         project,
-        features=project.get("features", []),
+        features=plan_architecture.get("features") or project.get("features", []),
         compliance_zone=compliance["zone"],
         scale_profile=scale_profile,
         kiro_spec=kiro_spec,
+        plan_architecture=plan_architecture,
     )
     ir["backend"] = backend
     tenant_config = backend.get("tenant") or {}
@@ -272,12 +304,12 @@ def run_pipeline(
     scale_result = {"scaleProfile": scale_profile, "applied": True}
     emit("ApplyScaleProfile", scale_result)
 
-    infra = provision_infrastructure(ir, compliance["zone"], scale_profile)
+    infra = provision_infrastructure(ir, compliance["zone"], scale_profile, plan_architecture=plan_architecture)
     ir["infra"] = infra
     emit("ProvisionInfra", {"zone": infra["zone"], "isolation": infra["isolation"], "tenantId": tenant_config.get("tenantId")})
 
     web_compile = compile_web(ir, ui_result)
-    web_deploy = deploy_web(ir, web_compile, project, tenant_config)
+    web_deploy = deploy_web(ir, web_compile, project, tenant_config) if "web" in (ir.get("platforms") or []) else {"skipped": True, "platform": "web"}
     emit("DeployWeb", web_deploy)
 
     live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or ""
@@ -324,6 +356,21 @@ def run_pipeline(
         }
     emit("StoreReadinessGate", store_gate)
 
+    manifest = build_deployment_manifest(
+        project_id=ir.get("projectId", ""),
+        ir=ir,
+        plan_id=plan_architecture.get("planId", "launch"),
+        platforms=ir.get("platforms") or [],
+        tenant_config=tenant_config,
+        web_deploy=web_deploy,
+        mobile_artifacts=mobile_artifacts,
+        backend=backend,
+        infra=infra,
+        architecture=plan_architecture,
+    )
+    manifest_location = persist_deployment_manifest(manifest, project_id=ir.get("projectId", "app"))
+    emit("DeploymentManifest", {"manifestUrl": manifest_location.get("httpsUrl"), "s3Uri": manifest_location.get("s3Uri")})
+
     identity_data = ir.get("identity") or {}
     live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or identity_data.get("webUrl", "")
     api_url = backend.get("apiUrl", "")
@@ -335,7 +382,10 @@ def run_pipeline(
         "apiUrl": api_url,
         "tenantId": tenant_config.get("tenantId"),
         "dashboardUrl": f"{live_url.rstrip('/')}/admin" if live_url else "",
-        "amplifyAppId": payload.get("amplifyAppId", ""),
+        "amplifyAppId": web_deploy.get("amplifyAppId") or payload.get("amplifyAppId", ""),
+        "deploymentManifest": manifest,
+        "deploymentManifestUrl": manifest_location.get("httpsUrl", ""),
+        "planArchitecture": plan_architecture,
         "bundleIds": {
             "ios": identity_data.get("iosBundleId"),
             "android": identity_data.get("androidPackageName"),

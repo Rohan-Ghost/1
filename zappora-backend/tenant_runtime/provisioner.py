@@ -8,19 +8,21 @@ import os
 import secrets
 from typing import Any, Dict, List, Optional
 
+from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
 from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
 from tenant_runtime.seed_data import seeds_for_vertical
 
 logger = logging.getLogger(__name__)
 
 
-def _api_base_url() -> str:
+def _api_base_url(plan_id: str = "launch") -> str:
+    plan_arch = get_plan_architecture(plan_id)
+    base = plan_arch.get("tenantApiBaseUrl", "").rstrip("/")
+    if base:
+        return base
     explicit = os.environ.get("TENANT_API_BASE_URL", "").rstrip("/")
     if explicit:
         return explicit
-    platform = os.environ.get("ZAPPORA_API_BASE_URL", "").rstrip("/")
-    if platform:
-        return f"{platform}/api/v1/apps"
     return "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
 
 
@@ -49,6 +51,7 @@ def provision_tenant_runtime(
     compliance_zone: str = "A",
     scale_profile: str = "SP-100K",
     bedrock_backend: Optional[Dict[str, Any]] = None,
+    plan_architecture: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Create or update tenant record, seed business data, return live API config.
@@ -76,25 +79,34 @@ def provision_tenant_runtime(
             "modules": existing.get("modules", {}),
         }
 
+    plan_id = ir.get("planId", "launch")
+    plan_arch = plan_architecture or get_plan_architecture(plan_id)
+    entitled_features = plan_features(plan_arch) or features
     api_key = _generate_api_key(tenant_id, project_id)
-    api_url = f"{_api_base_url()}/{tenant_id}"
-    modules = _modules_for_features(features, compliance_zone)
+    api_url = f"{_api_base_url(plan_id)}/{tenant_id}"
+    modules = _modules_for_features(entitled_features, compliance_zone)
 
     tenant_record = {
         "tenant_id": tenant_id,
         "project_id": project_id,
         "app_name": app_name,
         "vertical": vertical,
-        "plan_id": ir.get("planId", "launch"),
-        "features": features,
+        "plan_id": plan_id,
+        "features": entitled_features,
+        "api_modules": plan_arch.get("apiModules", []),
         "compliance_zone": compliance_zone,
         "scale_profile": scale_profile,
         "identity": identity,
         "api_url": api_url,
         "api_key": api_key,
+        "api_gateway_name": (plan_arch.get("apiGateway") or {}).get("name", ""),
+        "api_gateway_base_url": plan_arch.get("tenantApiBaseUrl", ""),
+        "hosting_provider": (plan_arch.get("hostingConfig") or {}).get("provider", "amplify"),
+        "amplify_app_id": (plan_arch.get("hostingConfig") or {}).get("amplifyAppId", ""),
         "cognito_pool_id": os.environ.get("COGNITO_USER_POOL_ID", ""),
         "cognito_client_id": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
         "modules": modules,
+        "architecture": build_architecture_context(plan_id, ir.get("platforms") or []),
         "status": "live",
     }
     seeded = 0
@@ -116,9 +128,12 @@ def provision_tenant_runtime(
         "seededEntities": seeded,
         "modules": modules,
         "duplicate": False,
-        "planId": ir.get("planId", "launch"),
+        "planId": plan_id,
         "vertical": vertical,
-        "features": features,
+        "features": entitled_features,
+        "apiModules": plan_arch.get("apiModules", []),
+        "architecture": tenant_record.get("architecture", {}),
+        "apiGatewayName": tenant_record.get("api_gateway_name", ""),
     }
 
 
@@ -143,6 +158,12 @@ def _modules_for_features(features: List[str], zone: str) -> Dict[str, Any]:
         modules["email"] = True
     if "push" in feature_set:
         modules["push"] = True
+    if "api_access" in feature_set:
+        modules["api_access"] = True
+    if "white_label" in feature_set:
+        modules["white_label"] = True
+    if "maps" in feature_set:
+        modules["maps"] = True
     return modules
 
 

@@ -1,0 +1,203 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Zappora plan-tier tenant API Gateways (Launch, Growth, Scale)
+
+Parameters:
+  UnifiedLambdaArn:
+    Type: String
+    Default: arn:aws:lambda:us-east-1:386441242657:function:Order-Creation-Lambda
+    Description: Lambda handling tenant runtime routes
+
+Resources:
+  LaunchTenantApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: zappora-launch-tenant-api
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - https://zappora.co
+          - https://d1m9w6nt5ms7rk.cloudfront.net
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - "*"
+        MaxAge: 3600
+
+  GrowthTenantApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: zappora-growth-tenant-api
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - https://zappora.co
+          - https://d1m9w6nt5ms7rk.cloudfront.net
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - "*"
+        MaxAge: 3600
+
+  ScaleTenantApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: zappora-scale-tenant-api
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins:
+          - https://zappora.co
+          - https://d1m9w6nt5ms7rk.cloudfront.net
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - "*"
+        MaxAge: 3600
+
+  LaunchIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref LaunchTenantApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Ref UnifiedLambdaArn
+      PayloadFormatVersion: "2.0"
+
+  GrowthIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref GrowthTenantApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Ref UnifiedLambdaArn
+      PayloadFormatVersion: "2.0"
+
+  ScaleIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref ScaleTenantApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Ref UnifiedLambdaArn
+      PayloadFormatVersion: "2.0"
+
+  LaunchStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref LaunchTenantApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 500
+        ThrottlingRateLimit: 1000
+
+  GrowthStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref GrowthTenantApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 2000
+        ThrottlingRateLimit: 5000
+
+  ScaleStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref ScaleTenantApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10000
+        ThrottlingRateLimit: 20000
+
+  LaunchRouteRoot:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref LaunchTenantApi
+      RouteKey: GET /api/v1/apps/{tenantId}
+      Target: !Sub integrations/${LaunchIntegration}
+
+  LaunchRouteProxy:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref LaunchTenantApi
+      RouteKey: ANY /api/v1/apps/{tenantId}/{proxy+}
+      Target: !Sub integrations/${LaunchIntegration}
+
+  GrowthRouteRoot:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref GrowthTenantApi
+      RouteKey: GET /api/v1/apps/{tenantId}
+      Target: !Sub integrations/${GrowthIntegration}
+
+  GrowthRouteProxy:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref GrowthTenantApi
+      RouteKey: ANY /api/v1/apps/{tenantId}/{proxy+}
+      Target: !Sub integrations/${GrowthIntegration}
+
+  ScaleRouteRoot:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ScaleTenantApi
+      RouteKey: GET /api/v1/apps/{tenantId}
+      Target: !Sub integrations/${ScaleIntegration}
+
+  ScaleRouteProxy:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ScaleTenantApi
+      RouteKey: ANY /api/v1/apps/{tenantId}/{proxy+}
+      Target: !Sub integrations/${ScaleIntegration}
+
+  LaunchLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref UnifiedLambdaArn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${LaunchTenantApi}/*
+
+  GrowthLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref UnifiedLambdaArn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${GrowthTenantApi}/*
+
+  ScaleLambdaPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref UnifiedLambdaArn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${ScaleTenantApi}/*
+
+Outputs:
+  LaunchTenantApiId:
+    Value: !Ref LaunchTenantApi
+  LaunchTenantApiBaseUrl:
+    Value: !Sub https://${LaunchTenantApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1/apps
+  GrowthTenantApiId:
+    Value: !Ref GrowthTenantApi
+  GrowthTenantApiBaseUrl:
+    Value: !Sub https://${GrowthTenantApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1/apps
+  ScaleTenantApiId:
+    Value: !Ref ScaleTenantApi
+  ScaleTenantApiBaseUrl:
+    Value: !Sub https://${ScaleTenantApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1/apps
