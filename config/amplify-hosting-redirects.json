@@ -20,6 +20,16 @@
     "status": "200"
   },
   {
+    "source": "/login.css",
+    "target": "/auth/login.css",
+    "status": "200"
+  },
+  {
+    "source": "/login.js",
+    "target": "/auth/login.js",
+    "status": "200"
+  },
+  {
     "source": "/signup",
     "target": "/auth/login.html",
     "status": "200"

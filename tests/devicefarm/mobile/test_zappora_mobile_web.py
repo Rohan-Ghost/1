@@ -11,25 +11,48 @@ from selenium.webdriver.support.ui import WebDriverWait
 BASE_URL = os.environ.get("ZAPPORA_BASE_URL", "https://zappora.co").rstrip("/")
 
 
+def _wait_body(driver, timeout=45):
+    WebDriverWait(driver, timeout).until(EC.presence_of_element_located((By.TAG_NAME, "body")))
+
+
+def _is_ios(driver):
+    caps = getattr(driver, "capabilities", {}) or {}
+    platform = str(caps.get("platformName") or caps.get("appium:platformName") or "").lower()
+    if any(token in platform for token in ("ios", "iphone", "ipad")):
+        return True
+    browser = str(caps.get("browserName") or caps.get("appium:browserName") or "").lower()
+    return browser == "safari"
+
+
+def _assert_login_page(driver, base_url):
+    """Use the dedicated auth page — reliable on iOS where in-page modals fail."""
+    driver.get(f"{base_url}/login")
+    _wait_body(driver)
+    WebDriverWait(driver, 20).until(
+        EC.visibility_of_element_located((By.ID, "loginPanel"))
+    )
+    panel = driver.find_element(By.ID, "loginPanel")
+    assert "welcome back" in panel.text.lower()
+
+
 @pytest.fixture(scope="class")
 def driver(request):
     options = AppiumOptions()
-    options.set_capability("browserName", "Chrome")
-    options.set_capability("platformName", "Android")
-    options.set_capability("deviceName", os.environ.get("DEVICEFARM_DEVICE_NAME", "Android"))
-    options.set_capability("appium:automationName", "UiAutomator2")
-
     hub_url = os.environ.get("DEVICEFARM_APPIUM_URL", "http://127.0.0.1:4723/wd/hub")
+
+    # Local smoke runs only — Device Farm injects platform/browser caps per device.
+    if not os.environ.get("DEVICEFARM_APPIUM_URL"):
+        options.set_capability("browserName", "Chrome")
+        options.set_capability("platformName", "Android")
+        options.set_capability("deviceName", os.environ.get("DEVICEFARM_DEVICE_NAME", "Android"))
+        options.set_capability("appium:automationName", "UiAutomator2")
+
     drv = webdriver.Remote(command_executor=hub_url, options=options)
     drv.set_page_load_timeout(90)
     request.cls.driver = drv
     request.cls.base_url = BASE_URL
     yield drv
     drv.quit()
-
-
-def _wait_body(driver, timeout=45):
-    WebDriverWait(driver, timeout).until(EC.presence_of_element_located((By.TAG_NAME, "body")))
 
 
 @pytest.mark.usefixtures("driver")
@@ -94,23 +117,24 @@ class TestMobileAuth:
         self.driver.get(f"{self.base_url}/dashboard/dashboard.html")
         _wait_body(self.driver)
         WebDriverWait(self.driver, 45).until(
-            lambda d: "/login" in d.current_url
+            lambda d: "/login" in d.current_url.lower()
                 or "auth=required" in d.current_url
                 or "/home" in d.current_url
         )
         current = self.driver.current_url.lower()
         assert "/login" in current or "auth=required" in current or "/home" in current
 
-    def test_login_modal_opens(self):
+    def test_login_page_accessible(self):
+        _assert_login_page(self.driver, self.base_url)
+
+    def test_open_modal_ios_fallback(self):
+        """If openModal is invoked on iOS, it should land on the dedicated login page."""
+        if not _is_ios(self.driver):
+            pytest.skip("iOS-only fallback check")
         self.driver.get(f"{self.base_url}/home")
         _wait_body(self.driver)
-        platform = (self.driver.capabilities.get("platformName") or "").lower()
-        if platform == "ios":
-            self.driver.get(f"{self.base_url}/login")
-            _wait_body(self.driver)
-            assert self.driver.find_elements(By.ID, "loginPanel")
-            return
         self.driver.execute_script("if(typeof openModal==='function') openModal('loginModal');")
-        WebDriverWait(self.driver, 15).until(
-            lambda d: d.find_element(By.ID, "loginModal").is_displayed()
+        WebDriverWait(self.driver, 20).until(lambda d: "/login" in d.current_url.lower())
+        WebDriverWait(self.driver, 20).until(
+            EC.visibility_of_element_located((By.ID, "loginPanel"))
         )

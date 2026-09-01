@@ -506,7 +506,18 @@ function resetSignupModal() {
 
 let modalScrollY = 0;
 
+function isIOSDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 function openModal(id)  {
+    if (isIOSDevice() && (id === 'loginModal' || id === 'signupModal')) {
+        const url = new URL('/login', window.location.origin);
+        if (id === 'signupModal') url.searchParams.set('mode', 'signup');
+        window.location.assign(url.toString());
+        return true;
+    }
     const el = document.getElementById(id);
     if (!el) return false;
     if (id === 'signupModal') resetSignupModal();
