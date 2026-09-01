@@ -29,6 +29,20 @@ export function getHomeHref() {
   return href.replace(/\/+$/, '') || '/home';
 }
 
+/** Dedicated auth page (iOS-safe fallback; also used by route guards). */
+export function getLoginHref() {
+  const root = getAppRoot();
+  return root ? `${root}auth/login.html` : '/login';
+}
+
+export function getSignupHref() {
+  const login = getLoginHref();
+  if (login.startsWith('/')) {
+    return '/signup';
+  }
+  return `${login}?mode=signup`;
+}
+
 /** True when the current path is the marketing homepage. */
 export function isHomePage(path = window.location.pathname) {
   const normalized = normalizePath(path).toLowerCase().replace(/\/+$/, '') || '/';

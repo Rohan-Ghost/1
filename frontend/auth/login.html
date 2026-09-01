@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in | Zappora</title>
+  <meta name="description" content="Sign in to Zappora to build and deploy your apps.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <div class="auth-page">
+    <a class="auth-back" href="/home">&larr; Back to Zappora</a>
+
+    <section id="loginPanel" class="auth-card" aria-labelledby="loginTitle">
+      <h1 id="loginTitle">Welcome Back</h1>
+      <button type="button" id="googleLoginBtn" class="auth-btn auth-btn-google">
+        Continue with Google
+      </button>
+      <div class="auth-divider"><span>or</span></div>
+      <form id="loginForm">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="email" required>
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" required>
+        <button type="submit" class="auth-btn auth-btn-primary">Log In</button>
+      </form>
+      <p class="auth-switch">
+        New to Zappora?
+        <button type="button" id="showSignupBtn">Create an account</button>
+      </p>
+    </section>
+
+    <section id="signupPanel" class="auth-card hidden" aria-labelledby="signupTitle">
+      <h1 id="signupTitle">Create your Account</h1>
+      <button type="button" id="googleSignupBtn" class="auth-btn auth-btn-google">
+        Sign up with Google
+      </button>
+      <div class="auth-divider"><span>or manual sign up</span></div>
+      <form id="signupForm">
+        <label for="signupName">Full Name</label>
+        <input id="signupName" type="text" autocomplete="name" required>
+        <label for="signupEmail">Email</label>
+        <input id="signupEmail" type="email" autocomplete="email" required>
+        <label for="signupPassword">Password</label>
+        <input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required>
+        <button type="submit" class="auth-btn auth-btn-primary">Create Account</button>
+      </form>
+      <div id="signupVerifyPanel" class="hidden">
+        <p>We sent a verification code to <strong id="signupVerifyEmail"></strong>.</p>
+        <label for="signupVerifyCode">Verification code</label>
+        <input id="signupVerifyCode" type="text" inputmode="numeric" autocomplete="one-time-code">
+        <button type="button" id="signupVerifySubmit" class="auth-btn auth-btn-primary">Verify &amp; sign in</button>
+        <button type="button" id="signupResendCode" class="auth-switch">Resend code</button>
+      </div>
+      <p class="auth-switch">
+        Already have an account?
+        <button type="button" id="showLoginBtn">Sign in</button>
+      </p>
+    </section>
+  </div>
+
+  <div id="authToast" class="auth-toast" role="status" aria-live="polite"></div>
+  <script type="module" src="login.js"></script>
+</body>
+</html>

@@ -80,5 +80,13 @@
   },
   "razorpay": {
     "keyId": "rzp_test_TJLXeQ9lhCbg0O"
+  },
+  "deviceFarm": {
+    "region": "us-west-2",
+    "testGridProjectArn": "arn:aws:devicefarm:us-west-2:386441242657:testgrid-project:a5318f37-e791-4b1d-9bb5-13905f709f12",
+    "mobileProjectArn": "arn:aws:devicefarm:us-west-2:386441242657:project:366731c9-6b5d-462e-9bfc-3a8e33d50f45",
+    "devicePoolArn": "arn:aws:devicefarm:us-west-2:386441242657:devicepool:366731c9-6b5d-462e-9bfc-3a8e33d50f45/e7a8595c-80e2-44d2-a5fc-42157e61a768",
+    "consoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects",
+    "testGridConsoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/desktop/projects"
   }
 }

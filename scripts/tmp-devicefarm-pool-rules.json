@@ -1,0 +1,7 @@
+[
+  {
+    "attribute": "PLATFORM",
+    "operator": "IN",
+    "value": "[\"ANDROID\",\"IOS\"]"
+  }
+]

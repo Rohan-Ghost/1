@@ -1,0 +1,721 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="48" failures="0" skipped="0" tests="48" time="21.579" timestamp="2026-09-01T15:29:47.693926+05:30" hostname="DESKTOP-THON0SL"><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_homepage_loads_with_correct_title" time="2.923"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_root_redirects_to_home" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_hero_headline_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_app_generator_form_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_why_section_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_how_section_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_features_section_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_demo_video_embed" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_footer_copyright" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_login_modal_elements_exist" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_01_homepage.TestHomepage" name="test_signup_modal_elements_exist" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_header_brand_link" time="2.570"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_header_pricing_link" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_anchor_navigation_to_why" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_footer_product_links" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_social_links_have_hrefs" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_02_navigation.TestNavigation" name="test_pricing_page_back_to_home" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_pricing_page_loads" time="2.603"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_pricing_root_renders" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_pricing_meta_description" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_pricing_has_footer" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_pricing_schema_json_ld" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_razorpay_key_injected" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_03_pricing.TestPricingPage" name="test_aws_config_loaded" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_https_enforced" time="2.592"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_home_meta_description" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_viewport_meta_mobile_ready" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_canonical_link" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_no_mixed_content_on_home" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_homepage_response_time" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_04_seo_security.TestSeoSecurity" name="test_security_headers_present" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_06_auth_guards.TestAuthGuards" name="test_dashboard_redirects_unauthenticated" time="2.622"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_06_auth_guards.TestAuthGuards" name="test_generate_requires_auth_prompt" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_06_auth_guards.TestAuthGuards" name="test_login_modal_can_open" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_06_auth_guards.TestAuthGuards" name="test_signup_modal_can_open" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_06_auth_guards.TestAuthGuards" name="test_cognito_config_available" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_07_preview_early_access.TestPreviewAndEarlyAccess" name="test_preview_console_loads" time="2.563"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_07_preview_early_access.TestPreviewAndEarlyAccess" name="test_preview_has_workspace_shell" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_07_preview_early_access.TestPreviewAndEarlyAccess" name="test_early_access_page_loads" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_07_preview_early_access.TestPreviewAndEarlyAccess" name="test_early_access_has_form" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_07_preview_early_access.TestPreviewAndEarlyAccess" name="test_auth_callback_page_loads" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_prompt_textarea_accepts_input" time="2.693"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_app_name_input_accepts_input" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_color_picker_changes" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_images_have_alt_text" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_page_has_lang_attribute" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_focusable_elements_exist" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase><testcase classname="desktop.test_08_forms_ui.TestFormsAndUI" name="test_carousel_images_load" time="0.001"><error message="failed on setup with &quot;selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]&quot;">conftest.py:42: in driver
+    drv = _create_testgrid_driver(browser=browser, platform=platform)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+conftest.py:25: in _create_testgrid_driver
+    return webdriver.Remote(command_executor=grid_url, options=options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:291: in __init__
+    self.start_session(capabilities)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:398: in start_session
+    response = self.execute(Command.NEW_SESSION, caps)["value"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\webdriver.py:503: in execute
+    self.error_handler.check_response(response)
+C:\Users\paygh\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\selenium\webdriver\remote\errorhandler.py:232: in check_response
+    raise exception_class(message, screen, stacktrace)
+E   selenium.common.exceptions.InvalidArgumentException: Message: 1 validation error detected: Value 'mac os x' at 'capabilities.alwaysMatch.platformName' failed to satisfy constraint: Member must satisfy value set: [windows, any]</error></testcase></testsuite></testsuites>

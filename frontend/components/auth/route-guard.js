@@ -1,5 +1,5 @@
 import { AuthService } from './auth-service.js';
-import { getHomeHref } from '../dashboard-paths.js';
+import { getLoginHref } from '../dashboard-paths.js';
 
 const RETURN_KEY = 'zappora_auth_return';
 
@@ -21,16 +21,13 @@ export function consumeAuthReturnTarget() {
   }
 }
 
-function homeLoginPath() {
-  return getHomeHref();
-}
-
 export function requireAuthentication() {
   if (!AuthService.isAuthenticated()) {
     const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     storeAuthReturnTarget(returnTo);
-    const encoded = encodeURIComponent(returnTo);
-    window.location.replace(`${homeLoginPath()}?auth=required&returnTo=${encoded}`);
+    const loginUrl = new URL(getLoginHref(), window.location.href);
+    loginUrl.searchParams.set('returnTo', returnTo);
+    window.location.replace(loginUrl.toString());
     return false;
   }
   return true;

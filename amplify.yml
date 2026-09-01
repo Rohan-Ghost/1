@@ -1,4 +1,5 @@
 version: 1
+# Security headers: customHttp.yml at repo root (HSTS, CSP, X-Frame-Options, etc.)
 frontend:
   phases:
     preBuild:

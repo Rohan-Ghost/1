@@ -20,4 +20,4 @@ aws amplify update-app `
     --region $Region `
     --output json
 
-Write-Host "Done. /home and /home/ rewrite to index.html; /index.html redirects to /home."
+Write-Host "Done. /home -> index.html (200); /login -> auth/login.html (200); / -> /home (301)."

@@ -1,5 +1,5 @@
 import { AuthService } from './auth/auth-service.js';
-import { getHomeHref } from './dashboard-paths.js';
+import { getHomeHref, getLoginHref } from './dashboard-paths.js';
 
 function capitalize(word) {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
@@ -50,15 +50,42 @@ function normalizeAuthMode(mode) {
   return mode === 'signup' ? 'signup' : 'login';
 }
 
+/** iOS WebKit has known issues with fixed-position modals; use dedicated auth page. */
+export function isIOSWebKit() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const classicIOS = /iPad|iPhone|iPod/.test(ua);
+  const iPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return classicIOS || iPadOS;
+}
+
+function buildAuthPageUrl(mode = 'login', returnTo) {
+  const url = new URL(getLoginHref(), window.location.href);
+  if (mode === 'signup') url.searchParams.set('mode', 'signup');
+  const target = returnTo || `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (target && !target.includes('/login') && !target.includes('/auth/login')) {
+    url.searchParams.set('returnTo', target);
+  }
+  return url.toString();
+}
+
+export function navigateToAuthPage(mode = 'login', returnTo) {
+  window.location.assign(buildAuthPageUrl(mode, returnTo));
+}
+
 /** Open the page-local auth modal when available. */
 export function openAuthModal(mode = 'login') {
+  if (isIOSWebKit()) {
+    navigateToAuthPage(mode);
+    return true;
+  }
+
   const resolved = normalizeAuthMode(mode);
   const modalId = AUTH_MODAL_IDS[resolved];
   const modal = document.getElementById(modalId);
 
   if (modal && typeof window.openModal === 'function') {
-    window.openModal(modalId);
-    return true;
+    return window.openModal(modalId);
   }
 
   document.dispatchEvent(new CustomEvent('zappora:auth-open', {
@@ -74,6 +101,11 @@ export function openAuthModal(mode = 'login') {
  */
 export function startCognitoAuth(mode = 'login') {
   const resolved = normalizeAuthMode(mode);
+
+  if (isIOSWebKit()) {
+    navigateToAuthPage(resolved);
+    return undefined;
+  }
 
   if (resolved === 'signup') {
     if (openAuthModal('signup')) return undefined;

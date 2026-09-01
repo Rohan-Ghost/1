@@ -10,6 +10,26 @@
     "status": "200"
   },
   {
+    "source": "/login",
+    "target": "/auth/login.html",
+    "status": "200"
+  },
+  {
+    "source": "/login/",
+    "target": "/auth/login.html",
+    "status": "200"
+  },
+  {
+    "source": "/signup",
+    "target": "/auth/login.html",
+    "status": "200"
+  },
+  {
+    "source": "/signup/",
+    "target": "/auth/login.html",
+    "status": "200"
+  },
+  {
     "source": "/index.html",
     "target": "/home",
     "status": "301"

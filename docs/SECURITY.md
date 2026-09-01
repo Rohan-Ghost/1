@@ -96,13 +96,23 @@ Per-service policies for Amplify, Lambda, DynamoDB, Route53, ACM, SES, SNS.
 - Audit logging planned for auth, billing, domain, deployment events
 - Data residency: us-east-1 (review for GDPR if EU users)
 
-## Security Headers (Planned for Frontend)
+## Security Headers (Amplify + CloudFront)
+
+Configured via `customHttp.yml` (Amplify Hosting) and `scripts/configure-cloudfront-security-headers.ps1` (preview distributions).
 
 ```
-Content-Security-Policy: default-src 'self'; ...
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
 X-Content-Type-Options: nosniff
-X-Frame-Options: DENY
-Strict-Transport-Security: max-age=31536000
+X-Frame-Options: SAMEORIGIN
+Content-Security-Policy: default-src 'self'; ...
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+```
+
+Apply to production:
+
+```powershell
+.\scripts\configure-production-hosting.ps1
 ```
 
 ## Security Review Checklist
