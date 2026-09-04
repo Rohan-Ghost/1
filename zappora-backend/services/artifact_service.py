@@ -47,6 +47,28 @@ def _preview_suffix(filename: str) -> str:
     return name.split("-", 1)[1]
 
 
+def _preview_timestamp_prefix(filename: str) -> Optional[str]:
+    """S3 list prefix for previews sharing the same generation timestamp."""
+    name = filename.split("/")[-1]
+    if "-" not in name:
+        return None
+    timestamp = name.split("-", 1)[0]
+    if not timestamp.isdigit():
+        return None
+    return f"previews/{timestamp}-"
+
+
+def _list_preview_keys(client, prefix: str) -> list[str]:
+    keys: list[str] = []
+    paginator = client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=PREVIEW_BUCKET, Prefix=prefix):
+        for item in page.get("Contents", []):
+            object_key = item.get("Key", "")
+            if object_key.endswith(".html"):
+                keys.append(object_key)
+    return keys
+
+
 def resolve_preview_key_from_url(preview_url: str) -> Optional[str]:
     """Resolve the S3 object key for a preview URL, matching by unique suffix when needed."""
     key = _preview_key_from_url(preview_url)
@@ -60,16 +82,22 @@ def resolve_preview_key_from_url(preview_url: str) -> Optional[str]:
     except ClientError:
         pass
 
-    suffix = _preview_suffix(key)
-    if not suffix:
-        return key
+    timestamp_prefix = _preview_timestamp_prefix(key)
+    if timestamp_prefix:
+        matches = _list_preview_keys(client, timestamp_prefix)
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            return sorted(matches)[-1]
 
-    paginator = client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=PREVIEW_BUCKET, Prefix="previews/"):
-        for item in page.get("Contents", []):
-            object_key = item.get("Key", "")
-            if object_key.endswith(suffix):
-                return object_key
+    suffix = _preview_suffix(key)
+    if suffix:
+        paginator = client.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=PREVIEW_BUCKET, Prefix="previews/"):
+            for item in page.get("Contents", []):
+                object_key = item.get("Key", "")
+                if object_key.endswith(suffix):
+                    return object_key
     return key
 
 

@@ -277,6 +277,7 @@
     let pollInFlight = false;
     let lastOriginalPreviewUrl = '';
     let previewWidthFrame = 0;
+    let previewLoadGeneration = 0;
 
     function inferPreviewCategory(prompt) {
         const lower = String(prompt || '').toLowerCase();
@@ -300,7 +301,7 @@
             appName,
             prompt,
             color: localStorage.getItem('zappora_app_color') || sessionStorage.getItem('zappora_app_color') || '#8a3293',
-            jobId: storageGet('zappora_job_id') || '',
+            jobId: getPreviewJobId() || '',
             category: inferPreviewCategory(prompt),
         });
         return `${proxyBase}?${params.toString()}`;
@@ -344,6 +345,22 @@
     function storageRemove(key) {
         sessionStorage.removeItem(key);
         localStorage.removeItem(key);
+    }
+
+    function getPreviewJobId() {
+        for (const key of ['zappora_preview_job_id', 'zappora_job_id']) {
+            const ss = sessionStorage.getItem(key);
+            if (ss) return ss;
+            const ls = localStorage.getItem(key);
+            if (ls) return ls;
+        }
+        return '';
+    }
+
+    function rememberPreviewJobId(jobId) {
+        if (!jobId) return;
+        storageSet('zappora_preview_job_id', jobId);
+        storageSet('zappora_job_id', jobId);
     }
 
     /* ─────────────────────────────────────────────
@@ -402,7 +419,7 @@
 
     async function resolvePreviewUrl(previewUrl) {
         if (!previewUrl) return previewUrl;
-        const jobId = storageGet('zappora_job_id');
+        const jobId = getPreviewJobId();
         if (jobId) {
             try {
                 const status = await fetchJobStatus(jobId);
@@ -545,7 +562,9 @@
         const urlLabel = document.getElementById('preview-url');
         if (!iframe || !previewUrl) return;
 
+        const loadId = ++previewLoadGeneration;
         previewUrl = await resolvePreviewUrl(previewUrl);
+        if (loadId !== previewLoadGeneration) return;
 
         setIframeError(false);
         setTerminalLoader(true, "Rendering Viewport Canvas", "Wiring login and dashboard...");
@@ -577,8 +596,14 @@
             failLoad('Preview is taking too long to load. Click Force Hot Reload or generate a new app.');
         }, 30000);
 
-        iframe.onload = () => finishLoad();
-        iframe.onerror = () => failLoad('The preview frame failed to load.');
+        iframe.onload = () => {
+            if (loadId !== previewLoadGeneration) return;
+            finishLoad();
+        };
+        iframe.onerror = () => {
+            if (loadId !== previewLoadGeneration) return;
+            failLoad('The preview frame failed to load. Click Force Hot Reload to refresh from the server.');
+        };
 
         try {
             const response = await fetch(proxiedUrl, { credentials: 'omit', cache: 'no-store' });
@@ -745,7 +770,7 @@
 
                 if (status === 'completed' && actualData.previewUrl) {
                     clearInterval(activePollInterval);
-                    storageRemove('zappora_job_id');
+                    rememberPreviewJobId(jobId);
                     storageSet("zappora_job_status", "completed");
                     setStatus("LIVE");
                     loadPreviewFrame(actualData.previewUrl);
@@ -791,7 +816,8 @@
 
     function refreshPreview() {
         const saved = storageGet('zappora_preview_url');
-        if (saved) loadPreviewFrame(saved);
+        const jobId = getPreviewJobId();
+        if (saved || jobId) loadPreviewFrame(saved || '');
     }
 
     function fullscreenPreview() {
@@ -805,13 +831,10 @@
     ───────────────────────────────────────────── */
     window.addEventListener("beforeunload", () => {
         if (activePollInterval) clearInterval(activePollInterval);
-        if (storageGet("zappora_job_status") === "completed") {
-            storageRemove("zappora_job_id");
-        }
     });
 
     async function bootstrapPreviewWorkspace() {
-        const savedJobId = storageGet('zappora_job_id');
+        const savedJobId = getPreviewJobId();
         let savedPreview = storageGet('zappora_preview_url');
         const jobStatus = storageGet('zappora_job_status');
 
@@ -822,6 +845,7 @@
                     savedPreview = status.previewUrl;
                     storageSet('zappora_preview_url', savedPreview);
                 }
+                rememberPreviewJobId(savedJobId);
                 if (String(status?.status || '').toLowerCase() === 'completed') {
                     storageSet('zappora_job_status', 'completed');
                 }
