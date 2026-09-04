@@ -327,6 +327,79 @@
     return sample.startsWith('<!doctype') || sample.startsWith('<html') || sample.includes('<body');
   }
 
+  function previewBaseHref(previewUrl) {
+    try {
+      const parsed = new URL(previewUrl);
+      const slash = parsed.pathname.lastIndexOf('/');
+      const dir = slash >= 0 ? parsed.pathname.slice(0, slash + 1) : '/';
+      return `${parsed.origin}${dir}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function preparePreviewDocument(html, previewUrl) {
+    let documentHtml = String(html || '');
+    const baseHref = previewBaseHref(previewUrl);
+    if (baseHref && !/<base\s/i.test(documentHtml)) {
+      const baseTag = `<base href="${baseHref}">`;
+      if (/<head[^>]*>/i.test(documentHtml)) {
+        documentHtml = documentHtml.replace(/<head[^>]*>/i, (match) => match + baseTag);
+      } else {
+        documentHtml = baseTag + documentHtml;
+      }
+    }
+    return documentHtml;
+  }
+
+  function mountPreviewInIframe(iframe, html, previewUrl, proxiedUrl, loadId, finishLoad) {
+    iframe.removeAttribute('src');
+    iframe.dataset.usedProxy = '1';
+    iframe.onload = () => {
+      if (loadId !== previewLoadGeneration) return;
+      finishLoad();
+    };
+
+    const prepared = preparePreviewDocument(html, previewUrl);
+    iframe.srcdoc = prepared;
+
+    let checks = 0;
+    const poll = window.setInterval(() => {
+      if (loadId !== previewLoadGeneration) {
+        window.clearInterval(poll);
+        return;
+      }
+      checks += 1;
+      try {
+        const doc = iframe.contentDocument;
+        if (doc?.body && doc.body.childElementCount > 0) {
+          window.clearInterval(poll);
+          finishLoad();
+        }
+      } catch {
+        /* ignore */
+      }
+      if (checks >= 30) {
+        window.clearInterval(poll);
+      }
+    }, 150);
+
+    window.setTimeout(() => {
+      if (loadId !== previewLoadGeneration) return;
+      if (!iframe.src && !iframe.srcdoc) return;
+      // Fallback when srcdoc is blocked: load validated proxy URL (allowed by updated CSP).
+      try {
+        if (!iframe.contentDocument?.body?.childElementCount) {
+          iframe.removeAttribute('srcdoc');
+          iframe.src = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+        }
+      } catch {
+        iframe.removeAttribute('srcdoc');
+        iframe.src = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+      }
+    }, 2500);
+  }
+
   function stageFromStatus(data, fallbackIndex = 0) {
     const stages = Array.isArray(data?.stages) ? data.stages : [];
     const inProgress = stages.find((s) => s.status === 'in_progress');
@@ -397,8 +470,8 @@
     };
 
     loadTimeout = setTimeout(() => {
-      failLoad('This is taking longer than expected. Tap Try again — we will fetch the latest version from our servers.');
-    }, 45000);
+      failLoad('Your preview is still loading. Tap Try again — we will reconnect and fetch the latest version.');
+    }, 90000);
 
     try {
       const response = await fetch(proxiedUrl, { credentials: 'omit', cache: 'no-store' });
@@ -418,13 +491,8 @@
         throw new Error('The preview file looks invalid. Try again or generate a fresh app from home.');
       }
 
-      // Fetch validates the proxy response; load the same URL in the iframe so
-      // runtime scripts, assets, and postMessage bridge behave like production.
-      iframe.removeAttribute('srcdoc');
-      iframe.dataset.usedProxy = '1';
-      iframe.onload = () => finishLoad();
-      iframe.onerror = null;
-      iframe.src = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+      setOpeningLoader(true, 'Almost ready…', 'Rendering your app in the preview window');
+      mountPreviewInIframe(iframe, body, previewUrl, proxiedUrl, loadId, finishLoad);
     } catch (error) {
       console.error('[ZapporaPreview] Preview load failed.', error);
       failLoad(error?.message || 'We could not open your preview right now.');
@@ -494,7 +562,8 @@
             attempts,
             maxAttempts: MAX_POLL_ATTEMPTS,
           });
-          setTimeout(() => loadPreviewFrame(actualData.previewUrl), 600);
+          setStatus('loading');
+          setTimeout(() => loadPreviewFrame(actualData.previewUrl), 800);
         } else if (status === 'failed' || status === 'error') {
           clearInterval(activePollInterval);
           storageSet('zappora_job_status', 'failed');

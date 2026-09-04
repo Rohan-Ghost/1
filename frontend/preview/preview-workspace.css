@@ -21,6 +21,27 @@ html, body {
   color: var(--zp-text);
 }
 
+body.zappora-preview #app-header {
+  background: rgba(10, 15, 24, 0.92);
+  border-bottom: 1px solid var(--zp-border);
+  color: #e8edf5;
+  backdrop-filter: blur(16px);
+}
+
+body.zappora-preview .zappora-header__nav a,
+body.zappora-preview .zappora-header__drawer a {
+  color: #c9d4e8;
+}
+
+body.zappora-preview .zappora-header__nav a:hover,
+body.zappora-preview .zappora-header__drawer a:hover {
+  color: #fff;
+}
+
+body.zappora-preview .zappora-header__icon-btn {
+  color: #c9d4e8;
+}
+
 .workspace {
   background:
     radial-gradient(ellipse 80% 50% at 50% -20%, rgba(138, 50, 147, 0.18), transparent),
