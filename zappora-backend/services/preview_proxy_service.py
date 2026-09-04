@@ -9,6 +9,10 @@ from typing import Any, Dict
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from botocore.exceptions import ClientError
+
+from services.artifact_service import PREVIEW_BUCKET, _preview_key_from_url, _s3
+
 ALLOWED_HOST_SUFFIXES = (
     ".cloudfront.net",
     ".amazonaws.com",
@@ -49,6 +53,21 @@ def _asset_url(filename: str) -> str:
 
 
 def fetch_preview_html(url: str, timeout: int = 20) -> str:
+    """Load preview HTML from S3 when possible, otherwise HTTP."""
+    source_key = _preview_key_from_url(url)
+    if source_key:
+        try:
+            obj = _s3().get_object(Bucket=PREVIEW_BUCKET, Key=source_key)
+            charset = obj.get("ContentType", "")
+            body = obj["Body"].read()
+            if "charset=" in charset:
+                encoding = charset.split("charset=")[-1].split(";")[0].strip() or "utf-8"
+            else:
+                encoding = "utf-8"
+            return body.decode(encoding, errors="replace")
+        except ClientError:
+            pass
+
     request = Request(url, headers={"User-Agent": "ZapporaPreviewProxy/1.0"})
     with urlopen(request, timeout=timeout) as response:
         charset = response.headers.get_content_charset() or "utf-8"

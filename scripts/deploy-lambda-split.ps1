@@ -28,7 +28,13 @@ if (Test-Path $Package) { Remove-Item -Recurse -Force $Package }
 New-Item -ItemType Directory -Path $Package | Out-Null
 
 & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
-Copy-Item -Recurse -Force (Join-Path $Backend "api"), (Join-Path $Backend "services"), (Join-Path $Backend "agents"), (Join-Path $Backend "handlers") -Destination $Package
+$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema")
+foreach ($dir in $dirsToCopy) {
+    $src = Join-Path $Backend $dir
+    if (Test-Path $src) {
+        Copy-Item -Recurse -Force $src -Destination $Package
+    }
+}
 Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
 
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
