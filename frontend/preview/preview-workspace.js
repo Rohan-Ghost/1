@@ -4,12 +4,18 @@
 (function initPreviewWorkspace(global) {
   'use strict';
 
-  const API_STATUS_BASE = global.ZapporaAWSConfig?.getUnifiedPreviewStatusUrl?.()
-    || global.ZapporaAWSConfig?.getPreviewStatusUrl?.()
-    || 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/status';
-  const LEGACY_STATUS_BASE = global.ZapporaAWSConfig?.getPreviewStatusUrl?.()
-    || 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
   const PREVIEW_PROXY_FALLBACK = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/proxy';
+  const LEGACY_STATUS_FALLBACK = 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
+
+  function apiStatusBase() {
+    return global.ZapporaAWSConfig?.getUnifiedPreviewStatusUrl?.()
+      || global.ZapporaAWSConfig?.getPreviewStatusUrl?.()
+      || 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/status';
+  }
+
+  function legacyStatusBase() {
+    return global.ZapporaAWSConfig?.getPreviewStatusUrl?.() || LEGACY_STATUS_FALLBACK;
+  }
 
   const MAX_POLL_ATTEMPTS = 60;
   const POLL_INTERVAL_MS = 5000;
@@ -148,7 +154,11 @@
 
     if (titleEl) titleEl.textContent = stageLabel || 'Creating your app';
     if (subEl) subEl.textContent = 'Hang tight — we are building something unique for you.';
-    if (barEl) barEl.style.width = `${Math.min(100, Math.max(4, progress))}%`;
+    const pct = Math.min(100, Math.max(4, progress));
+    if (barEl) {
+      barEl.style.width = `${pct}%`;
+      barEl.parentElement?.setAttribute('aria-valuenow', String(Math.round(pct)));
+    }
     if (etaEl) etaEl.textContent = `Step ${Math.min(attempts, maxAttempts)} of ${maxAttempts} · Usually 1–2 min`;
 
     if (stepsEl) {
@@ -271,7 +281,7 @@
     let primaryData = { status: 'pending' };
 
     try {
-      const primary = await fetch(`${API_STATUS_BASE}?jobId=${encodeURIComponent(jobId)}`);
+      const primary = await fetch(`${apiStatusBase()}?jobId=${encodeURIComponent(jobId)}`);
       if (primary.ok) {
         primaryData = parsePayload(await primary.json());
         if (primaryData?.previewUrl || ['completed', 'failed', 'error'].includes(String(primaryData?.status || '').toLowerCase())) {
@@ -282,9 +292,10 @@
       console.warn('[ZapporaPreview] Primary status poll failed:', err);
     }
 
-    if (LEGACY_STATUS_BASE && LEGACY_STATUS_BASE !== API_STATUS_BASE) {
+    const legacyBase = legacyStatusBase();
+    if (legacyBase && legacyBase !== apiStatusBase()) {
       try {
-        const legacy = await fetch(`${LEGACY_STATUS_BASE}?jobId=${encodeURIComponent(jobId)}`);
+        const legacy = await fetch(`${legacyBase}?jobId=${encodeURIComponent(jobId)}`);
         if (legacy.ok) return parsePayload(await legacy.json());
       } catch (err) {
         console.warn('[ZapporaPreview] Legacy status poll failed:', err);
@@ -407,16 +418,13 @@
         throw new Error('The preview file looks invalid. Try again or generate a fresh app from home.');
       }
 
-      iframe.removeAttribute('src');
+      // Fetch validates the proxy response; load the same URL in the iframe so
+      // runtime scripts, assets, and postMessage bridge behave like production.
+      iframe.removeAttribute('srcdoc');
       iframe.dataset.usedProxy = '1';
       iframe.onload = () => finishLoad();
-      iframe.onerror = () => failLoad('Your browser blocked the preview. Try again or open in a new tab.');
-      iframe.srcdoc = body;
-      // srcdoc may not fire onload in all browsers — reveal once parsed
-      requestAnimationFrame(() => {
-        if (loadId !== previewLoadGeneration) return;
-        if (iframe.contentDocument?.body?.childElementCount) finishLoad();
-      });
+      iframe.onerror = null;
+      iframe.src = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
     } catch (error) {
       console.error('[ZapporaPreview] Preview load failed.', error);
       failLoad(error?.message || 'We could not open your preview right now.');
