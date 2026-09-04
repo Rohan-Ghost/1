@@ -98,7 +98,7 @@
 
   function setStatus(mode) {
     const badge = document.getElementById('preview-status');
-    const pill = document.querySelector('.ide-live-pill');
+    const pill = document.getElementById('preview-status-pill') || document.querySelector('.ide-live-pill');
     if (!badge) return;
 
     const labels = {
@@ -811,7 +811,7 @@
 
     const appName = localStorage.getItem('zappora_app_name');
     const title = document.getElementById('workspace-title');
-    if (appName && title) title.textContent = `${appName} — Preview`;
+    if (appName && title) title.textContent = appName;
 
     bootstrapPreviewWorkspace();
   });
