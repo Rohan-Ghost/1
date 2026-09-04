@@ -472,6 +472,7 @@
 <div id="authToast" class="fixed right-4 bottom-4 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 opacity-0 transition-all duration-300 z-[1300]">Success!</div>
 
 <script src="config/aws-production.js"></script>
+<script src="preview/preview-session.js?v=5"></script>
 <script>
 const CONFIG = {
     apiBase: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewGenerateUrl())
@@ -628,9 +629,23 @@ async function zapporaGenerate() {
 
         if (!jobId) throw new Error('No jobId returned from AWS.');
 
-        localStorage.setItem('zappora_job_id', jobId);
-        localStorage.setItem('zappora_job_status', 'processing');
-        window.location.href = 'preview.html';
+        if (window.ZapporaPreviewSession?.beginPreviewSession) {
+            window.ZapporaPreviewSession.beginPreviewSession({
+                jobId,
+                appName,
+                prompt,
+                color,
+                template: actualData.template,
+            });
+        } else {
+            localStorage.setItem('zappora_job_id', jobId);
+            localStorage.setItem('zappora_job_status', 'processing');
+            localStorage.removeItem('zappora_preview_url');
+            sessionStorage.removeItem('zappora_preview_url');
+            sessionStorage.removeItem('zappora_job_id');
+            sessionStorage.removeItem('zappora_job_status');
+        }
+        window.location.href = 'preview.html?jobId=' + encodeURIComponent(jobId);
     } catch (err) {
         console.error('Submission Error:', err);
         localStorage.setItem('zappora_job_status', 'failed');
@@ -770,7 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeStatus = localStorage.getItem("zappora_job_status");
 
     if (activeJob && activeStatus === "processing") {
-        window.location.href = "preview.html";
+        window.location.href = "preview.html?jobId=" + encodeURIComponent(activeJob);
     }
     
     document.getElementById('userMenuBtn')?.addEventListener('click', e => {
