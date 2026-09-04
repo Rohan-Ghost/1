@@ -2,18 +2,14 @@
   "version": "2.0",
   "routeKey": "GET /api/v1/preview/proxy",
   "rawPath": "/api/v1/preview/proxy",
-  "rawQueryString": "url=https%3A%2F%2Fd1m9w6nt5ms7rk.cloudfront.net%2Fpreviews%2F1787841400530-f449b16f.html&appName=TESTGYMFORAPK",
-  "headers": {
-    "host": "umb7hbo965.execute-api.us-east-1.amazonaws.com"
+  "queryStringParameters": {
+    "url": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787841486530-f449b16f.html",
+    "appName": "TESTGYMFORAPK"
   },
   "requestContext": {
     "http": {
       "method": "GET",
       "path": "/api/v1/preview/proxy"
     }
-  },
-  "queryStringParameters": {
-    "url": "https://d1m9w6nt5ms7rk.cloudfront.net/previews/1787841400530-f449b16f.html",
-    "appName": "TESTGYMFORAPK"
   }
 }
