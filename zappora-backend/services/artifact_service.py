@@ -40,6 +40,48 @@ def _preview_key_from_url(preview_url: str) -> Optional[str]:
     return path
 
 
+def _preview_suffix(filename: str) -> str:
+    name = filename.split("/")[-1]
+    if "-" not in name:
+        return name
+    return name.split("-", 1)[1]
+
+
+def resolve_preview_key_from_url(preview_url: str) -> Optional[str]:
+    """Resolve the S3 object key for a preview URL, matching by unique suffix when needed."""
+    key = _preview_key_from_url(preview_url)
+    if not key:
+        return None
+
+    client = _s3()
+    try:
+        client.head_object(Bucket=PREVIEW_BUCKET, Key=key)
+        return key
+    except ClientError:
+        pass
+
+    suffix = _preview_suffix(key)
+    if not suffix:
+        return key
+
+    paginator = client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=PREVIEW_BUCKET, Prefix="previews/"):
+        for item in page.get("Contents", []):
+            object_key = item.get("Key", "")
+            if object_key.endswith(suffix):
+                return object_key
+    return key
+
+
+def canonical_preview_url(preview_url: str) -> str:
+    """Return a CloudFront URL that points at the resolved preview object."""
+    key = resolve_preview_key_from_url(preview_url)
+    if not key:
+        return preview_url
+    filename = key.split("/")[-1]
+    return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/previews/{filename}"
+
+
 def promote_preview_to_live(preview_url: str, project_id: str) -> str:
     """
     Copy generated preview HTML to a stable live path and return a public HTTPS URL.

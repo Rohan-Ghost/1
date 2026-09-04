@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 from botocore.exceptions import ClientError
 
-from services.artifact_service import PREVIEW_BUCKET, _preview_key_from_url, _s3
+from services.artifact_service import PREVIEW_BUCKET, canonical_preview_url, resolve_preview_key_from_url, _s3
 
 ALLOWED_HOST_SUFFIXES = (
     ".cloudfront.net",
@@ -54,16 +54,15 @@ def _asset_url(filename: str) -> str:
 
 def fetch_preview_html(url: str, timeout: int = 20) -> str:
     """Load preview HTML from S3 when possible, otherwise HTTP."""
-    source_key = _preview_key_from_url(url)
+    source_key = resolve_preview_key_from_url(url)
     if source_key:
         try:
             obj = _s3().get_object(Bucket=PREVIEW_BUCKET, Key=source_key)
-            charset = obj.get("ContentType", "")
+            content_type = obj.get("ContentType") or ""
             body = obj["Body"].read()
-            if "charset=" in charset:
-                encoding = charset.split("charset=")[-1].split(";")[0].strip() or "utf-8"
-            else:
-                encoding = "utf-8"
+            encoding = "utf-8"
+            if "charset=" in content_type:
+                encoding = content_type.split("charset=")[-1].split(";")[0].strip() or "utf-8"
             return body.decode(encoding, errors="replace")
         except ClientError:
             pass
@@ -156,5 +155,6 @@ def inject_preview_runtime(
 def build_proxied_preview(preview_url: str, config: Dict[str, Any]) -> str:
     if not _is_allowed_preview_url(preview_url):
         raise ValueError("Preview URL host is not allowed.")
-    raw_html = fetch_preview_html(preview_url)
-    return inject_preview_runtime(raw_html, preview_url=preview_url, config=config)
+    canonical_url = canonical_preview_url(preview_url)
+    raw_html = fetch_preview_html(canonical_url)
+    return inject_preview_runtime(raw_html, preview_url=canonical_url, config=config)

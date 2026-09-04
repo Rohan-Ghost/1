@@ -382,6 +382,7 @@
         const panel = document.getElementById('iframe-error');
         if (!panel) return;
         panel.classList.toggle('hidden', !visible);
+        panel.style.display = visible ? 'flex' : 'none';
         if (message) {
             const copy = panel.querySelector('p');
             if (copy) copy.textContent = message;
@@ -394,13 +395,30 @@
         iframe.classList.remove('opacity-0');
     }
 
-    let previewBlobUrl = '';
+    function hidePreviewFrame(iframe) {
+        if (!iframe) return;
+        iframe.classList.add('opacity-0');
+    }
 
-    function revokePreviewBlobUrl() {
-        if (previewBlobUrl) {
-            URL.revokeObjectURL(previewBlobUrl);
-            previewBlobUrl = '';
+    async function resolvePreviewUrl(previewUrl) {
+        if (!previewUrl) return previewUrl;
+        const jobId = storageGet('zappora_job_id');
+        if (jobId) {
+            try {
+                const status = await fetchJobStatus(jobId);
+                if (status?.previewUrl) {
+                    previewUrl = status.previewUrl;
+                }
+            } catch (error) {
+                console.warn('[ZapporaPreview] Could not refresh preview URL from job status.', error);
+            }
         }
+        return previewUrl;
+    }
+
+    function isLikelyHtmlDocument(body) {
+        const sample = String(body || '').trim().slice(0, 256).toLowerCase();
+        return sample.startsWith('<!doctype') || sample.startsWith('<html') || sample.includes('<body');
     }
 
     /* ─────────────────────────────────────────────
@@ -527,29 +545,40 @@
         const urlLabel = document.getElementById('preview-url');
         if (!iframe || !previewUrl) return;
 
+        previewUrl = await resolvePreviewUrl(previewUrl);
+
         setIframeError(false);
         setTerminalLoader(true, "Rendering Viewport Canvas", "Wiring login and dashboard...");
-        iframe.classList.add('opacity-0');
+        hidePreviewFrame(iframe);
         if (urlLabel) urlLabel.textContent = previewUrl;
 
         const proxiedUrl = buildProxiedPreviewUrl(previewUrl);
-        const loadTimeout = window.setTimeout(() => {
-            console.warn('[ZapporaPreview] Preview load timed out — revealing frame.');
-            revealPreviewFrame(iframe);
-            setPreviewBridgeWarning(true);
-        }, 20000);
+        let loadTimeout = null;
 
-        const finishLoad = (usedProxy) => {
-            window.clearTimeout(loadTimeout);
+        const failLoad = (message) => {
+            if (loadTimeout) window.clearTimeout(loadTimeout);
+            hidePreviewFrame(iframe);
+            setTerminalLoader(false);
+            setIframeError(true, message || 'Unable to load your preview. Try Force Hot Reload or generate a new app.');
+            setPreviewBridgeWarning(true);
+        };
+
+        const finishLoad = () => {
+            if (loadTimeout) window.clearTimeout(loadTimeout);
             revealPreviewFrame(iframe);
             storageSet('zappora_preview_url', previewUrl);
             initPreviewChrome(previewUrl);
-            verifyPreviewBridge(iframe, usedProxy);
+            verifyPreviewBridge(iframe, true);
             const updatedEl = document.getElementById('preview-updated');
             if (updatedEl) updatedEl.textContent = "Updated " + new Date().toLocaleTimeString();
         };
 
-        iframe.onload = () => finishLoad(Boolean(iframe.dataset.usedProxy === '1'));
+        loadTimeout = window.setTimeout(() => {
+            failLoad('Preview is taking too long to load. Click Force Hot Reload or generate a new app.');
+        }, 30000);
+
+        iframe.onload = () => finishLoad();
+        iframe.onerror = () => failLoad('The preview frame failed to load.');
 
         try {
             const response = await fetch(proxiedUrl, { credentials: 'omit', cache: 'no-store' });
@@ -566,45 +595,15 @@
                 throw new Error(detail);
             }
 
-            if (body.trim().startsWith('{') && body.includes('"error"')) {
-                try {
-                    const parsed = JSON.parse(body);
-                    throw new Error(parsed.error || 'Preview proxy failed.');
-                } catch (error) {
-                    if (error instanceof SyntaxError) {
-                        throw new Error('Preview proxy returned an invalid response.');
-                    }
-                    throw error;
-                }
+            if (!isLikelyHtmlDocument(body)) {
+                throw new Error('Preview service returned an invalid document.');
             }
 
-            revokePreviewBlobUrl();
-            previewBlobUrl = URL.createObjectURL(new Blob([body], { type: 'text/html;charset=utf-8' }));
             iframe.dataset.usedProxy = '1';
-            iframe.dataset.fallbackApplied = '0';
-            iframe.src = previewBlobUrl;
+            iframe.src = proxiedUrl + (proxiedUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
         } catch (error) {
-            window.clearTimeout(loadTimeout);
-            console.error('[ZapporaPreview] Proxy load failed, trying direct preview URL.', error);
-
-            try {
-                const directResponse = await fetch(previewUrl, { credentials: 'omit', mode: 'cors', cache: 'no-store' });
-                if (!directResponse.ok) {
-                    throw new Error(`Direct preview unavailable (${directResponse.status}).`);
-                }
-                const directHtml = await directResponse.text();
-                revokePreviewBlobUrl();
-                previewBlobUrl = URL.createObjectURL(new Blob([directHtml], { type: 'text/html;charset=utf-8' }));
-                iframe.dataset.usedProxy = '0';
-                iframe.dataset.fallbackApplied = '1';
-                iframe.src = previewBlobUrl;
-                setPreviewBridgeWarning(true);
-            } catch (fallbackError) {
-                console.error('[ZapporaPreview] Direct preview fallback failed.', fallbackError);
-                setTerminalLoader(false);
-                setIframeError(true, error?.message || fallbackError?.message || 'Unable to load your preview. Try Force Hot Reload or generate a new app.');
-                setPreviewBridgeWarning(true);
-            }
+            console.error('[ZapporaPreview] Preview load failed.', error);
+            failLoad(error?.message || 'Unable to load your preview.');
         }
     }
 
@@ -806,11 +805,47 @@
     ───────────────────────────────────────────── */
     window.addEventListener("beforeunload", () => {
         if (activePollInterval) clearInterval(activePollInterval);
-        revokePreviewBlobUrl();
         if (storageGet("zappora_job_status") === "completed") {
             storageRemove("zappora_job_id");
         }
     });
+
+    async function bootstrapPreviewWorkspace() {
+        const savedJobId = storageGet('zappora_job_id');
+        let savedPreview = storageGet('zappora_preview_url');
+        const jobStatus = storageGet('zappora_job_status');
+
+        if (savedJobId) {
+            try {
+                const status = await fetchJobStatus(savedJobId);
+                if (status?.previewUrl) {
+                    savedPreview = status.previewUrl;
+                    storageSet('zappora_preview_url', savedPreview);
+                }
+                if (String(status?.status || '').toLowerCase() === 'completed') {
+                    storageSet('zappora_job_status', 'completed');
+                }
+            } catch (error) {
+                console.warn('[ZapporaPreview] Job status refresh failed.', error);
+            }
+        }
+
+        if (savedPreview && (jobStatus === 'completed' || !savedJobId)) {
+            setStatus("LIVE");
+            await loadPreviewFrame(savedPreview);
+            return;
+        }
+        if (savedJobId) {
+            pollJobStatus(savedJobId);
+            return;
+        }
+        if (savedPreview) {
+            setStatus("LIVE");
+            await loadPreviewFrame(savedPreview);
+            return;
+        }
+        showNoContext();
+    }
 
     /* ─────────────────────────────────────────────
        INIT
@@ -829,22 +864,7 @@
         const appName = localStorage.getItem('zappora_app_name');
         if (appName) document.getElementById('workspace-title').textContent = `${appName} — Preview Workspace`;
 
-        const savedJobId   = storageGet('zappora_job_id');
-        const savedPreview = storageGet('zappora_preview_url');
-        const jobStatus    = storageGet('zappora_job_status');
-
-        if (savedPreview && jobStatus === 'completed') {
-            setStatus("LIVE");
-            loadPreviewFrame(savedPreview);
-        } else if (savedJobId) {
-            pollJobStatus(savedJobId);
-        } else if (savedPreview) {
-            setStatus("LIVE");
-            loadPreviewFrame(savedPreview);
-        } else {
-            // FIX: show a proper screen with a Back button instead of a dead spinner
-            showNoContext();
-        }
+        bootstrapPreviewWorkspace();
     });
  </script>
 <script type="module" src="components/app-header-loader.js"></script>
