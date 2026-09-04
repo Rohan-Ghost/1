@@ -232,6 +232,7 @@
     createOrder,
     openCheckout,
     startCheckout,
+    loadRazorpaySdk,
     verifyOrderMatchesPlan,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

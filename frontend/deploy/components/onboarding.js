@@ -460,6 +460,9 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     overlay.querySelector('#onboarding-body').innerHTML = renderStepBody(step.id);
     overlay.querySelector('#onboarding-footer').innerHTML = renderFooter(step.id, visibleSteps.length);
     bindStepEvents(step.id);
+    if (step.id === 'review' && global.ZapporaPaymentAPI?.loadRazorpaySdk) {
+      global.ZapporaPaymentAPI.loadRazorpaySdk().catch(() => {});
+    }
   }
 
   function updateDeploymentProgress() {
@@ -954,7 +957,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       <section class="onboarding-section">
         <div class="section-header">
           <div>
-            <p class="section-eyebrow">Step 10</p>
+            <p class="section-eyebrow">Step ${currentStepIndex + 1}</p>
             <h4>Final review before deployment</h4>
           </div>
           <p class="section-copy">Everything below is created together so the workspace, subscription, deployment, and dashboard stay in sync.</p>
