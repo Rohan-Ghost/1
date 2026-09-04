@@ -1,6 +1,6 @@
 ﻿{
-    "scheduledAt":  "2026-09-03T19:25:41.9001140+05:30",
-    "runArn":  "arn:aws:devicefarm:us-west-2:386441242657:run:f61a7f15-0be1-448f-b0bb-11364ae267da/353af601-592a-4a2f-a560-dd460111b1dc",
+    "scheduledAt":  "2026-09-04T15:34:26.8093658+05:30",
+    "runArn":  "arn:aws:devicefarm:us-west-2:386441242657:run:f61a7f15-0be1-448f-b0bb-11364ae267da/c5d77e17-d932-448b-9768-af1fa997519c",
     "platform":  "ios",
-    "consoleUrl":  "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects/f61a7f15-0be1-448f-b0bb-11364ae267da/runs/353af601-592a-4a2f-a560-dd460111b1dc"
+    "consoleUrl":  "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects/f61a7f15-0be1-448f-b0bb-11364ae267da/runs/c5d77e17-d932-448b-9768-af1fa997519c"
 }

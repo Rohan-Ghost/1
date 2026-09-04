@@ -55,7 +55,14 @@ function Get-OrCreate-DevicePool([string]$ProjectArn, [string]$PoolName, [string
         --arn $ProjectArn --output json | ConvertFrom-Json
     $pool = $existing.devicePools | Where-Object { $_.name -eq $PoolName } | Select-Object -First 1
     if ($pool) {
-        Write-Host "[$Label] Device pool exists: $($pool.arn)"
+        aws devicefarm update-device-pool `
+            --profile $Profile --region $Region `
+            --arn $pool.arn `
+            --name $PoolName `
+            --description "Production $Label devices for https://zappora.co" `
+            --rules "file://$RulesFile" `
+            --output json | Out-Null
+        Write-Host "[$Label] Device pool updated: $($pool.arn)"
         return $pool.arn
     }
     $created = aws devicefarm create-device-pool `
