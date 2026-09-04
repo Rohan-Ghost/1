@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import hashlib
 import os
 import secrets
 import uuid
@@ -132,16 +133,44 @@ def analytics_summary(tenant_id: str) -> Dict[str, Any]:
     }
 
 
+def _hash_password(password: str) -> str:
+    return hashlib.sha256(password.encode()).hexdigest()
+
+
+def _find_local_user(tenant_id: str, email: str) -> Optional[Dict[str, Any]]:
+    email = email.strip().lower()
+    for item in list_entities(tenant_id, "USER", limit=50):
+        if (item.get("email") or "").lower() == email:
+            return item
+    return None
+
+
 def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     name = body.get("name") or email.split("@")[0]
+    role = body.get("role") or "customer"
     if not email or not password:
         raise ValueError("email and password are required.")
     if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
         user_id = str(uuid.uuid4())
-        put_entity(tenant_id, "USER", {"email": email, "name": name, "role": body.get("role", "customer")}, entity_id=user_id)
-        return {"userId": user_id, "email": email, "mode": "local", "message": "Account created."}
+        put_entity(
+            tenant_id,
+            "USER",
+            {"email": email, "name": name, "role": role, "passwordHash": _hash_password(password)},
+            entity_id=user_id,
+        )
+        token = f"local_{secrets.token_hex(16)}"
+        return {
+            "userId": user_id,
+            "email": email,
+            "name": name,
+            "role": role,
+            "token": token,
+            "accessToken": token,
+            "mode": "local",
+            "message": "Account created.",
+        }
 
     client = boto3.client("cognito-idp")
     try:
@@ -153,9 +182,10 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
                 {"Name": "email", "Value": email},
                 {"Name": "name", "Value": name},
                 {"Name": "custom:tenant_id", "Value": tenant_id},
+                {"Name": "custom:role", "Value": role},
             ],
         )
-        return {"userSub": response.get("UserSub"), "email": email, "mode": "cognito"}
+        return {"userSub": response.get("UserSub"), "email": email, "role": role, "mode": "cognito"}
     except ClientError as exc:
         raise ValueError(exc.response["Error"].get("Message", "Signup failed.")) from exc
 
@@ -163,10 +193,28 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
 def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
+    role_hint = body.get("role") or ""
     if not email or not password:
         raise ValueError("email and password are required.")
     if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
-        return {"email": email, "token": f"local_{secrets.token_hex(16)}", "mode": "local"}
+        user = _find_local_user(tenant_id, email)
+        if not user:
+            raise ValueError("Invalid email or password.")
+        stored_hash = user.get("passwordHash") or ""
+        if stored_hash and not hmac.compare_digest(stored_hash, _hash_password(password)):
+            raise ValueError("Invalid email or password.")
+        token = f"local_{secrets.token_hex(16)}"
+        role = user.get("role") or role_hint or "customer"
+        return {
+            "email": email,
+            "name": user.get("name") or email.split("@")[0],
+            "role": role,
+            "userId": user.get("entity_id"),
+            "token": token,
+            "accessToken": token,
+            "expiresIn": 3600,
+            "mode": "local",
+        }
 
     client = boto3.client("cognito-idp")
     try:
@@ -176,11 +224,20 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             AuthParameters={"USERNAME": email, "PASSWORD": password},
         )
         result = response.get("AuthenticationResult", {})
+        role = role_hint or "customer"
+        try:
+            user_info = client.get_user(AccessToken=result.get("AccessToken", ""))
+            attrs = {a["Name"]: a["Value"] for a in user_info.get("UserAttributes", [])}
+            role = attrs.get("custom:role") or role
+        except ClientError:
+            pass
         return {
             "accessToken": result.get("AccessToken"),
             "idToken": result.get("IdToken"),
             "refreshToken": result.get("RefreshToken"),
             "expiresIn": result.get("ExpiresIn"),
+            "email": email,
+            "role": role,
             "mode": "cognito",
         }
     except ClientError as exc:
@@ -214,7 +271,8 @@ def dispatch_tenant_request(
         return 200, get_config(tenant_id)
 
     public_read = segments and segments[0] in ("config", "services", "health") and method == "GET"
-    if not public_read:
+    public_auth = segments and segments[0] == "auth" and len(segments) > 1 and segments[1] in ("signup", "signin") and method == "POST"
+    if not public_read and not public_auth:
         tenant, error = _validate_tenant_access(tenant_id, headers)
         if error:
             return 401, {"error": error}

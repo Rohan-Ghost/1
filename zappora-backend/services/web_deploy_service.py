@@ -14,6 +14,34 @@ from services.preview_proxy_service import fetch_preview_html
 PRODUCTION_MARKER = "<!-- zappora-production-runtime -->"
 
 
+def post_process_production_html(page_html: str) -> str:
+    """Sanitize production HTML before runtime injection."""
+    if not page_html:
+        return page_html
+    # Replace common template leaks with bindable placeholders
+    page_html = re.sub(
+        r"\{\{customer\}\}\s*[—\-]\s*\{\{serviceName\}\}\s*[—\-]\s*\{\{status\}\}",
+        '<span data-zp-bind-list="bookings"></span>',
+        page_html,
+        flags=re.IGNORECASE,
+    )
+    page_html = re.sub(r"\{\{[^}]+\}\}", "—", page_html)
+    # Ensure pricing CTAs have plan ids when missing
+    for plan_id, pattern in (
+        ("starter", r"(Get Started|Starter)"),
+        ("pro", r"(Start Free Trial|Most Popular|Pro)"),
+        ("enterprise", r"(Enterprise|Contact Sales)"),
+    ):
+        page_html = re.sub(
+            rf'(<button[^>]*)(>[^<]*{pattern}[^<]*</button>)',
+            rf'\1 data-zp-plan-id="{plan_id}" data-zp-action="plan-select"\2',
+            page_html,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    return page_html
+
+
 def _runtime_assets_base() -> str:
     return os.environ.get(
         "ZAPPORA_PRODUCTION_RUNTIME_URL",
@@ -26,12 +54,12 @@ def inject_production_runtime(page_html: str, config: Dict[str, Any]) -> str:
         return page_html
 
     config_payload = json.dumps(config, ensure_ascii=True)
-    v = "v=1"
+    v = "v=2"
     base = _runtime_assets_base()
     injection = (
         f"{PRODUCTION_MARKER}\n"
         f"<script>window.__ZAPPORA_PRODUCTION_CONFIG__ = {config_payload};</script>\n"
-        f'<script src="{base}/production-runtime.js?{v}"></script>\n'
+        f'<script src="{base}/production-runtime-loader.js?{v}" defer></script>\n'
     )
     if re.search(r"</head>", page_html, flags=re.IGNORECASE):
         return re.sub(r"</head>", injection + "</head>", page_html, count=1, flags=re.IGNORECASE)
@@ -60,6 +88,7 @@ def deploy_production_web(
         obj = _s3().get_object(Bucket=PREVIEW_BUCKET, Key=source_key)
         html = obj["Body"].read().decode("utf-8", errors="replace")
 
+    html = post_process_production_html(html)
     runtime_config = {
         "mode": "production",
         "tenantId": tenant_config.get("tenantId"),
@@ -69,6 +98,8 @@ def deploy_production_web(
         "planId": tenant_config.get("planId"),
         "vertical": tenant_config.get("vertical"),
         "features": tenant_config.get("features", []),
+        "brandColor": tenant_config.get("brandColor") or "#7c3aed",
+        "razorpayKeyId": os.environ.get("RAZORPAY_KEY_ID", ""),
         "platformApiBase": os.environ.get(
             "TENANT_API_BASE_URL",
             "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps",

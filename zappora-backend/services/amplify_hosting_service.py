@@ -66,6 +66,8 @@ def deploy_to_amplify(
         "planId": tenant_config.get("planId") or plan_tier,
         "vertical": tenant_config.get("vertical"),
         "features": tenant_config.get("features", []),
+        "brandColor": tenant_config.get("brandColor") or "#7c3aed",
+        "razorpayKeyId": os.environ.get("RAZORPAY_KEY_ID", ""),
         "hosting": "amplify",
     }
     page_html = inject_production_runtime(html, runtime_config)

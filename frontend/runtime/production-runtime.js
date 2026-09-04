@@ -1,11 +1,13 @@
 /**
- * Zappora Production Runtime — connects generated apps to live tenant API.
- * Replaces preview mock data after payment / SF2 deployment.
+ * Zappora Production Runtime — live tenant API, multi-role auth, Razorpay, dark mode.
  */
 (function (global) {
   'use strict';
 
-  const SDK_VERSION = '1.0.0';
+  const SDK_VERSION = '2.0.0';
+  const PROTOCOL = 'zappora-production';
+  const AUTH_KEY = 'zappora.production.session';
+  const THEME_KEY = 'zappora.theme';
 
   function readConfig() {
     return global.__ZAPPORA_PRODUCTION_CONFIG__ || global.__ZAPPORA_PREVIEW_CONFIG__ || {};
@@ -21,26 +23,43 @@
     return '';
   }
 
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(AUTH_KEY);
+      if (!raw) return { authenticated: false, user: null };
+      const session = JSON.parse(raw);
+      if (session.expiresAt && session.expiresAt < Date.now()) {
+        localStorage.removeItem(AUTH_KEY);
+        return { authenticated: false, user: null };
+      }
+      return { authenticated: true, user: session.user || null, token: session.token };
+    } catch {
+      return { authenticated: false, user: null };
+    }
+  }
+
+  function saveSession(user, token, expiresIn) {
+    const session = {
+      user,
+      token,
+      expiresAt: Date.now() + (expiresIn || 3600) * 1000,
+    };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    if (token) localStorage.setItem('zappora_access_token', token);
+    emit('auth.login', { user });
+  }
+
+  function clearSession() {
+    localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem('zappora_access_token');
+    emit('auth.logout', {});
+  }
+
   function headers(config) {
     const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (config.apiKey) h['X-Tenant-Api-Key'] = config.apiKey;
-    let token = config.accessToken;
-    if (!token) {
-      for (const source of [sessionStorage, localStorage]) {
-        try {
-          const raw = source.getItem('zappora.auth.tokens');
-          if (!raw) continue;
-          const stored = JSON.parse(raw);
-          if (stored.expiresAt > Date.now()) {
-            token = stored.accessToken || stored.idToken;
-            break;
-          }
-        } catch {
-          /* ignore */
-        }
-      }
-    }
-    if (!token) token = localStorage.getItem('zappora_access_token');
+    const session = getSession();
+    const token = session.token || config.accessToken || localStorage.getItem('zappora_access_token');
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   }
@@ -59,13 +78,36 @@
     return body;
   }
 
+  function emit(type, detail) {
+    global.dispatchEvent(new CustomEvent('zappora-production-runtime', { detail: { type, ...detail } }));
+    global.parent?.postMessage({ protocol: PROTOCOL, type, ...detail }, '*');
+  }
+
+  function inferRole(email) {
+    const e = String(email || '').toLowerCase();
+    if (/admin|owner|manager/.test(e)) return 'admin';
+    if (/trainer|coach|staff|employee/.test(e)) return 'trainer';
+    return 'customer';
+  }
+
+  function isAdminRole(role) {
+    return role === 'admin' || role === 'owner';
+  }
+
+  function isTrainerRole(role) {
+    return role === 'trainer' || role === 'staff' || role === 'employee';
+  }
+
   const ProductionRuntime = {
     version: SDK_VERSION,
     mode: 'production',
+    PROTOCOL,
 
-    getConfig() {
-      return readConfig();
-    },
+    getConfig() { return readConfig(); },
+    getSession,
+    clearSession,
+    isAdminRole,
+    isTrainerRole,
 
     async health() {
       return request(readConfig(), '/health', { method: 'GET' });
@@ -73,7 +115,14 @@
 
     async getServices() {
       const data = await request(readConfig(), '/services', { method: 'GET' });
-      return data.services || [];
+      return (data.services || []).map((s) => ({
+        id: s.id || s.entity_id,
+        name: s.name,
+        price: s.price || 0,
+        durationMin: s.durationMin || 60,
+        category: s.category || 'general',
+        popular: Boolean(s.featured || s.popular),
+      }));
     },
 
     async getBookings() {
@@ -81,11 +130,22 @@
       return data.bookings || [];
     },
 
+    listBookings() {
+      return this._cache?.bookings || [];
+    },
+
+    listServices() {
+      return this._cache?.services || [];
+    },
+
     async createBooking(booking) {
-      return request(readConfig(), '/bookings', {
+      const result = await request(readConfig(), '/bookings', {
         method: 'POST',
         body: JSON.stringify(booking),
       });
+      await this.refreshCache();
+      emit('booking.created', { booking: result });
+      return result;
     },
 
     async getCustomers() {
@@ -104,53 +164,255 @@
       return request(readConfig(), '/analytics/summary', { method: 'GET' });
     },
 
-    async signIn(email, password) {
+    getDashboard() {
+      const analytics = this._cache?.analytics || {};
+      const bookings = this._cache?.bookings || [];
+      const today = new Date().toISOString().slice(0, 10);
+      const todayBookings = bookings.filter((b) => String(b.start || '').startsWith(today)).length;
+      const pending = bookings.filter((b) => b.status === 'pending').length;
+      return {
+        todayBookings,
+        pendingBookings: pending,
+        activeCustomers: analytics.customers || (this._cache?.customers || []).length,
+        monthlyRevenue: analytics.revenue || 0,
+      };
+    },
+
+    async signIn(email, password, roleHint) {
       const result = await request(readConfig(), '/auth/signin', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, role: roleHint }),
       });
-      if (result.accessToken) {
-        localStorage.setItem('zappora_access_token', result.accessToken);
-        readConfig().accessToken = result.accessToken;
+      const role = result.role || roleHint || inferRole(email);
+      const user = {
+        email: result.email || email,
+        name: result.name || email.split('@')[0],
+        role,
+        id: result.userId || result.userSub || email,
+      };
+      const token = result.accessToken || result.token || result.idToken;
+      saveSession(user, token, result.expiresIn || 3600);
+      await this.refreshCache();
+      return { user, token };
+    },
+
+    async signUp(email, password, name, role) {
+      const result = await request(readConfig(), '/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, name, role: role || 'customer' }),
+      });
+      if (result.accessToken || result.token) {
+        const user = { email, name, role: role || 'customer', id: result.userId || result.userSub };
+        saveSession(user, result.accessToken || result.token, result.expiresIn || 3600);
       }
       return result;
     },
 
-    async signUp(email, password, name) {
-      return request(readConfig(), '/auth/signup', {
+    logout() {
+      clearSession();
+      this._cache = null;
+    },
+
+    async refreshCache() {
+      const config = readConfig();
+      const [services, bookings, customers, analytics] = await Promise.all([
+        this.getServices().catch(() => []),
+        this.getBookings().catch(() => []),
+        this.getCustomers().catch(() => []),
+        this.getAnalytics().catch(() => ({})),
+      ]);
+      this._cache = { services, bookings, customers, analytics };
+      this.bindLiveData();
+      emit('data.refresh', { services, bookings, analytics });
+      return this._cache;
+    },
+
+    loadState() {
+      const config = readConfig();
+      const cache = this._cache || { services: [], bookings: [], customers: [], analytics: {} };
+      return {
+        business: {
+          name: config.appName || 'Business',
+          category: config.businessConfiguration?.businessCategory || config.vertical || 'Fitness',
+          currency: 'INR',
+          color: config.brandColor || '#7c3aed',
+        },
+        services: cache.services,
+        bookings: cache.bookings,
+        customers: cache.customers,
+        analytics: cache.analytics,
+        subscription: { status: 'active', planId: config.planId || 'launch' },
+      };
+    },
+
+    async loadSession() {
+      const session = getSession();
+      if (session.authenticated) await this.refreshCache();
+      const state = this.loadState();
+      return { ...session, ...state };
+    },
+
+    listPlans() {
+      const config = readConfig();
+      const vertical = (config.vertical || 'fitness').toLowerCase();
+      if (vertical.includes('fit') || vertical.includes('gym')) {
+        return [
+          { id: 'starter', name: 'Starter', price: 999, popular: false, features: ['Up to 100 members', 'QR attendance', 'UPI payments', 'Basic analytics'] },
+          { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['Up to 500 members', 'Biometric + QR', 'GST billing', 'Workout plans', 'Class scheduling'] },
+          { id: 'enterprise', name: 'Enterprise', price: 5999, popular: false, features: ['Unlimited members', 'Multi-branch', 'White-label app', 'API access'] },
+        ];
+      }
+      return [
+        { id: 'basic', name: 'Basic', price: 999, popular: false, features: ['Core features', 'Email support'] },
+        { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['All Basic', 'Payments', 'Analytics'] },
+        { id: 'enterprise', name: 'Enterprise', price: 5999, popular: false, features: ['Unlimited', 'API', 'White-label'] },
+      ];
+    },
+
+    async createPaymentOrder(amountPaise, meta) {
+      const config = readConfig();
+      const session = getSession();
+      return request(config, '/payments', {
         method: 'POST',
-        body: JSON.stringify({ email, password, name }),
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+          customerEmail: session.user?.email || meta?.email || '',
+          notes: meta || {},
+        }),
       });
     },
 
-    /** Drop-in compatibility with preview runtime session shape */
-    async loadSession() {
+    async verifyPayment(payload) {
+      return request(readConfig(), '/payments/verify', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    async checkoutPlan(planId, plan) {
       const config = readConfig();
-      const [services, bookings, analytics] = await Promise.all([
-        this.getServices().catch(() => []),
-        this.getBookings().catch(() => []),
-        this.getAnalytics().catch(() => ({})),
-      ]);
-      return {
-        authenticated: Boolean(localStorage.getItem('zappora_access_token')),
-        business: {
-          name: config.appName || 'Business',
-          category: config.businessConfiguration?.businessCategory || config.vertical,
-        },
-        services,
-        bookings,
-        analytics,
-        subscription: { status: 'active', plan: config.planId || 'launch' },
+      const amountPaise = (plan?.price || 999) * 100;
+      const order = await this.createPaymentOrder(amountPaise, { planId, planName: plan?.name });
+      const keyId = order.keyId || config.razorpayKeyId;
+      if (!keyId || keyId.includes('placeholder')) {
+        const booking = await this.createBooking({
+          serviceName: `${plan?.name || planId} Membership`,
+          customer: getSession().user?.name || 'Member',
+          amount: plan?.price || 999,
+          status: 'confirmed',
+          notes: `Plan: ${planId}`,
+        });
+        emit('payment.success', { planId, mode: 'offline', booking });
+        return { status: 'confirmed', booking };
+      }
+      return new Promise((resolve, reject) => {
+        const options = {
+          key: keyId,
+          amount: order.amount || amountPaise,
+          currency: order.currency || 'INR',
+          name: config.appName || 'Zappora',
+          description: `${plan?.name || planId} plan`,
+          order_id: order.orderId,
+          handler: async (response) => {
+            try {
+              const verified = await this.verifyPayment({
+                orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+                amount: amountPaise,
+              });
+              emit('payment.success', { planId, verified });
+              resolve(verified);
+            } catch (err) {
+              reject(err);
+            }
+          },
+          prefill: {
+            email: getSession().user?.email || '',
+            name: getSession().user?.name || '',
+          },
+          theme: { color: config.brandColor || '#7c3aed' },
+        };
+        if (!global.Razorpay) {
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.onload = () => new global.Razorpay(options).open();
+          script.onerror = () => reject(new Error('Could not load Razorpay checkout.'));
+          document.head.appendChild(script);
+        } else {
+          new global.Razorpay(options).open();
+        }
+      });
+    },
+
+    getTheme() {
+      return localStorage.getItem(THEME_KEY) || 'dark';
+    },
+
+    setTheme(theme) {
+      const next = theme === 'light' ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, next);
+      document.documentElement.setAttribute('data-zp-theme', next);
+      document.body.classList.toggle('zp-theme-light', next === 'light');
+      document.body.classList.toggle('zp-theme-dark', next === 'dark');
+      emit('theme.change', { theme: next });
+      return next;
+    },
+
+    toggleTheme() {
+      return this.setTheme(this.getTheme() === 'dark' ? 'light' : 'dark');
+    },
+
+    initTheme() {
+      this.setTheme(this.getTheme());
+    },
+
+    bindLiveData() {
+      const dash = this.getDashboard();
+      const bookings = this.listBookings();
+      const map = {
+        'bookings.today': String(dash.todayBookings),
+        'revenue.monthly': `₹${(dash.monthlyRevenue || 0).toLocaleString('en-IN')}`,
+        'customers.count': String(dash.activeCustomers),
+        'bookings.pending': String(dash.pendingBookings),
       };
+      document.querySelectorAll('[data-zp-bind]').forEach((el) => {
+        const key = el.getAttribute('data-zp-bind');
+        if (map[key] !== undefined) el.textContent = map[key];
+      });
+      document.querySelectorAll('[data-zp-bind-list="bookings"]').forEach((el) => {
+        if (!bookings.length) {
+          el.innerHTML = '<p class="zp-muted">No bookings yet.</p>';
+          return;
+        }
+        el.innerHTML = bookings.slice(0, 5).map((b) =>
+          `<div class="zp-booking-row">${b.customer || 'Guest'} — ${b.serviceName || 'Service'} — <span>${b.status || 'pending'}</span></div>`
+        ).join('');
+      });
+      document.querySelectorAll('*').forEach((el) => {
+        if (el.childNodes.length === 1 && el.textContent && /\{\{[^}]+\}\}/.test(el.textContent)) {
+          el.textContent = el.textContent.replace(/\{\{customer\}\}/gi, '—')
+            .replace(/\{\{serviceName\}\}/gi, '—')
+            .replace(/\{\{status\}\}/gi, '—')
+            .replace(/\{\{[^}]+\}\}/g, '—');
+        }
+      });
+    },
+
+    async submitContactInquiry(payload) {
+      return request(readConfig(), '/email', {
+        method: 'POST',
+        body: JSON.stringify({
+          to: payload.email,
+          subject: `Contact from ${payload.name}`,
+          body: payload.message,
+        }),
+      });
     },
   };
 
+  ProductionRuntime._cache = null;
   global.ZapporaProductionRuntime = ProductionRuntime;
-
-  if (global.ZapporaPreviewRuntime && readConfig().apiUrl) {
-    global.ZapporaPreviewRuntime.loadSession = () => ProductionRuntime.loadSession();
-    global.ZapporaPreviewRuntime.createBooking = (b) => ProductionRuntime.createBooking(b);
-    global.ZapporaPreviewRuntime.listBookings = () => ProductionRuntime.getBookings();
-    global.ZapporaPreviewRuntime.listServices = () => ProductionRuntime.getServices();
-  }
+  ProductionRuntime.initTheme();
 })(typeof window !== 'undefined' ? window : globalThis);

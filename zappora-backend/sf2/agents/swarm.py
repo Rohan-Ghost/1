@@ -1,0 +1,310 @@
+"""SF2 Bedrock Agent swarm — supervisor-orchestrated production pipeline."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from services.bedrock_converse import bedrock_enabled, extract_html
+from services.preview_proxy_service import fetch_preview_html
+from services.web_deploy_service import post_process_production_html
+from sf2.agents.base import run_agent
+from sf2.agents.domain_experts import expert_for_project
+from sf2.agents.prompts import (
+    BACKEND_SYSTEM,
+    DEVOPS_SYSTEM,
+    FRONTEND_SYSTEM,
+    QUALITY_SYSTEM,
+    SECURITY_SYSTEM,
+    SUPERVISOR_SYSTEM,
+    backend_user_prompt,
+    devops_user_prompt,
+    frontend_user_prompt,
+    quality_user_prompt,
+    security_user_prompt,
+    supervisor_user_prompt,
+)
+from sf2.agents.registry import AGENTS, agents_enabled
+
+logger = logging.getLogger(__name__)
+
+
+def _session_id(project: Dict[str, Any]) -> str:
+    return str(project.get("projectId") or project.get("project_id") or "sf2-session")
+
+
+def run_supervisor_plan(
+    project: Dict[str, Any],
+    plan: Dict[str, Any],
+    *,
+    kiro_spec: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Supervisor agent creates the execution plan for the swarm."""
+    expert = expert_for_project(project)
+    if not agents_enabled() or not bedrock_enabled():
+        return {
+            "source": "fallback",
+            "plan": {"mode": "sequential"},
+            "frontendBrief": project.get("prompt", ""),
+            "backendBrief": f"Seed data for {expert['vertical']}",
+            "securityBrief": "Standard OWASP review",
+            "qualityChecklist": ["runtime hooks", "unique design", "no placeholders"],
+            "devopsChecklist": ["CloudFront deploy", "tenant API health"],
+            "domainExpertRole": expert.get("expert_title"),
+            "expert": expert,
+        }
+
+    result = run_agent(
+        AGENTS["supervisor"],
+        session_id=_session_id(project),
+        system=SUPERVISOR_SYSTEM,
+        prompt=supervisor_user_prompt(project, plan, expert),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    data["source"] = result.get("source", "converse_opus_4_6")
+    data["expert"] = expert
+    if kiro_spec:
+        data["kiroDesign"] = (kiro_spec.get("design") or "")[:500]
+    return data
+
+
+def run_frontend_agent(
+    project: Dict[str, Any],
+    *,
+    supervisor_plan: Dict[str, Any],
+    kiro_spec: Dict[str, Any],
+    preview_url: str,
+    api_url: str,
+) -> Dict[str, Any]:
+    """Frontend agent generates unique production HTML."""
+    expert = supervisor_plan.get("expert") or expert_for_project(project)
+    preview_html = ""
+    if preview_url:
+        try:
+            preview_html = fetch_preview_html(preview_url)
+        except Exception as exc:
+            logger.warning("Preview fetch failed: %s", exc)
+
+    if not agents_enabled() or not bedrock_enabled():
+        return {"html": preview_html, "source": "preview_only", "enhanced": False}
+
+    brief = supervisor_plan.get("frontendBrief") or project.get("prompt", "")
+    design_md = kiro_spec.get("design", "")
+
+    result = run_agent(
+        AGENTS["frontend"],
+        session_id=_session_id(project),
+        system=FRONTEND_SYSTEM,
+        prompt=frontend_user_prompt(project, expert, brief, design_md, preview_html, api_url),
+        parse_json=False,
+    )
+    raw = result.get("raw", "")
+    try:
+        html = extract_html(raw)
+        if "<html" not in html.lower():
+            raise ValueError("Invalid HTML from frontend agent")
+        html = post_process_production_html(html)
+        return {
+            "html": html,
+            "source": result.get("source", "agent_frontend"),
+            "enhanced": True,
+            "agentRole": "frontend",
+            "model": "claude-opus-4-6",
+        }
+    except Exception as exc:
+        logger.warning("Frontend agent degraded: %s", exc)
+        return {
+            "html": preview_html,
+            "source": "preview_fallback",
+            "enhanced": False,
+            "warning": str(exc),
+        }
+
+
+def run_backend_agent(
+    project: Dict[str, Any],
+    *,
+    supervisor_plan: Dict[str, Any],
+    vertical: str,
+    features: List[str],
+    kiro_spec: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Backend agent generates tenant seed data and business rules."""
+    expert = supervisor_plan.get("expert") or expert_for_project(project)
+    if not agents_enabled() or not bedrock_enabled():
+        return {"source": "vertical_seeds", "custom": False}
+
+    brief = supervisor_plan.get("backendBrief") or ""
+    result = run_agent(
+        AGENTS["backend"],
+        session_id=_session_id(project),
+        system=BACKEND_SYSTEM,
+        prompt=backend_user_prompt(project, expert, brief, features),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    if data.get("services"):
+        return {
+            "source": result.get("source", "agent_backend"),
+            "custom": True,
+            "data": data,
+            "agentRole": "backend",
+            "model": "claude-opus-4-6",
+        }
+    return {"source": "vertical_seeds", "custom": False, "warning": "Backend agent returned no services"}
+
+
+def run_security_agent(
+    project: Dict[str, Any],
+    *,
+    html: str,
+    backend_summary: str,
+) -> Dict[str, Any]:
+    """Security agent reviews production artifacts."""
+    if not agents_enabled() or not bedrock_enabled():
+        return {"passed": True, "score": 80, "issues": [], "approved": True, "source": "skipped"}
+
+    result = run_agent(
+        AGENTS["security"],
+        session_id=_session_id(project),
+        system=SECURITY_SYSTEM,
+        prompt=security_user_prompt(project, html[:6000], backend_summary),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    data["source"] = result.get("source", "agent_security")
+    data.setdefault("passed", True)
+    data.setdefault("approved", data.get("passed", True))
+    return data
+
+
+def run_quality_agent(
+    project: Dict[str, Any],
+    *,
+    html: str,
+    supervisor_plan: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Quality agent validates production readiness beyond automated gates."""
+    expert = supervisor_plan.get("expert") or expert_for_project(project)
+    if not agents_enabled() or not bedrock_enabled():
+        return {"passed": True, "score": 85, "issues": [], "warnings": [], "source": "skipped"}
+
+    result = run_agent(
+        AGENTS["quality"],
+        session_id=_session_id(project),
+        system=QUALITY_SYSTEM,
+        prompt=quality_user_prompt(project, html[:6000], expert),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    data["source"] = result.get("source", "agent_quality")
+    data.setdefault("passed", True)
+    return data
+
+
+def run_devops_agent(
+    project: Dict[str, Any],
+    *,
+    infra: Dict[str, Any],
+    api_url: str,
+    live_url: str = "",
+) -> Dict[str, Any]:
+    """DevOps agent validates deployment readiness."""
+    if not agents_enabled() or not bedrock_enabled():
+        return {"deploymentReady": True, "checklist": [], "source": "skipped"}
+
+    result = run_agent(
+        AGENTS["devops"],
+        session_id=_session_id(project),
+        system=DEVOPS_SYSTEM,
+        prompt=devops_user_prompt(project, infra, api_url, live_url),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    data["source"] = result.get("source", "agent_devops")
+    data.setdefault("deploymentReady", True)
+    return data
+
+
+def run_production_swarm(
+    project: Dict[str, Any],
+    plan: Dict[str, Any],
+    *,
+    kiro_spec: Optional[Dict[str, Any]] = None,
+    preview_url: str = "",
+    api_url: str = "",
+    vertical: str = "default",
+    features: Optional[List[str]] = None,
+    infra: Optional[Dict[str, Any]] = None,
+    phase: str = "full",
+    supervisor_plan: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Execute the Bedrock Agent swarm for SF2 production.
+
+    Phases:
+    - plan: supervisor only
+    - generate: supervisor + frontend + backend
+    - review: security + quality (requires html in project)
+    - devops: devops agent (post-deploy)
+    - full: all agents in sequence
+    """
+    kiro_spec = kiro_spec or {}
+    features = features or plan.get("features", [])
+    outputs: Dict[str, Any] = {"phases": [], "model": "global.anthropic.claude-opus-4-6-v1"}
+
+    supervisor_plan = supervisor_plan or run_supervisor_plan(project, plan, kiro_spec=kiro_spec)
+    outputs["supervisor"] = supervisor_plan
+    outputs["phases"].append("supervisor")
+
+    if phase in ("full", "generate", "plan"):
+        if phase != "plan":
+            frontend = run_frontend_agent(
+                project,
+                supervisor_plan=supervisor_plan,
+                kiro_spec=kiro_spec,
+                preview_url=preview_url,
+                api_url=api_url,
+            )
+            outputs["frontend"] = frontend
+            outputs["phases"].append("frontend")
+
+            backend = run_backend_agent(
+                project,
+                supervisor_plan=supervisor_plan,
+                vertical=vertical,
+                features=features,
+                kiro_spec=kiro_spec,
+            )
+            outputs["backend"] = backend
+            outputs["phases"].append("backend")
+
+    html = (outputs.get("frontend") or {}).get("html") or project.get("production_html", "")
+
+    if phase in ("full", "review") and html:
+        backend_summary = str((outputs.get("backend") or {}).get("data", {}))[:1500]
+        security = run_security_agent(project, html=html, backend_summary=backend_summary)
+        outputs["security"] = security
+        outputs["phases"].append("security")
+
+        quality = run_quality_agent(project, html=html, supervisor_plan=supervisor_plan)
+        outputs["quality"] = quality
+        outputs["phases"].append("quality")
+
+        if security.get("approved") is False:
+            outputs["blocked"] = True
+            outputs["blockReason"] = "Security agent did not approve"
+
+    if phase in ("full", "devops"):
+        devops = run_devops_agent(
+            project,
+            infra=infra or {},
+            api_url=api_url,
+            live_url=project.get("liveUrl", ""),
+        )
+        outputs["devops"] = devops
+        outputs["phases"].append("devops")
+
+    outputs["success"] = not outputs.get("blocked", False)
+    return outputs

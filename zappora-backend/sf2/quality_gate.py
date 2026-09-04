@@ -50,10 +50,14 @@ def validate_html_quality(html: str) -> Tuple[List[str], List[str]]:
         warnings.append("Missing viewport meta tag for mobile")
     if "lorem ipsum" in lower:
         issues.append("Placeholder lorem ipsum text detected")
+    if re.search(r"\{\{[^}]+\}\}", html):
+        issues.append("Unresolved template placeholders detected ({{...}})")
     if "<section" not in lower and "<main" not in lower:
         warnings.append("No semantic section/main landmarks")
     if "data-zp-action" not in html:
         warnings.append("Missing Zappora runtime action hooks (data-zp-action)")
+    if "production-site-bridge" not in html and "production-runtime-loader" not in html and "zappora-production-runtime" not in html:
+        warnings.append("Production runtime stack not injected")
     return issues, warnings
 
 
@@ -148,10 +152,13 @@ def run_quality_gate(
     warnings: List[str] = []
 
     html_issues, html_warnings = validate_html_quality(html)
+    template_issues = [i for i in html_issues if "template" in i.lower()]
+    other_html_issues = [i for i in html_issues if i not in template_issues]
+    issues.extend(template_issues)
     if _strict_mode():
-        issues.extend(html_issues)
+        issues.extend(other_html_issues)
     else:
-        warnings.extend(html_issues)
+        warnings.extend(other_html_issues)
     warnings.extend(html_warnings)
 
     api_issues, api_warnings = validate_tenant_api(api_url, api_key)

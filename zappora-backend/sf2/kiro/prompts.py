@@ -64,10 +64,14 @@ OUTPUT RULES (strict):
 - Return ONLY valid HTML. No markdown. Start with <!DOCTYPE html>.
 - Tailwind CDN + vanilla JS only. Mobile-first, accessible, production polish.
 - Indian market copy with ₹ pricing where relevant.
+- UNIQUE visual design — distinct layout, typography, color palette, and section structure per app. Never copy a generic template.
 - Sections: hero, services, pricing, social proof, FAQ, contact, footer with stable ids.
 - Header buttons: data-zp-action="login", data-zp-action="dashboard", data-zp-action="book"
+- Pricing cards: each CTA button must have data-zp-plan-id="starter|pro|enterprise"
+- Live dashboard widgets: use data-zp-bind="bookings.today", data-zp-bind="revenue.monthly", data-zp-bind-list="bookings"
 - Do NOT implement auth/booking JS — Zappora production runtime handles Layer 2.
 - Do NOT inject production API keys in HTML.
+- Do NOT use {{template}} placeholders — use data-zp-bind attributes instead.
 - MNC quality: semantic HTML, meta viewport, og:title, consistent spacing, no lorem ipsum."""
 
 

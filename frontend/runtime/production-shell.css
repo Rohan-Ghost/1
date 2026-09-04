@@ -1,0 +1,98 @@
+/**
+ * Zappora Production Shell — app UI styles + dark/light theme.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root, [data-zp-theme="dark"] {
+  --zp-accent: #7c3aed;
+  --zp-bg: #0f0f12;
+  --zp-surface: #1a1a22;
+  --zp-text: #f3f4f6;
+  --zp-muted: #9ca3af;
+  --zp-border: rgba(255,255,255,.08);
+}
+
+[data-zp-theme="light"], .zp-theme-light {
+  --zp-bg: #f4f6fb;
+  --zp-surface: #ffffff;
+  --zp-text: #111827;
+  --zp-muted: #6b7280;
+  --zp-border: #e5e7eb;
+}
+
+#zp-production-shell-overlay {
+  position: fixed; inset: 0; z-index: 2147483640;
+  background: var(--zp-bg); color: var(--zp-text);
+  font-family: Inter, system-ui, sans-serif;
+  display: flex; flex-direction: column;
+}
+#zp-production-shell-overlay[hidden] { display: none !important; }
+
+.zp-shell-backbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: #111827; color: #f9fafb; flex-shrink: 0;
+}
+.zp-shell-backbar button {
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08);
+  color: #f9fafb; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 13px;
+}
+#zp-shell-mount { flex: 1; min-height: 0; overflow: hidden; }
+
+.app-shell { --preview-accent: var(--zp-accent); height: 100%; overflow: auto; }
+.app-shell__login { min-height: 100%; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #1e1b4b, #312e81); }
+.app-shell__login-card { width: min(100%, 440px); background: var(--zp-surface); border-radius: 20px; padding: 28px; box-shadow: 0 24px 80px rgba(0,0,0,.3); }
+.app-shell__login-card h1 { margin: 0 0 8px; font-size: 22px; }
+.app-shell__role-tabs { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 16px 0; }
+.app-shell__role-tab { border: 1px solid var(--zp-border); background: transparent; border-radius: 10px; padding: 10px 6px; font-size: 12px; cursor: pointer; color: var(--zp-muted); }
+.app-shell__role-tab.is-active { border-color: var(--zp-accent); color: var(--zp-accent); background: color-mix(in srgb, var(--zp-accent) 12%, transparent); }
+.app-shell__login-form { display: grid; gap: 14px; }
+.app-shell__login-form label { font-size: 12px; font-weight: 600; color: var(--zp-muted); }
+.app-shell__login-form input { width: 100%; box-sizing: border-box; border: 1px solid var(--zp-border); border-radius: 10px; padding: 11px; background: var(--zp-bg); color: var(--zp-text); }
+.app-shell__login-error { color: #ef4444; font-size: 13px; }
+.app-shell__login-hint { font-size: 12px; color: var(--zp-muted); text-align: center; margin-top: 12px; }
+
+.app-shell__btn { border: none; border-radius: 10px; padding: 11px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.app-shell__btn--primary { background: linear-gradient(135deg, var(--zp-accent), #5b21b6); color: #fff; }
+.app-shell__btn--secondary { background: var(--zp-surface); border: 1px solid var(--zp-border); color: var(--zp-text); }
+.app-shell__btn--block { width: 100%; }
+
+.app-shell__layout { display: grid; grid-template-columns: 260px 1fr; height: 100%; }
+.app-shell__sidebar { background: #111827; color: #e5e7eb; padding: 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+.app-shell__sidebar-brand { padding-bottom: 12px; border-bottom: 1px solid #1f2937; margin-bottom: 8px; }
+.app-shell__sidebar-nav { display: grid; gap: 4px; flex: 1; }
+.app-shell__nav-item { display: flex; gap: 8px; align-items: center; border: none; background: transparent; color: #9ca3af; padding: 10px 12px; border-radius: 10px; cursor: pointer; text-align: left; font-size: 13px; }
+.app-shell__nav-item.is-active, .app-shell__nav-item:hover { background: rgba(124,58,237,.15); color: #fff; }
+.app-shell__main-wrap { display: flex; flex-direction: column; min-height: 0; background: var(--zp-bg); }
+.app-shell__topbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--zp-border); }
+.app-shell__topbar-eyebrow { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--zp-accent); }
+.app-shell__topbar h2 { margin: 4px 0 0; font-size: 20px; }
+.app-shell__topbar-actions { display: flex; gap: 8px; align-items: center; }
+.app-shell__icon-btn, .app-shell__user-btn { border: 1px solid var(--zp-border); background: var(--zp-surface); color: var(--zp-text); border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
+.app-shell__main { flex: 1; overflow: auto; padding: 20px; }
+.app-shell__page { max-width: 1100px; }
+
+.app-shell__kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.app-shell__kpi { background: var(--zp-surface); border: 1px solid var(--zp-border); border-radius: 14px; padding: 16px; }
+.app-shell__kpi span { display: block; font-size: 12px; color: var(--zp-muted); margin-bottom: 6px; }
+.app-shell__kpi strong { font-size: 24px; }
+
+.app-shell__panel { background: var(--zp-surface); border: 1px solid var(--zp-border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+.app-shell__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.app-shell__table th, .app-shell__table td { padding: 10px 8px; border-bottom: 1px solid var(--zp-border); text-align: left; }
+
+.app-shell__service-grid, .app-shell__plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.app-shell__service-card, .app-shell__plan-card { background: var(--zp-surface); border: 1px solid var(--zp-border); border-radius: 14px; padding: 16px; cursor: pointer; text-align: left; }
+.app-shell__plan-card.is-popular { border-color: var(--zp-accent); box-shadow: 0 0 0 1px var(--zp-accent); }
+.app-shell__plan-price { font-size: 22px; font-weight: 700; }
+.app-shell__feature-list { padding-left: 18px; line-height: 1.8; color: var(--zp-muted); }
+.app-shell__toast { padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; }
+.app-shell__toast.is-success { background: #052e16; color: #86efac; }
+.app-shell__toast.is-error { background: #450a0a; color: #fca5a5; }
+
+.zp-booking-row { padding: 8px 0; border-bottom: 1px solid var(--zp-border); font-size: 13px; }
+.zp-muted { color: var(--zp-muted); font-size: 13px; }
+
+@media (max-width: 768px) {
+  .app-shell__layout { grid-template-columns: 1fr; }
+  .app-shell__sidebar { display: none; }
+}

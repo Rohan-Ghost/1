@@ -1,0 +1,64 @@
+{
+  "agents": [
+    {
+      "name": "zappora-sf2-supervisor",
+      "role": "supervisor",
+      "envKey": "SF2_AGENT_SUPERVISOR_ID",
+      "description": "Orchestrates SF2 production deployment — plans frontend, backend, security, quality, devops work.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "supervisor_instruction.txt"
+    },
+    {
+      "name": "zappora-sf2-frontend",
+      "role": "frontend",
+      "envKey": "SF2_AGENT_FRONTEND_ID",
+      "description": "Generates unique MNC-grade production HTML for all Zappora verticals.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "frontend_instruction.txt"
+    },
+    {
+      "name": "zappora-sf2-backend",
+      "role": "backend",
+      "envKey": "SF2_AGENT_BACKEND_ID",
+      "description": "Generates tenant API seed data, roles, and business rules per vertical.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "backend_instruction.txt"
+    },
+    {
+      "name": "zappora-sf2-quality",
+      "role": "quality",
+      "envKey": "SF2_AGENT_QUALITY_ID",
+      "description": "Production quality gate — unique UI, runtime hooks, accessibility, no placeholders.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "quality_instruction.txt"
+    },
+    {
+      "name": "zappora-sf2-devops",
+      "role": "devops",
+      "envKey": "SF2_AGENT_DEVOPS_ID",
+      "description": "Validates AWS deployment readiness — CloudFront, Amplify, tenant API, monitoring.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "devops_instruction.txt"
+    },
+    {
+      "name": "zappora-sf2-security",
+      "role": "security",
+      "envKey": "SF2_AGENT_SECURITY_ID",
+      "description": "AppSec review — OWASP, auth hardening, DPDP, XSS/CSP for production apps.",
+      "foundationModel": "global.anthropic.claude-opus-4-6-v1",
+      "instructionFile": "security_instruction.txt"
+    }
+  ],
+  "accountId": "386441242657",
+  "region": "us-east-1",
+  "supportedVerticals": [
+    "Fitness",
+    "Beauty & Wellness",
+    "Food & Beverage",
+    "Healthcare",
+    "Retail",
+    "Education",
+    "Field Services",
+    "Business Services"
+  ]
+}

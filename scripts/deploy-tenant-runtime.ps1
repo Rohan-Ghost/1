@@ -16,10 +16,25 @@ aws cloudformation deploy `
     --stack-name zappora-tenant-runtime `
     --profile $Profile --region $Region --no-fail-on-empty-changeset
 
-# 2. Upload production runtime JS to CloudFront origin bucket
-Write-Host "`n[2/5] Uploading production-runtime.js to S3 ..."
-$runtimeJs = Join-Path $Root "frontend\runtime\production-runtime.js"
-aws s3 cp $runtimeJs "s3://$Bucket/runtime/production-runtime.js" --content-type "application/javascript" --profile $Profile --region $Region
+# 2. Upload production runtime assets to CloudFront origin bucket
+Write-Host "`n[2/5] Uploading production runtime assets to S3 ..."
+$runtimeDir = Join-Path $Root "frontend\runtime"
+$runtimeFiles = @(
+    "production-runtime.js",
+    "production-domain-packs.js",
+    "production-app-shell.js",
+    "production-site-bridge.js",
+    "production-shell.css",
+    "production-runtime-loader.js"
+)
+foreach ($file in $runtimeFiles) {
+    $localPath = Join-Path $runtimeDir $file
+    if (Test-Path $localPath) {
+        $contentType = if ($file -like "*.css") { "text/css" } else { "application/javascript" }
+        aws s3 cp $localPath "s3://$Bucket/runtime/$file" --content-type $contentType --profile $Profile --region $Region
+        Write-Host "  Uploaded: $file"
+    }
+}
 
 # 3. Build + deploy Lambdas (reuse sf2 hybrid deploy package steps)
 Write-Host "`n[3/5] Building Lambda package ..."

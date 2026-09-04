@@ -7,6 +7,12 @@ from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, converse, extract_html, extract_json
 from services.preview_proxy_service import fetch_preview_html
+from sf2.agents.registry import agents_enabled
+from sf2.agents.swarm import (
+    run_backend_agent,
+    run_frontend_agent,
+    run_production_swarm,
+)
 from sf2.kiro.prompts import (
     production_backend_prompt,
     production_html_prompt,
@@ -22,8 +28,18 @@ def generate_production_frontend(
     kiro_spec: Dict[str, Any],
     preview_url: str,
     api_url: str,
+    supervisor_plan: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Bedrock-enhance preview HTML for production deployment."""
+    """Bedrock Agent or Converse-enhance preview HTML for production deployment."""
+    if agents_enabled() and supervisor_plan:
+        return run_frontend_agent(
+            project,
+            supervisor_plan=supervisor_plan,
+            kiro_spec=kiro_spec,
+            preview_url=preview_url,
+            api_url=api_url,
+        )
+
     preview_html = ""
     if preview_url:
         try:
@@ -56,7 +72,7 @@ def generate_production_frontend(
             ),
             system="Return production HTML only. MNC-grade quality.",
             max_tokens=16000,
-            temperature=0.5,
+            temperature=0.75,
         )
         html = extract_html(raw)
         if "<html" not in html.lower():
@@ -82,8 +98,18 @@ def generate_production_backend_data(
     kiro_spec: Dict[str, Any],
     vertical: str,
     features: List[str],
+    supervisor_plan: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Bedrock-generate tenant seed data and business rules."""
+    """Bedrock Agent or Converse-generate tenant seed data and business rules."""
+    if agents_enabled() and supervisor_plan:
+        return run_backend_agent(
+            project,
+            supervisor_plan=supervisor_plan,
+            vertical=vertical,
+            features=features,
+            kiro_spec=kiro_spec,
+        )
+
     if not bedrock_enabled():
         return {"source": "vertical_seeds", "custom": False}
 

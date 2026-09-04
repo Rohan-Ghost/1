@@ -29,20 +29,27 @@ SF1 Preview → /generate → awaiting_payment
 
 1. LoadProjectConfig
 2. SegregateByPlanAndFeatures
-3. ComplianceZoneRouter
-4. KiroSpecGeneration (requirements + design spec via Bedrock)
-5. FinalizeProductionIR
-6. GenerateUniqueAppIdentity
-7. UICompiler
-8. BackendBuild (tenant runtime + Bedrock/Kiro seed data)
-9. BedrockProductionFrontend (production HTML enhancement)
-10. ApplyScaleProfile
-11. ProvisionInfra
-12. DeployWeb
-13. BuildMobile (Expo source + CodeBuild APK when configured)
-14. ProductionQualityGate (HTML, API, mobile artifact validation)
-15. StoreReadinessGate
-16. DeployProduction
+3. ApplyPlanArchitecture
+4. ComplianceZoneRouter
+5. KiroSpecGeneration (requirements + design spec via Bedrock)
+6. **BedrockAgentSwarm** (Supervisor Agent — Opus 4.6 plans deployment)
+7. GenerateUniqueAppIdentity
+8. FinalizeProductionIR
+9. UICompiler
+10. BackendBuild (Backend Agent seed data + tenant runtime)
+11. BedrockProductionFrontend (Frontend Agent — unique HTML)
+12. **BedrockAgentReview** (Security + Quality agents)
+13. ApplyScaleProfile
+14. ProvisionInfra
+15. DeployWeb
+16. BuildMobile (Expo source + CodeBuild APK when configured)
+17. ProductionQualityGate (HTML, API, mobile artifact validation)
+18. StoreReadinessGate
+19. DeploymentManifest
+20. **BedrockAgentDevOps** (DevOps readiness review)
+21. DeployProduction
+
+See [SF2_BEDROCK_AGENTS.md](./SF2_BEDROCK_AGENTS.md) for the full agent swarm architecture.
 
 ## Plan Catalog
 
@@ -109,7 +116,25 @@ infra/
     sf2-hybrid-platform.yaml
 ```
 
-## Payment Gate
+## Production Runtime (Layer 2)
+
+Production apps inject the full runtime stack via `production-runtime-loader.js`:
+
+| Asset | Role |
+|-------|------|
+| `production-runtime.js` | Live API client, multi-role auth, Razorpay, dark mode |
+| `production-domain-packs.js` | Vertical + role-based navigation (admin/trainer/customer) |
+| `production-app-shell.js` | Full-screen login + role dashboards |
+| `production-site-bridge.js` | Wires `data-zp-action`, pricing CTAs, nav, live data binding |
+| `production-shell.css` | App shell styles + theme toggle |
+
+Deploy runtime assets: `scripts/deploy-tenant-runtime.ps1`
+
+Default seeded credentials (per tenant, local auth mode):
+- `admin@{slug}.in` / `Admin@123` — business owner
+- `trainer@{slug}.in` / `Trainer@123` — gym trainer
+- `member@{slug}.in` / `Member@123` — customer/member
+
 
 SF2 **never** runs without verified payment. Accepted signals:
 

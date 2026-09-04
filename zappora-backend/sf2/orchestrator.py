@@ -18,6 +18,7 @@ from identity.app_identity import generate_app_identity
 from provisioning.mobile_builder import upload_mobile_artifacts
 from services.artifact_service import ensure_mobile_artifacts
 from provisioning.zone_provisioner import provision_infrastructure
+from sf2.agents.swarm import run_production_swarm
 from sf2.bedrock_production import (
     generate_production_backend_data,
     generate_production_frontend,
@@ -40,6 +41,7 @@ STAGE_NAMES = [
     "ApplyPlanArchitecture",
     "ComplianceZoneRouter",
     "KiroSpecGeneration",
+    "BedrockAgentSwarm",
     "FinalizeProductionIR",
     "GenerateUniqueAppIdentity",
     "UICompiler",
@@ -76,6 +78,7 @@ def build_feature_backend(
     scale_profile: str,
     kiro_spec: Optional[Dict[str, Any]] = None,
     plan_architecture: Optional[Dict[str, Any]] = None,
+    supervisor_plan: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Stage 8: Provision real tenant runtime on plan-tier API Gateway."""
     bedrock_backend = generate_production_backend_data(
@@ -83,6 +86,7 @@ def build_feature_backend(
         kiro_spec=kiro_spec or {},
         vertical=ir.get("vertical", "default"),
         features=features,
+        supervisor_plan=supervisor_plan,
     )
     tenant = provision_tenant_runtime(
         project,
@@ -257,6 +261,31 @@ def run_pipeline(
     emit("KiroSpecGeneration", {"status": kiro_spec.get("status"), "source": kiro_spec.get("source")})
     context["kiro"] = kiro_spec
 
+    agent_swarm = run_production_swarm(
+        project,
+        plan,
+        kiro_spec=kiro_spec,
+        preview_url=(
+            project.get("previewUrl")
+            or (project.get("preview") or {}).get("previewUrl")
+            or ""
+        ),
+        api_url="",
+        vertical=compliance.get("vertical", "default"),
+        features=plan_architecture.get("features") or project.get("features", []),
+        phase="plan",
+    )
+    supervisor_plan = agent_swarm.get("supervisor") or {}
+    project["supervisorPlan"] = supervisor_plan
+    emit("BedrockAgentSwarm", {
+        "phases": agent_swarm.get("phases", []),
+        "domainExpert": supervisor_plan.get("domainExpertRole"),
+        "vertical": (supervisor_plan.get("expert") or {}).get("vertical"),
+        "model": agent_swarm.get("model"),
+        "source": supervisor_plan.get("source"),
+    })
+    context["agentSwarm"] = agent_swarm
+
     identity = generate_app_identity(project, plan)
     emit("GenerateUniqueAppIdentity", identity)
     context["identity"] = identity
@@ -280,6 +309,7 @@ def run_pipeline(
         scale_profile=scale_profile,
         kiro_spec=kiro_spec,
         plan_architecture=plan_architecture,
+        supervisor_plan=supervisor_plan,
     )
     ir["backend"] = backend
     tenant_config = backend.get("tenant") or {}
@@ -295,11 +325,45 @@ def run_pipeline(
         kiro_spec=kiro_spec,
         preview_url=preview_url,
         api_url=backend.get("apiUrl", ""),
+        supervisor_plan=supervisor_plan,
     )
     production_html = frontend_result.get("html", "")
     project["production_html"] = production_html
     ir["productionFrontend"] = frontend_result
-    emit("BedrockProductionFrontend", {"source": frontend_result.get("source"), "enhanced": frontend_result.get("enhanced")})
+    emit("BedrockProductionFrontend", {
+        "source": frontend_result.get("source"),
+        "enhanced": frontend_result.get("enhanced"),
+        "agentRole": frontend_result.get("agentRole"),
+    })
+
+    # Agent review phase (security + quality) after HTML generation
+    review_swarm = run_production_swarm(
+        project,
+        plan,
+        kiro_spec=kiro_spec,
+        preview_url=preview_url,
+        api_url=backend.get("apiUrl", ""),
+        vertical=ir.get("vertical", "default"),
+        features=plan_architecture.get("features") or [],
+        phase="review",
+        supervisor_plan=supervisor_plan,
+    )
+    project["production_html"] = production_html
+    ir["agentReview"] = review_swarm
+    emit("BedrockAgentReview", {
+        "securityPassed": (review_swarm.get("security") or {}).get("passed", True),
+        "qualityPassed": (review_swarm.get("quality") or {}).get("passed", True),
+        "blocked": review_swarm.get("blocked", False),
+    })
+    if review_swarm.get("blocked"):
+        return {
+            "success": False,
+            "status": "failed",
+            "error": review_swarm.get("blockReason", "Security agent blocked deployment"),
+            "agentReview": review_swarm,
+            "stages": stages,
+            "ir": ir,
+        }
 
     scale_result = {"scaleProfile": scale_profile, "applied": True}
     emit("ApplyScaleProfile", scale_result)
@@ -370,6 +434,22 @@ def run_pipeline(
     )
     manifest_location = persist_deployment_manifest(manifest, project_id=ir.get("projectId", "app"))
     emit("DeploymentManifest", {"manifestUrl": manifest_location.get("httpsUrl"), "s3Uri": manifest_location.get("s3Uri")})
+
+    devops_review = run_production_swarm(
+        project,
+        plan,
+        kiro_spec=kiro_spec,
+        api_url=backend.get("apiUrl", ""),
+        infra=infra,
+        phase="devops",
+        supervisor_plan=supervisor_plan,
+    )
+    project["liveUrl"] = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or ""
+    emit("BedrockAgentDevOps", {
+        "deploymentReady": (devops_review.get("devops") or {}).get("deploymentReady", True),
+        "source": (devops_review.get("devops") or {}).get("source"),
+    })
+    ir["agentDevOps"] = devops_review
 
     identity_data = ir.get("identity") or {}
     live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or identity_data.get("webUrl", "")

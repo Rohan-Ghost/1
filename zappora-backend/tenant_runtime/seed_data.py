@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any, Dict, List
 
 
@@ -20,6 +21,33 @@ def _service(entity_id: str, name: str, price: int, duration_min: int, category:
     }
 
 
+def _user(entity_id: str, email: str, name: str, role: str, password: str) -> Dict[str, Any]:
+    return {
+        "entity_type": "USER",
+        "entity_id": entity_id,
+        "data": {
+            "email": email.lower(),
+            "name": name,
+            "role": role,
+            "passwordHash": hashlib.sha256(password.encode()).hexdigest(),
+            "active": True,
+        },
+    }
+
+
+def _slugify(name: str) -> str:
+    return "".join(c for c in (name or "gym").lower() if c.isalnum())[:16] or "gym"
+
+
+def _default_users(app_name: str) -> List[Dict[str, Any]]:
+    slug = _slugify(app_name)
+    return [
+        _user("user-admin", f"admin@{slug}.in", "Gym Owner", "admin", "Admin@123"),
+        _user("user-trainer", f"trainer@{slug}.in", "Lead Trainer", "trainer", "Trainer@123"),
+        _user("user-member", f"member@{slug}.in", "Demo Member", "customer", "Member@123"),
+    ]
+
+
 VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
     "beauty": [
         _service("svc-haircut", "Haircut & Styling", 599, 45, "hair"),
@@ -32,6 +60,15 @@ VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
         _service("svc-yoga", "Yoga Class", 499, 60, "class"),
         _service("svc-pt", "Personal Training", 999, 60, "training"),
         _service("svc-zumba", "Zumba Session", 399, 45, "class"),
+        _service("svc-crossfit", "CrossFit WOD", 699, 50, "class"),
+        _service("svc-strength", "Strength Training", 799, 60, "training"),
+        _service("svc-nutrition", "Nutrition Consultation", 1299, 45, "consult"),
+    ],
+    "gym": [
+        _service("svc-yoga", "Yoga Class", 499, 60, "class"),
+        _service("svc-pt", "Personal Training", 999, 60, "training"),
+        _service("svc-zumba", "Zumba Session", 399, 45, "class"),
+        _service("svc-crossfit", "CrossFit WOD", 699, 50, "class"),
     ],
     "retail": [
         _service("svc-consult", "Product Consultation", 0, 15, "consult"),
@@ -49,7 +86,12 @@ VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
 
 
 def seeds_for_vertical(vertical: str, app_name: str) -> List[Dict[str, Any]]:
-    base = list(VERTICAL_SEEDS.get(vertical, VERTICAL_SEEDS["default"]))
+    key = (vertical or "default").lower()
+    if key in ("fitness", "gym", "health"):
+        base = list(VERTICAL_SEEDS.get("fitness", VERTICAL_SEEDS["default"]))
+    else:
+        base = list(VERTICAL_SEEDS.get(key, VERTICAL_SEEDS["default"]))
+    users = _default_users(app_name)
     if app_name and base:
         base[0] = {**base[0], "data": {**base[0]["data"], "featured": True, "appName": app_name}}
-    return base
+    return base + users
