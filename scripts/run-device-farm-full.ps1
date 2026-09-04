@@ -55,7 +55,7 @@ $browsers = @(
     @{ Browser = "firefox"; Platform = "windows" }
 )
 if (-not $SkipCrossBrowser) {
-    $browsers += @{ Browser = "chrome"; Platform = "mac os x" }
+    $browsers += @{ Browser = "MicrosoftEdge"; Platform = "windows" }
 }
 
 $desktopTests = @(
@@ -84,6 +84,7 @@ foreach ($b in $browsers) {
     $logContent = Get-Content $log -Raw -ErrorAction SilentlyContinue
     if ($logContent -match "(\d+) passed") { $totalPassed += [int]$Matches[1] }
     if ($logContent -match "(\d+) failed") { $totalFailed += [int]$Matches[1] }
+    if ($logContent -match "(\d+) error") { $totalFailed += [int]$Matches[1] }
     if ($logContent -match "(\d+) skipped") { $totalSkipped += [int]$Matches[1] }
 }
 
@@ -93,16 +94,25 @@ Pop-Location
 $mobileRunArn = $null
 if (-not $SkipMobile) {
     Write-Host "`n[Phase 3] Scheduling Mobile Device Farm Run..."
+    $mobileLog = Join-Path $RunDir "03-mobile-schedule.log"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        $mobileOutput = & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "run-device-farm-mobile.ps1") -RunName "zappora-prod-$Timestamp" 2>&1
-        $mobileOutput | Out-File (Join-Path $RunDir "03-mobile-schedule.log")
-        $mobileOutput | Write-Host
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "run-device-farm-mobile.ps1") -RunName "zappora-prod-$Timestamp" *>&1 |
+            Tee-Object -FilePath $mobileLog | Write-Host
+        $mobileOutput = Get-Content $mobileLog -Raw -ErrorAction SilentlyContinue
         if ($mobileOutput -match "Scheduled run: (arn:aws:devicefarm[^\s]+)") {
             $mobileRunArn = $Matches[1]
+            $allResults += [PSCustomObject]@{ Phase = "Mobile"; Browser = "Android+iOS"; Platform = "Device Farm"; ExitCode = 0; Log = $mobileLog }
+        } else {
+            Write-Host "Mobile scheduling failed - see $mobileLog"
+            $allResults += [PSCustomObject]@{ Phase = "Mobile"; Browser = "Android+iOS"; Platform = "Device Farm"; ExitCode = 1; Log = $mobileLog }
         }
     } catch {
         Write-Host "Mobile scheduling failed: $_"
-        $allResults += [PSCustomObject]@{ Phase = "Mobile"; Browser = "Android+iOS"; Platform = "Device Farm"; ExitCode = 1; Log = "schedule failed" }
+        $allResults += [PSCustomObject]@{ Phase = "Mobile"; Browser = "Android+iOS"; Platform = "Device Farm"; ExitCode = 1; Log = $mobileLog }
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
 }
 

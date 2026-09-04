@@ -1,14 +1,13 @@
-"""Comprehensive mobile web tests for zappora.co via AWS Device Farm Appium."""
-import os
-
+"""Production mobile web tests for zappora.co via AWS Device Farm Appium."""
 import pytest
-from appium import webdriver
-from appium.options.common import AppiumOptions
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-BASE_URL = os.environ.get("ZAPPORA_BASE_URL", "https://zappora.co").rstrip("/")
+
+def _id(element_id: str):
+    """Appium mobile web: CSS selectors are more reliable than By.ID."""
+    return By.CSS_SELECTOR, f"#{element_id}"
 
 
 def _wait_body(driver, timeout=45):
@@ -25,34 +24,11 @@ def _is_ios(driver):
 
 
 def _assert_login_page(driver, base_url):
-    """Use the dedicated auth page — reliable on iOS where in-page modals fail."""
     driver.get(f"{base_url}/login")
     _wait_body(driver)
-    WebDriverWait(driver, 20).until(
-        EC.visibility_of_element_located((By.ID, "loginPanel"))
-    )
-    panel = driver.find_element(By.ID, "loginPanel")
+    WebDriverWait(driver, 20).until(EC.visibility_of_element_located(_id("loginPanel")))
+    panel = driver.find_element(*_id("loginPanel"))
     assert "welcome back" in panel.text.lower()
-
-
-@pytest.fixture(scope="class")
-def driver(request):
-    options = AppiumOptions()
-    hub_url = os.environ.get("DEVICEFARM_APPIUM_URL", "http://127.0.0.1:4723/wd/hub")
-
-    # Local smoke runs only — Device Farm injects platform/browser caps per device.
-    if not os.environ.get("DEVICEFARM_APPIUM_URL"):
-        options.set_capability("browserName", "Chrome")
-        options.set_capability("platformName", "Android")
-        options.set_capability("deviceName", os.environ.get("DEVICEFARM_DEVICE_NAME", "Android"))
-        options.set_capability("appium:automationName", "UiAutomator2")
-
-    drv = webdriver.Remote(command_executor=hub_url, options=options)
-    drv.set_page_load_timeout(90)
-    request.cls.driver = drv
-    request.cls.base_url = BASE_URL
-    yield drv
-    drv.quit()
 
 
 @pytest.mark.usefixtures("driver")
@@ -77,8 +53,8 @@ class TestMobileHomepage:
     def test_generator_form_visible(self):
         self.driver.get(f"{self.base_url}/home")
         _wait_body(self.driver)
-        assert self.driver.find_elements(By.ID, "zp-prompt")
-        assert self.driver.find_elements(By.ID, "zp-appname")
+        assert self.driver.find_elements(*_id("zp-prompt"))
+        assert self.driver.find_elements(*_id("zp-appname"))
 
     def test_root_redirects_to_home(self):
         self.driver.get(self.base_url)
@@ -96,9 +72,7 @@ class TestMobileNavigation:
     def test_pricing_root_present(self):
         self.driver.get(f"{self.base_url}/deploy/deploy.html")
         _wait_body(self.driver)
-        WebDriverWait(self.driver, 30).until(
-            EC.presence_of_element_located((By.ID, "pricing-root"))
-        )
+        WebDriverWait(self.driver, 30).until(EC.presence_of_element_located(_id("pricing-root")))
 
     def test_preview_page_loads(self):
         self.driver.get(f"{self.base_url}/preview.html")
@@ -110,6 +84,11 @@ class TestMobileNavigation:
         _wait_body(self.driver)
         assert self.driver.find_elements(By.TAG_NAME, "body")
 
+    def test_login_route_reachable(self):
+        self.driver.get(f"{self.base_url}/login")
+        _wait_body(self.driver)
+        WebDriverWait(self.driver, 20).until(EC.presence_of_element_located(_id("loginPanel")))
+
 
 @pytest.mark.usefixtures("driver")
 class TestMobileAuth:
@@ -118,8 +97,8 @@ class TestMobileAuth:
         _wait_body(self.driver)
         WebDriverWait(self.driver, 45).until(
             lambda d: "/login" in d.current_url.lower()
-                or "auth=required" in d.current_url
-                or "/home" in d.current_url
+            or "auth=required" in d.current_url
+            or "/home" in d.current_url
         )
         current = self.driver.current_url.lower()
         assert "/login" in current or "auth=required" in current or "/home" in current
@@ -127,14 +106,16 @@ class TestMobileAuth:
     def test_login_page_accessible(self):
         _assert_login_page(self.driver, self.base_url)
 
+    def test_signup_route_reachable(self):
+        self.driver.get(f"{self.base_url}/signup")
+        _wait_body(self.driver)
+        WebDriverWait(self.driver, 20).until(EC.presence_of_element_located(_id("signupPanel")))
+
     def test_open_modal_ios_fallback(self):
-        """If openModal is invoked on iOS, it should land on the dedicated login page."""
         if not _is_ios(self.driver):
             pytest.skip("iOS-only fallback check")
         self.driver.get(f"{self.base_url}/home")
         _wait_body(self.driver)
         self.driver.execute_script("if(typeof openModal==='function') openModal('loginModal');")
         WebDriverWait(self.driver, 20).until(lambda d: "/login" in d.current_url.lower())
-        WebDriverWait(self.driver, 20).until(
-            EC.visibility_of_element_located((By.ID, "loginPanel"))
-        )
+        WebDriverWait(self.driver, 20).until(EC.visibility_of_element_located(_id("loginPanel")))

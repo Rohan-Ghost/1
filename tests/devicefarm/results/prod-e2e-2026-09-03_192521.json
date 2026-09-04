@@ -1,0 +1,53 @@
+﻿{
+  "timestamp": "2026-09-03_192521",
+  "target": "https://zappora.co",
+  "completedAt": "2026-09-03T22:25:39+05:30",
+  "web": {
+    "status": "PASS",
+    "totalTests": 161,
+    "passed": 161,
+    "failed": 0,
+    "breakdown": {
+      "api": 14,
+      "chrome": 49,
+      "firefox": 49,
+      "edge": 49
+    },
+    "resultsDir": "tests/devicefarm/results/prod-web-2026-09-03_192521"
+  },
+  "android": {
+    "runArn": "arn:aws:devicefarm:us-west-2:386441242657:run:2837b275-db2a-4946-9f04-0ed0bbca438e/76784c4b-4709-4b6b-8bd7-40df80a1c596",
+    "consoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects/2837b275-db2a-4946-9f04-0ed0bbca438e/runs/76784c4b-4709-4b6b-8bd7-40df80a1c596",
+    "status": "COMPLETED",
+    "result": "FAILED",
+    "devicesPassed": 95,
+    "devicesTotal": 104,
+    "devicePassRate": "91.3%",
+    "perDeviceTests": "13 pass + 1 skip (iOS-only) on passing devices",
+    "failedDevices": [
+      "Google Pixel 3 XL",
+      "LG Stylo 5",
+      "Samsung Galaxy A53 5G",
+      "Samsung Galaxy S10",
+      "Samsung Galaxy S20 (Unlocked)",
+      "Samsung Galaxy S25 Ultra",
+      "Samsung Galaxy S9 (Unlocked)",
+      "Samsung Galaxy Tab S6 (WiFi)",
+      "Xiaomi 12"
+    ]
+  },
+  "ios": {
+    "runArn": "arn:aws:devicefarm:us-west-2:386441242657:run:f61a7f15-0be1-448f-b0bb-11364ae267da/353af601-592a-4a2f-a560-dd460111b1dc",
+    "consoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects/f61a7f15-0be1-448f-b0bb-11364ae267da/runs/353af601-592a-4a2f-a560-dd460111b1dc",
+    "status": "COMPLETED",
+    "result": "FAILED",
+    "devicesPassed": 38,
+    "devicesTotal": 40,
+    "devicePassRate": "95.0%",
+    "perDeviceTests": "14/14 on passing devices",
+    "failedDevices": [
+      "Apple iPhone 13",
+      "Apple iPhone 16 Plus"
+    ]
+  }
+}

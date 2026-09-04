@@ -28,9 +28,10 @@ $staging = Join-Path $env:TEMP "zappora-devicefarm-staging"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 New-Item -ItemType Directory -Path $staging | Out-Null
 Copy-Item (Join-Path $TestDir "requirements.txt") $staging
-Copy-Item (Join-Path $TestDir "conftest.py") $staging
+Copy-Item (Join-Path $TestDir "mobile\conftest.py") $staging
 New-Item -ItemType Directory -Path (Join-Path $staging "tests") | Out-Null
-Get-ChildItem (Join-Path $TestDir "mobile\*.py") | ForEach-Object { Copy-Item $_.FullName (Join-Path $staging "tests") }
+Get-ChildItem (Join-Path $TestDir "mobile\*.py") | Where-Object { $_.Name -ne "conftest.py" } |
+    ForEach-Object { Copy-Item $_.FullName (Join-Path $staging "tests") }
 
 $Python = if ($env:PYTHON) { $env:PYTHON } else { "C:\Users\paygh\AppData\Local\Python\bin\python.exe" }
 if (-not (Test-Path $Python)) { $Python = "python" }
@@ -46,7 +47,7 @@ $upload = aws devicefarm create-upload `
 $uploadArn = $upload.upload.arn
 $uploadUrl = $upload.upload.url
 Write-Host "Uploading test package to Device Farm..."
-curl.exe -T $ZipPath $uploadUrl | Out-Null
+curl.exe -sS -T $ZipPath $uploadUrl 2>$null | Out-Null
 
 for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Seconds 5

@@ -1,6 +1,7 @@
 """Auth guard and protected route tests."""
 import pytest
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from helpers import wait_for_body, wait_for_title_contains
@@ -44,6 +45,14 @@ class TestAuthGuards:
                 "hidden" not in (d.find_element(By.ID, "loginModal").get_attribute("class") or "")
             ) or d.find_elements(By.ID, "authToast")
         )
+
+    def test_login_page_loads(self, zappora_base_url):
+        self.driver.get(f"{zappora_base_url}/login")
+        wait_for_body(self.driver)
+        WebDriverWait(self.driver, 15).until(
+            EC.visibility_of_element_located((By.ID, "loginPanel"))
+        )
+        assert "welcome back" in self.driver.find_element(By.ID, "loginPanel").text.lower()
 
     def test_login_modal_can_open(self, zappora_home_url):
         self.driver.get(zappora_home_url)

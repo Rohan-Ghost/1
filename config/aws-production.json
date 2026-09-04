@@ -1,92 +1,110 @@
-{
-  "region": "us-east-1",
-  "productionUrl": "https://zappora.co",
-  "accountId": "386441242657",
-  "apiGateway": {
-    "name": "Razorpay-Webhook-API",
-    "id": "umb7hbo965",
-    "type": "HTTP",
-    "baseUrl": "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
-    "stage": "$default"
-  },
-  "lambda": {
-    "unifiedApiFunction": "Order-Creation-Lambda",
-    "unifiedApiRole": "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
-  },
-  "previewApiGateway": {
-    "id": "z3z8pdtgt5",
-    "baseUrl": "https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api"
-  },
-  "stepFunctions": {
-    "previewPipeline": "sf1-zappora-preview-pipeline-final",
-    "productionDeployment": "sf2-production-deployment",
-    "productionDeploymentArn": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
-  },
-    "dynamodb": {
-    "earlyAccessTable": "EarlyAccessSignups-dev",
-    "deploymentsTable": "zappora-deployments",
-    "onboardingTable": "zappora-onboarding",
-    "plansTable": "Plans",
-    "paymentsTable": "zappora-payments",
-    "projectsTable": "zappora-projects",
-    "tenantsTable": "zappora-tenants",
-    "tenantDataTable": "zappora-tenant-data"
-  },
-  "eventBridge": {
-    "sf2TriggerPipeName": "sf2-trigger-pipe",
-    "sf2TriggerLambdaName": "sf2-trigger",
-    "paymentsTableStream": "zappora-payments"
-  },
-  "cognito": {
-    "region": "us-east-1",
-    "userPoolId": "us-east-1_QV5rdAsN8",
-    "appClientId": "3g82kingkpkr5r3tiavl3ar6p6",
-    "domain": "https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com"
-  },
-  "amplify": {
-    "appId": "d20kfrefzf4l9a"
-  },
-  "tenantApiGateways": {
-    "launch": {
-      "name": "zappora-launch-tenant-api",
-      "id": "a98tu4d6c9",
-      "baseUrl": "https://a98tu4d6c9.execute-api.us-east-1.amazonaws.com/api/v1/apps",
-      "envVar": "LAUNCH_TENANT_API_BASE_URL",
-      "apiIdEnvVar": "LAUNCH_TENANT_API_ID"
-    },
-    "growth": {
-      "name": "zappora-growth-tenant-api",
-      "id": "unqwouw33f",
-      "baseUrl": "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps",
-      "envVar": "GROWTH_TENANT_API_BASE_URL",
-      "apiIdEnvVar": "GROWTH_TENANT_API_ID"
-    },
-    "scale": {
-      "name": "zappora-scale-tenant-api",
-      "id": "ftwpksh8dj",
-      "baseUrl": "https://ftwpksh8dj.execute-api.us-east-1.amazonaws.com/api/v1/apps",
-      "envVar": "SCALE_TENANT_API_BASE_URL",
-      "apiIdEnvVar": "SCALE_TENANT_API_ID"
-    }
-  },
-  "cloudFront": {
-    "distributionIds": ["E3QNG00FON1BAQ", "ER5V9LFDEN3K4"]
-  },
-  "route53": {
-    "hostedZoneId": "Z03371671AGZU0W8II65W"
-  },
-  "cors": {
-    "allowedOrigin": "https://zappora.co"
-  },
-  "razorpay": {
-    "keyId": "rzp_test_TJLXeQ9lhCbg0O"
-  },
-  "deviceFarm": {
-    "region": "us-west-2",
-    "testGridProjectArn": "arn:aws:devicefarm:us-west-2:386441242657:testgrid-project:a5318f37-e791-4b1d-9bb5-13905f709f12",
-    "mobileProjectArn": "arn:aws:devicefarm:us-west-2:386441242657:project:366731c9-6b5d-462e-9bfc-3a8e33d50f45",
-    "devicePoolArn": "arn:aws:devicefarm:us-west-2:386441242657:devicepool:366731c9-6b5d-462e-9bfc-3a8e33d50f45/e7a8595c-80e2-44d2-a5fc-42157e61a768",
-    "consoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects",
-    "testGridConsoleUrl": "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/desktop/projects"
-  }
+﻿{
+    "region":  "us-east-1",
+    "productionUrl":  "https://zappora.co",
+    "accountId":  "386441242657",
+    "apiGateway":  {
+                       "name":  "Razorpay-Webhook-API",
+                       "id":  "umb7hbo965",
+                       "type":  "HTTP",
+                       "baseUrl":  "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
+                       "stage":  "$default"
+                   },
+    "lambda":  {
+                   "unifiedApiFunction":  "Order-Creation-Lambda",
+                   "unifiedApiRole":  "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
+               },
+    "previewApiGateway":  {
+                              "id":  "z3z8pdtgt5",
+                              "baseUrl":  "https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api"
+                          },
+    "stepFunctions":  {
+                          "previewPipeline":  "sf1-zappora-preview-pipeline-final",
+                          "productionDeployment":  "sf2-production-deployment",
+                          "productionDeploymentArn":  "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+                      },
+    "dynamodb":  {
+                     "earlyAccessTable":  "EarlyAccessSignups-dev",
+                     "deploymentsTable":  "zappora-deployments",
+                     "onboardingTable":  "zappora-onboarding",
+                     "plansTable":  "Plans",
+                     "paymentsTable":  "zappora-payments",
+                     "projectsTable":  "zappora-projects",
+                     "tenantsTable":  "zappora-tenants",
+                     "tenantDataTable":  "zappora-tenant-data"
+                 },
+    "eventBridge":  {
+                        "sf2TriggerPipeName":  "sf2-trigger-pipe",
+                        "sf2TriggerLambdaName":  "sf2-trigger",
+                        "paymentsTableStream":  "zappora-payments"
+                    },
+    "cognito":  {
+                    "region":  "us-east-1",
+                    "userPoolId":  "us-east-1_QV5rdAsN8",
+                    "appClientId":  "3g82kingkpkr5r3tiavl3ar6p6",
+                    "domain":  "https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com"
+                },
+    "amplify":  {
+                    "appId":  "d20kfrefzf4l9a"
+                },
+    "tenantApiGateways":  {
+                              "launch":  {
+                                             "name":  "zappora-launch-tenant-api",
+                                             "id":  "a98tu4d6c9",
+                                             "baseUrl":  "https://a98tu4d6c9.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                             "envVar":  "LAUNCH_TENANT_API_BASE_URL",
+                                             "apiIdEnvVar":  "LAUNCH_TENANT_API_ID"
+                                         },
+                              "growth":  {
+                                             "name":  "zappora-growth-tenant-api",
+                                             "id":  "unqwouw33f",
+                                             "baseUrl":  "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                             "envVar":  "GROWTH_TENANT_API_BASE_URL",
+                                             "apiIdEnvVar":  "GROWTH_TENANT_API_ID"
+                                         },
+                              "scale":  {
+                                            "name":  "zappora-scale-tenant-api",
+                                            "id":  "ftwpksh8dj",
+                                            "baseUrl":  "https://ftwpksh8dj.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                            "envVar":  "SCALE_TENANT_API_BASE_URL",
+                                            "apiIdEnvVar":  "SCALE_TENANT_API_ID"
+                                        }
+                          },
+    "cloudFront":  {
+                       "distributionIds":  [
+                                               "E3QNG00FON1BAQ",
+                                               "ER5V9LFDEN3K4"
+                                           ]
+                   },
+    "route53":  {
+                    "hostedZoneId":  "Z03371671AGZU0W8II65W"
+                },
+    "cors":  {
+                 "allowedOrigin":  "https://zappora.co"
+             },
+    "razorpay":  {
+                     "keyId":  "rzp_test_TJLXeQ9lhCbg0O"
+                 },
+    "deviceFarm":  {
+                       "region":  "us-west-2",
+                       "testSpecArn":  "arn:aws:devicefarm:us-west-2::upload:416c946d-9e4d-5692-9ee6-0ab2a71b887a",
+                       "web":  {
+                                   "name":  "zappora-prod-web",
+                                   "testGridProjectArn":  "arn:aws:devicefarm:us-west-2:386441242657:testgrid-project:4092cb43-24af-447f-a1a4-56eab1bf3e7b",
+                                   "consoleUrl":  "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/desktop/projects"
+                               },
+                       "android":  {
+                                       "name":  "zappora-prod-android",
+                                       "projectArn":  "arn:aws:devicefarm:us-west-2:386441242657:project:2837b275-db2a-4946-9f04-0ed0bbca438e",
+                                       "devicePoolArn":  "arn:aws:devicefarm:us-west-2:386441242657:devicepool:2837b275-db2a-4946-9f04-0ed0bbca438e/9681f2c8-9de4-4cad-99b4-959018c55b03"
+                                   },
+                       "ios":  {
+                                   "name":  "zappora-prod-ios",
+                                   "projectArn":  "arn:aws:devicefarm:us-west-2:386441242657:project:f61a7f15-0be1-448f-b0bb-11364ae267da",
+                                   "devicePoolArn":  "arn:aws:devicefarm:us-west-2:386441242657:devicepool:f61a7f15-0be1-448f-b0bb-11364ae267da/4a02d47f-01e9-473f-a615-285b6124cb90"
+                               },
+                       "consoleUrl":  "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects",
+                       "testGridProjectArn":  "arn:aws:devicefarm:us-west-2:386441242657:testgrid-project:4092cb43-24af-447f-a1a4-56eab1bf3e7b",
+                       "mobileProjectArn":  "arn:aws:devicefarm:us-west-2:386441242657:project:2837b275-db2a-4946-9f04-0ed0bbca438e",
+                       "devicePoolArn":  "arn:aws:devicefarm:us-west-2:386441242657:devicepool:2837b275-db2a-4946-9f04-0ed0bbca438e/9681f2c8-9de4-4cad-99b4-959018c55b03"
+                   }
 }

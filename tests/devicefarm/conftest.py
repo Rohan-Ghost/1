@@ -18,8 +18,18 @@ def _create_testgrid_driver(browser: str, platform: str):
     client = boto3.client("devicefarm", region_name=os.environ.get("AWS_REGION", "us-west-2"))
     grid_url = client.create_test_grid_url(projectArn=project_arn, expiresInSeconds=900)["url"]
 
-    options = webdriver.ChromeOptions()
-    options.set_capability("browserName", browser)
+    browser_key = browser.lower().replace(" ", "")
+    if browser_key in ("microsoftedge", "edge"):
+        options = webdriver.EdgeOptions()
+        options.set_capability("browserName", "MicrosoftEdge")
+        options.set_capability("ms:edgeChromium", True)
+    elif browser_key == "firefox":
+        options = webdriver.FirefoxOptions()
+        options.set_capability("browserName", "firefox")
+    else:
+        options = webdriver.ChromeOptions()
+        options.set_capability("browserName", browser)
+
     options.set_capability("platformName", platform)
     options.set_capability("browserVersion", "latest")
     return webdriver.Remote(command_executor=grid_url, options=options)

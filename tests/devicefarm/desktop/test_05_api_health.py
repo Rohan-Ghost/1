@@ -28,6 +28,15 @@ class TestApiHealth:
         resp = get_response(url("/auth/callback.html"))
         assert resp.status_code == 200
 
+    def test_login_page_reachable(self):
+        resp = get_response(url("/login"))
+        assert resp.status_code == 200
+        assert "loginPanel" in resp.text or "Welcome Back" in resp.text
+
+    def test_signup_route_reachable(self):
+        resp = get_response(url("/signup"))
+        assert resp.status_code == 200
+
     def test_api_gateway_responds(self):
         resp = get_response(API_BASE, allow_redirects=True)
         # API root may return 404 for unmapped routes but gateway must be alive
