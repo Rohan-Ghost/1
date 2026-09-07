@@ -18,6 +18,10 @@ def build_client_runtime_config(
     """Runtime config safe to embed in public HTML — never includes tenant API keys."""
     project = project or {}
     branding = _branding_context(project, {**tenant_config, "appName": app_name})
+    key_id = os.environ.get("RAZORPAY_KEY_ID", "")
+    mode = os.environ.get("RAZORPAY_MODE", "test")
+    if mode != "live" and (not key_id or key_id.startswith("rzp_live_")):
+        key_id = "rzp_test_devmode"
     config: Dict[str, Any] = {
         "mode": "production",
         "tenantId": tenant_config.get("tenantId"),
@@ -34,7 +38,8 @@ def build_client_runtime_config(
         "authProvider": "cognito" if os.environ.get("COGNITO_USER_POOL_ID") else "local",
         "features": tenant_config.get("features", []),
         "brandColor": branding.get("brandColor") or "#7c3aed",
-        "razorpayKeyId": os.environ.get("RAZORPAY_KEY_ID", ""),
+        "razorpayKeyId": key_id,
+        "razorpayMode": mode,
         "platformApiBase": os.environ.get(
             "TENANT_API_BASE_URL",
             "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps",

@@ -8,7 +8,7 @@ import zipfile
 from io import BytesIO
 from typing import Any, Dict, List, Tuple
 
-from services.html_completeness import validate_production_html
+from sf2.feature_quality_gate import validate_tenant_features
 
 import boto3
 from botocore.exceptions import ClientError
@@ -194,6 +194,7 @@ def run_quality_gate(
     api_key: str,
     artifacts: Dict[str, Any],
     ir: Dict[str, Any],
+    tenant_config: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """
     Production quality gate — blocks go-live when critical checks fail.
@@ -229,6 +230,18 @@ def run_quality_gate(
         warnings.extend(auth_issues)
     warnings.extend(auth_warnings)
 
+    feature_issues, feature_warnings, feature_checks = validate_tenant_features(
+        api_url,
+        api_key,
+        ir=ir,
+        tenant_config=tenant_config,
+    )
+    if _strict_mode():
+        issues.extend(feature_issues)
+    else:
+        warnings.extend(feature_issues)
+    warnings.extend(feature_warnings)
+
     mobile_issues, mobile_warnings = validate_mobile_artifacts(artifacts)
     issues.extend(mobile_issues)
     warnings.extend(mobile_warnings)
@@ -247,6 +260,9 @@ def run_quality_gate(
             "htmlValid": len(html_issues) == 0,
             "apiHealthy": len(api_issues) == 0,
             "authWorking": len(auth_issues) == 0,
+            "featuresWorking": len(feature_issues) == 0,
+            "featureModules": feature_checks.get("modules", {}),
+            "providers": feature_checks.get("providers", {}),
             "mobileArtifacts": len(mobile_issues) == 0,
         },
     }

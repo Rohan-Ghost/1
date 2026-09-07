@@ -1,0 +1,10 @@
+{
+  "version": "1.0",
+  "displayName": "Zappora Platform Admin",
+  "allowedEmails": [
+    "payghanrohan@gmail.com",
+    "rohanpayghan@gmail.com",
+    "zappora.dev@gmail.com"
+  ],
+  "notes": "Add operator emails to allowedEmails. Override at runtime with ZAPPORA_ADMIN_EMAILS (comma-separated)."
+}

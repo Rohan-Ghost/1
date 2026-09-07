@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import os
 import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from tenant_runtime.repository import list_entities, put_entity
+from tenant_runtime.integrations import email_service, location_service, razorpay_client, whatsapp_service
+from tenant_runtime.repository import get_entity, list_entities, put_entity
 
-RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+logger = logging.getLogger(__name__)
 
 
 def _now_iso() -> str:
@@ -33,31 +36,36 @@ def create_payment_order(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]
     if amount <= 0:
         raise ValueError("amount is required in paise.")
     currency = body.get("currency", "INR")
-    order_id = f"order_{uuid.uuid4().hex[:16]}"
-    receipt = body.get("receipt") or f"rcpt_{tenant_id[:8]}_{secrets.token_hex(4)}"
+    notes = body.get("notes") or {}
+    if isinstance(notes, dict):
+        notes = {**notes, "tenantId": tenant_id}
+    receipt = body.get("receipt") or razorpay_client.build_receipt(tenant_id)
+
+    order = razorpay_client.create_order(
+        amount_paise=amount,
+        currency=currency,
+        receipt=receipt,
+        notes=notes,
+    )
+    order_id = order["orderId"]
     record = put_entity(
         tenant_id,
         "PAYMENT_ORDER",
         {
             "orderId": order_id,
-            "amount": amount,
+            "amount": order["amount"],
             "currency": currency,
             "receipt": receipt,
-            "status": "created",
+            "status": order.get("status", "created"),
             "provider": "razorpay",
             "customerEmail": body.get("customerEmail", ""),
             "customerPhone": body.get("customerPhone", ""),
-            "notes": body.get("notes", {}),
+            "notes": notes,
         },
         entity_id=order_id,
     )
     return {
-        "orderId": order_id,
-        "amount": amount,
-        "currency": currency,
-        "receipt": receipt,
-        "keyId": RAZORPAY_KEY_ID or "rzp_test_placeholder",
-        "status": "created",
+        **order,
         "createdAt": record.get("created_at"),
     }
 
@@ -68,7 +76,17 @@ def verify_payment(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     signature = body.get("signature") or body.get("razorpay_signature", "")
     if not order_id or not payment_id:
         raise ValueError("orderId and paymentId are required.")
-    verified = bool(signature) or os.environ.get("SF2_SKIP_PAYMENT_VERIFY", "").lower() == "true"
+
+    verified = razorpay_client.verify_checkout_signature(order_id, payment_id, signature or "")
+    if not verified and razorpay_client.is_test_mode() and str(order_id).startswith("order_test_"):
+        verified = True
+        payment_id = payment_id or f"pay_test_{secrets.token_hex(8)}"
+        signature = signature or f"test_sig_{secrets.token_hex(8)}"
+    if not verified and os.environ.get("SF2_SKIP_PAYMENT_VERIFY", "").lower() == "true":
+        verified = True
+    if not verified:
+        raise ValueError("Payment signature verification failed.")
+
     status = "captured" if verified else "failed"
     put_entity(
         tenant_id,
@@ -80,10 +98,55 @@ def verify_payment(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "verified": verified,
             "amount": body.get("amount"),
             "currency": body.get("currency", "INR"),
+            "provider": "razorpay",
         },
-        entity_id=payment_id or order_id,
+        entity_id=payment_id,
     )
+    existing_order = get_entity(tenant_id, f"PAYMENT_ORDER#{order_id}")
+    if existing_order:
+        put_entity(
+            tenant_id,
+            "PAYMENT_ORDER",
+            {**{k: v for k, v in existing_order.items() if k not in ("tenant_id", "entity_sk", "entity_type", "entity_id")}, "status": status},
+            entity_id=order_id,
+        )
     return {"orderId": order_id, "paymentId": payment_id, "status": status, "verified": verified}
+
+
+def handle_razorpay_webhook(tenant_id: str, raw_body: bytes, signature: str) -> Dict[str, Any]:
+    if not razorpay_client.verify_webhook_signature(raw_body, signature):
+        raise PermissionError("Invalid Razorpay webhook signature.")
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("Invalid webhook JSON.") from exc
+
+    event_type, payment = razorpay_client.parse_webhook_event(payload)
+    if event_type != "payment.captured":
+        return {"status": "ignored", "event": event_type}
+
+    order_id = payment.get("order_id") or ""
+    payment_id = payment.get("id") or ""
+    if not order_id or not payment_id:
+        raise ValueError("Webhook missing order_id or payment id.")
+
+    put_entity(
+        tenant_id,
+        "PAYMENT",
+        {
+            "orderId": order_id,
+            "paymentId": payment_id,
+            "status": "captured",
+            "verified": True,
+            "amount": payment.get("amount"),
+            "currency": payment.get("currency", "INR"),
+            "method": payment.get("method"),
+            "provider": "razorpay",
+            "source": "webhook",
+        },
+        entity_id=payment_id,
+    )
+    return {"status": "captured", "orderId": order_id, "paymentId": payment_id, "event": event_type}
 
 
 def list_payments(tenant_id: str) -> List[Dict[str, Any]]:
@@ -98,7 +161,9 @@ def send_email(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     message = body.get("body") or body.get("message") or ""
     if not to_addr:
         raise ValueError("to email is required.")
-    msg_id = f"msg_{uuid.uuid4().hex[:12]}"
+
+    result = email_service.send_email(to=to_addr, subject=subject, body_text=message)
+    msg_id = result.get("messageId") or f"msg_{uuid.uuid4().hex[:12]}"
     put_entity(
         tenant_id,
         "EMAIL",
@@ -107,34 +172,38 @@ def send_email(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "to": to_addr,
             "subject": subject,
             "body": message,
-            "status": "queued",
-            "provider": "ses",
+            "status": result.get("status", "sent"),
+            "provider": result.get("provider", "ses"),
         },
         entity_id=msg_id,
     )
-    return {"messageId": msg_id, "to": to_addr, "status": "queued", "queuedAt": _now_iso()}
+    return {**result, "queuedAt": _now_iso()}
 
 
 def send_whatsapp(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     phone = (body.get("to") or body.get("phone") or "").strip()
-    template = body.get("template") or body.get("message") or ""
+    message = body.get("template") or body.get("message") or ""
     if not phone:
         raise ValueError("phone is required.")
-    msg_id = f"wa_{uuid.uuid4().hex[:12]}"
+    if not message:
+        raise ValueError("message or template is required.")
+
+    result = whatsapp_service.send_text_message(to=phone, message=message)
+    msg_id = result.get("messageId") or f"wa_{uuid.uuid4().hex[:12]}"
     put_entity(
         tenant_id,
         "WHATSAPP",
         {
             "messageId": msg_id,
             "to": phone,
-            "template": template,
+            "template": message[:500],
             "params": body.get("params", {}),
-            "status": "queued",
-            "provider": "whatsapp_business",
+            "status": result.get("status", "sent"),
+            "provider": result.get("provider", "whatsapp_cloud_api"),
         },
         entity_id=msg_id,
     )
-    return {"messageId": msg_id, "to": phone, "status": "queued", "queuedAt": _now_iso()}
+    return {**result, "queuedAt": _now_iso()}
 
 
 def list_inventory(tenant_id: str) -> List[Dict[str, Any]]:
@@ -230,24 +299,25 @@ def geocode_location(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     address = body.get("address") or body.get("query") or ""
     if not address:
         raise ValueError("address is required.")
+
+    resolved = location_service.geocode_address(address)
     loc_id = f"loc_{uuid.uuid4().hex[:8]}"
     put_entity(
         tenant_id,
         "LOCATION",
         {
-            "address": address,
-            "lat": body.get("lat"),
-            "lng": body.get("lng"),
-            "label": body.get("label", address[:80]),
+            "address": resolved.get("address") or address,
+            "lat": resolved.get("lat"),
+            "lng": resolved.get("lng"),
+            "label": resolved.get("label", address[:80]),
+            "provider": resolved.get("provider", "amazon_location"),
+            "resolved": resolved.get("resolved", False),
         },
         entity_id=loc_id,
     )
     return {
         "locationId": loc_id,
-        "address": address,
-        "lat": body.get("lat"),
-        "lng": body.get("lng"),
-        "provider": "amazon_location",
+        **resolved,
         "resolvedAt": _now_iso(),
     }
 
@@ -303,3 +373,13 @@ def create_api_key(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         entity_id=key_id,
     )
     return {"id": key_id, "name": name, "apiKey": raw, "createdAt": _now_iso()}
+
+
+def provider_status() -> Dict[str, bool]:
+    """Report which integrations are configured (for quality gate)."""
+    return {
+        "razorpay": razorpay_client.is_configured(),
+        "email": email_service.is_configured(),
+        "whatsapp": whatsapp_service.is_configured(),
+        "maps": location_service.is_configured(),
+    }

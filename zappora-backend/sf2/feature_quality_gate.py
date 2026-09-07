@@ -1,0 +1,304 @@
+"""Per-feature production quality checks — tied to tenant plan entitlements."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any, Dict, List, Tuple
+
+from tenant_runtime.extended_api import provider_status
+from tenant_runtime.integrations import email_service, location_service, razorpay_client, whatsapp_service
+from tenant_runtime.plan_gate import tenant_allowed_modules
+
+
+def _strict_mode() -> bool:
+    return os.environ.get("SF2_QUALITY_GATE_STRICT", "false").lower() in ("1", "true", "yes")
+
+
+def _post_json(url: str, payload: Dict[str, Any], headers: Dict[str, str] | None = None) -> Tuple[int, Dict[str, Any]]:
+    import urllib.error
+    import urllib.request
+
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json", **(headers or {})},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            return resp.status, body
+    except urllib.error.HTTPError as exc:
+        try:
+            body = json.loads(exc.read().decode("utf-8"))
+        except Exception:
+            body = {"error": str(exc)}
+        return exc.code, body
+
+
+def _get_json(url: str, headers: Dict[str, str] | None = None) -> Tuple[int, Dict[str, Any]]:
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(url, method="GET", headers={"Accept": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            return resp.status, body
+    except urllib.error.HTTPError as exc:
+        try:
+            body = json.loads(exc.read().decode("utf-8"))
+        except Exception:
+            body = {"error": str(exc)}
+        return exc.code, body
+
+
+def _tenant_features(ir: Dict[str, Any], tenant_config: Dict[str, Any] | None = None) -> List[str]:
+    features = (
+        ir.get("features")
+        or (tenant_config or {}).get("features")
+        or []
+    )
+    return [str(f).lower() for f in features]
+
+
+def _module_enabled(tenant: Dict[str, Any], module: str) -> bool:
+    return module in tenant_allowed_modules(tenant)
+
+
+def validate_payments_feature(
+    api_url: str,
+    api_key: str,
+    *,
+    tenant: Dict[str, Any],
+) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "payments"):
+        return issues, warnings
+
+    if not razorpay_client.is_configured() and not razorpay_client.is_test_mode():
+        msg = "Payments feature enabled but Razorpay is not configured"
+        (issues if _strict_mode() else warnings).append(msg)
+        return issues, warnings
+
+    if razorpay_client.is_test_mode() and not razorpay_client.is_configured():
+        warnings.append("Razorpay test mode using mock orders (no rzp_test_ keys) — OK for dev")
+
+    base = api_url.rstrip("/")
+    status, body = _post_json(
+        f"{base}/payments",
+        {"amount": 100, "currency": "INR", "notes": {"qualityGate": "true"}},
+        headers={"X-Tenant-Api-Key": api_key} if api_key else {},
+    )
+    if status not in (200, 201):
+        issues.append(f"Payments order creation failed: HTTP {status} — {body.get('error', body)}")
+        return issues, warnings
+
+    order_id = body.get("orderId") or body.get("id") or ""
+    if not re.match(r"^order_(test_)?[A-Za-z0-9]+$", str(order_id)):
+        issues.append(f"Payments did not return a valid Razorpay order id (got {order_id!r})")
+    key_id = body.get("keyId") or ""
+    if key_id.startswith("rzp_live_"):
+        issues.append("Live Razorpay key detected — dev environment requires test mode only")
+    if body.get("mode") != "test" and razorpay_client.is_test_mode():
+        warnings.append("Expected payments mode=test in dev environment")
+
+    bad_status, bad_body = _post_json(
+        f"{base}/payments/verify",
+        {"orderId": order_id or "order_bad", "paymentId": "pay_bad", "signature": "invalid"},
+        headers={"X-Tenant-Api-Key": api_key} if api_key else {},
+    )
+    if bad_status == 200 and bad_body.get("verified"):
+        issues.append("Payments verify accepts invalid signatures")
+    elif bad_status not in (400, 401, 403):
+        warnings.append(f"Payments verify unexpected status for bad signature: HTTP {bad_status}")
+
+    return issues, warnings
+
+
+def validate_email_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "email"):
+        return issues, warnings
+    if not email_service.is_configured():
+        (issues if _strict_mode() else warnings).append("Email feature enabled but SES_FROM_EMAIL is not configured")
+        return issues, warnings
+
+    status, body = _post_json(
+        f"{api_url.rstrip('/')}/email",
+        {"to": "quality-gate@zappora.co", "subject": "SF2 quality gate", "body": "Provider smoke test"},
+        headers={"X-Tenant-Api-Key": api_key} if api_key else {},
+    )
+    if status not in (200, 202):
+        issues.append(f"Email send failed: HTTP {status} — {body.get('error', body)}")
+    elif body.get("status") not in ("sent", "queued"):
+        warnings.append(f"Email returned unexpected status: {body.get('status')}")
+    return issues, warnings
+
+
+def validate_whatsapp_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "whatsapp"):
+        return issues, warnings
+    if not whatsapp_service.is_configured():
+        (issues if _strict_mode() else warnings).append(
+            "WhatsApp feature enabled but WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID not configured"
+        )
+        return issues, warnings
+    warnings.append("WhatsApp provider configured — live send skipped in quality gate (use sandbox number in CI)")
+    return issues, warnings
+
+
+def validate_maps_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "maps"):
+        return issues, warnings
+    if not location_service.is_configured():
+        (issues if _strict_mode() else warnings).append(
+            "Maps feature enabled but AMAZON_LOCATION_PLACE_INDEX is not configured"
+        )
+        return issues, warnings
+
+    status, body = _post_json(
+        f"{api_url.rstrip('/')}/maps",
+        {"address": "Indiranagar, Bengaluru, India"},
+        headers={"X-Tenant-Api-Key": api_key} if api_key else {},
+    )
+    if status != 200:
+        issues.append(f"Maps geocode failed: HTTP {status} — {body.get('error', body)}")
+    elif not body.get("resolved") and body.get("lat") is None:
+        warnings.append("Maps geocode returned no coordinates for test address")
+    return issues, warnings
+
+
+def validate_crm_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "crm"):
+        return issues, warnings
+
+    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    create_status, create_body = _post_json(
+        f"{api_url.rstrip('/')}/crm/leads",
+        {"name": "Quality Gate Lead", "email": "lead@quality.test", "phone": "+919999999999"},
+        headers=headers,
+    )
+    if create_status not in (200, 201):
+        issues.append(f"CRM lead create failed: HTTP {create_status}")
+        return issues, warnings
+
+    list_status, list_body = _get_json(f"{api_url.rstrip('/')}/crm/leads", headers=headers)
+    if list_status != 200:
+        issues.append(f"CRM lead list failed: HTTP {list_status}")
+    elif not list_body.get("leads"):
+        warnings.append("CRM list returned empty leads after create")
+    return issues, warnings
+
+
+def validate_inventory_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "inventory"):
+        return issues, warnings
+    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    status, body = _post_json(
+        f"{api_url.rstrip('/')}/inventory",
+        {"sku": "qg-sku", "name": "Quality Gate Item", "quantity": 5},
+        headers=headers,
+    )
+    if status not in (200, 201):
+        issues.append(f"Inventory upsert failed: HTTP {status}")
+        return issues, warnings
+    list_status, list_body = _get_json(f"{api_url.rstrip('/')}/inventory", headers=headers)
+    if list_status != 200 or not list_body.get("inventory"):
+        issues.append("Inventory list empty after upsert")
+    return issues, warnings
+
+
+def validate_push_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "push"):
+        return issues, warnings
+    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    status, body = _post_json(
+        f"{api_url.rstrip('/')}/push/register",
+        {"deviceToken": "qg-device-token", "platform": "android"},
+        headers=headers,
+    )
+    if status not in (200, 201):
+        issues.append(f"Push device register failed: HTTP {status} — {body.get('error', body)}")
+    return issues, warnings
+
+
+def validate_booking_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "booking"):
+        return issues, warnings
+
+    base = api_url.rstrip("/")
+    svc_status, svc_body = _get_json(f"{base}/services")
+    if svc_status != 200:
+        issues.append(f"Booking prerequisite /services failed: HTTP {svc_status}")
+        return issues, warnings
+    if not svc_body.get("services"):
+        warnings.append("Booking enabled but no services seeded")
+
+    book_status, book_body = _post_json(
+        f"{base}/bookings",
+        {"serviceName": "Quality Gate Service", "customer": "Gate Test", "amount": 100, "status": "pending"},
+    )
+    if book_status not in (200, 201):
+        issues.append(f"Public booking create failed: HTTP {book_status} — {book_body.get('error', book_body)}")
+    return issues, warnings
+
+
+def validate_tenant_features(
+    api_url: str,
+    api_key: str,
+    *,
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[List[str], List[str], Dict[str, Any]]:
+    """Run smoke tests for every entitled tenant feature."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    features = _tenant_features(ir, tenant_config)
+
+    tenant: Dict[str, Any] = {
+        "features": features,
+        "api_modules": ir.get("apiModules") or (tenant_config or {}).get("apiModules") or [],
+        "modules": (tenant_config or {}).get("modules") or {},
+        "plan_id": ir.get("planId") or (tenant_config or {}).get("planId") or "launch",
+    }
+
+    checks: Dict[str, Any] = {"providers": provider_status(), "features": features, "modules": {}}
+
+    validators = [
+        ("payments", validate_payments_feature),
+        ("email", validate_email_feature),
+        ("whatsapp", validate_whatsapp_feature),
+        ("maps", validate_maps_feature),
+        ("crm", validate_crm_feature),
+        ("booking", validate_booking_feature),
+        ("inventory", validate_inventory_feature),
+        ("push", validate_push_feature),
+    ]
+    for name, validator in validators:
+        if name not in features and not _module_enabled(tenant, name):
+            checks["modules"][name] = "skipped"
+            continue
+        feat_issues, feat_warnings = validator(api_url, api_key, tenant=tenant)
+        checks["modules"][name] = "passed" if not feat_issues else "failed"
+        issues.extend(feat_issues)
+        warnings.extend(feat_warnings)
+
+    return issues, warnings, checks

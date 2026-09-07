@@ -19,6 +19,11 @@ class TestPlanArchitecture(unittest.TestCase):
         arch = get_plan_architecture("launch")
         self.assertEqual(arch["tier"], "launch")
         self.assertIn("auth", arch["features"])
+        self.assertIn("payments", arch["features"])
+        self.assertIn("booking", arch["features"])
+        self.assertIn("whatsapp", arch["features"])
+        self.assertIn("maps", arch["features"])
+        self.assertIn("analytics", arch["features"])
         self.assertNotIn("inventory", arch["features"])
 
     def test_scale_features(self):
@@ -55,6 +60,15 @@ class TestPlanGate(unittest.TestCase):
             "plan_id": "growth",
             "features": ["payments", "booking"],
             "modules": {"payments": True, "booking": True},
+        }
+        allowed, _ = check_route_access(tenant, "payments")
+        self.assertTrue(allowed)
+
+    def test_launch_allows_payments_when_entitled(self):
+        tenant = {
+            "plan_id": "launch",
+            "features": ["payments", "booking", "whatsapp", "maps", "analytics"],
+            "modules": {"payments": True, "booking": True, "whatsapp": True, "maps": True, "analytics": True},
         }
         allowed, _ = check_route_access(tenant, "payments")
         self.assertTrue(allowed)

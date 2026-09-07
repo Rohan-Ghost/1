@@ -35,14 +35,24 @@
                                  "features":  [
                                                   "auth",
                                                   "analytics",
-                                                  "email"
+                                                  "email",
+                                                  "payments",
+                                                  "booking",
+                                                  "crm",
+                                                  "whatsapp",
+                                                  "maps"
                                               ],
                                  "apiModules":  [
                                                     "core",
                                                     "auth",
                                                     "analytics",
                                                     "email",
-                                                    "services"
+                                                    "services",
+                                                    "payments",
+                                                    "booking",
+                                                    "crm",
+                                                    "whatsapp",
+                                                    "maps"
                                                 ],
                                  "mobile":  {
                                                 "codebuildProject":  "zappora-mobile-apk-build",

@@ -29,8 +29,12 @@ Every app that completes the **SF2 production Step Function** must ship with **w
 
 6. **Quality gate** — Before marking deploy passed, smoke-test signin + protected route access when `SF2_QUALITY_GATE_STRICT=true`.
 
-## When changing auth or runtime
+## Payments & entitled features (every production app)
 
-- Update seeds, Cognito provisioner, domain packs, and RBAC together.
-- Re-upload runtime assets to CloudFront (`scripts/deploy-tenant-runtime.ps1`).
-- Redeploy SF2 Lambda after backend auth changes.
+1. **Razorpay** — Real Orders API via `tenant_runtime/integrations/razorpay_client.py`. Tenant webhook: `POST {apiUrl}/webhooks/razorpay` with `X-Razorpay-Signature`. Checkout verify uses HMAC — never skip in strict mode.
+
+2. **Feature activation** — SES (`SES_FROM_EMAIL`), WhatsApp Cloud API (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`), Amazon Location (`AMAZON_LOCATION_PLACE_INDEX`). Stub/queue-only paths are not production-grade.
+
+3. **Quality gate** — `sf2/feature_quality_gate.py` runs smoke tests for every feature in `tenant.features[]` / plan modules before go-live. Set `SF2_QUALITY_GATE_STRICT=true` to block deploy on failure.
+
+Required Lambda env for Growth/Scale payments: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.

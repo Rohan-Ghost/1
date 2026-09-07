@@ -251,13 +251,16 @@
 
     async refreshCache() {
       const config = readConfig();
-      const [services, bookings, customers, analytics] = await Promise.all([
+      const session = getSession();
+      const isAdmin = session.user?.role === 'admin' || session.user?.role === 'owner';
+      const [services, bookings, customers, analytics, branding] = await Promise.all([
         this.getServices().catch(() => []),
         this.getBookings().catch(() => []),
         this.getCustomers().catch(() => []),
         this.getAnalytics().catch(() => ({})),
+        isAdmin ? this.getBranding().catch(() => ({})) : Promise.resolve({}),
       ]);
-      this._cache = { services, bookings, customers, analytics };
+      this._cache = { services, bookings, customers, analytics, branding };
       this.bindLiveData();
       emit('data.refresh', { services, bookings, analytics });
       return this._cache;
@@ -265,7 +268,7 @@
 
     loadState() {
       const config = readConfig();
-      const cache = this._cache || { services: [], bookings: [], customers: [], analytics: {} };
+      const cache = this._cache || { services: [], bookings: [], customers: [], analytics: {}, branding: {} };
       return {
         business: {
           name: config.appName || 'Business',
@@ -277,6 +280,7 @@
         bookings: cache.bookings,
         customers: cache.customers,
         analytics: cache.analytics,
+        branding: cache.branding,
         subscription: { status: 'active', planId: config.planId || 'launch' },
       };
     },
@@ -333,29 +337,35 @@
       });
     },
 
-    async checkoutPlan(planId, plan) {
-      const config = readConfig();
-      const amountPaise = (plan?.price || 999) * 100;
-      const order = await this.createPaymentOrder(amountPaise, { planId, planName: plan?.name });
+    isTestCheckout(config, order) {
+      const mode = (config.razorpayMode || order?.mode || 'test').toLowerCase();
+      const keyId = order?.keyId || config.razorpayKeyId || '';
+      return mode === 'test' || order?.mock === true || !keyId || String(keyId).includes('devmode') || String(keyId).includes('placeholder');
+    },
+
+    async completeTestPayment(order, amountPaise, meta) {
+      const paymentId = `pay_test_${Date.now()}`;
+      const signature = `test_sig_${order.orderId}_${paymentId}`;
+      return this.verifyPayment({
+        orderId: order.orderId,
+        paymentId,
+        signature,
+        amount: amountPaise,
+        notes: meta || {},
+        mode: 'test',
+      });
+    },
+
+    openRazorpayCheckout(order, amountPaise, meta, config) {
       const keyId = order.keyId || config.razorpayKeyId;
-      if (!keyId || keyId.includes('placeholder')) {
-        const booking = await this.createBooking({
-          serviceName: `${plan?.name || planId} Membership`,
-          customer: getSession().user?.name || 'Member',
-          amount: plan?.price || 999,
-          status: 'confirmed',
-          notes: `Plan: ${planId}`,
-        });
-        emit('payment.success', { planId, mode: 'offline', booking });
-        return { status: 'confirmed', booking };
-      }
       return new Promise((resolve, reject) => {
+        const session = getSession();
         const options = {
           key: keyId,
           amount: order.amount || amountPaise,
           currency: order.currency || 'INR',
           name: config.appName || 'Zappora',
-          description: `${plan?.name || planId} plan`,
+          description: meta?.description || meta?.planName || 'Payment',
           order_id: order.orderId,
           handler: async (response) => {
             try {
@@ -365,27 +375,88 @@
                 signature: response.razorpay_signature,
                 amount: amountPaise,
               });
-              emit('payment.success', { planId, verified });
               resolve(verified);
             } catch (err) {
               reject(err);
             }
           },
           prefill: {
-            email: getSession().user?.email || '',
-            name: getSession().user?.name || '',
+            email: session.user?.email || meta?.email || '',
+            name: session.user?.name || meta?.name || '',
+            contact: meta?.phone || meta?.contact || '',
           },
           theme: { color: config.brandColor || '#7c3aed' },
         };
+        const open = () => new global.Razorpay(options).open();
         if (!global.Razorpay) {
           const script = document.createElement('script');
           script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-          script.onload = () => new global.Razorpay(options).open();
+          script.onload = open;
           script.onerror = () => reject(new Error('Could not load Razorpay checkout.'));
           document.head.appendChild(script);
         } else {
-          new global.Razorpay(options).open();
+          open();
         }
+      });
+    },
+
+    async checkoutAmount(amountPaise, meta) {
+      const config = readConfig();
+      const order = await this.createPaymentOrder(amountPaise, meta || {});
+      if (this.isTestCheckout(config, order)) {
+        const verified = await this.completeTestPayment(order, amountPaise, meta);
+        emit('payment.success', { ...(meta || {}), mode: 'test', verified });
+        return { status: 'confirmed', mode: 'test', verified };
+      }
+      const verified = await this.openRazorpayCheckout(order, amountPaise, meta, config);
+      emit('payment.success', { ...(meta || {}), verified });
+      return verified;
+    },
+
+    async checkoutPlan(planId, plan) {
+      const amountPaise = (plan?.price || 999) * 100;
+      return this.checkoutAmount(amountPaise, {
+        planId,
+        planName: plan?.name,
+        description: `${plan?.name || planId} plan`,
+      });
+    },
+
+    async getProfile() {
+      const data = await request(readConfig(), '/profile', { method: 'GET' });
+      return data.profile || data;
+    },
+
+    async updateProfile(payload) {
+      const data = await request(readConfig(), '/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      const profile = data.profile || data;
+      const session = getSession();
+      if (session.authenticated && profile) {
+        saveSession(
+          {
+            ...session.user,
+            name: profile.name || session.user.name,
+            phone: profile.phone || session.user.phone,
+            avatarUrl: profile.avatarUrl || session.user.avatarUrl,
+          },
+          session.token,
+          28800,
+        );
+      }
+      return profile;
+    },
+
+    async getBranding() {
+      return request(readConfig(), '/branding', { method: 'GET' });
+    },
+
+    async updateBranding(payload) {
+      return request(readConfig(), '/branding', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
       });
     },
 

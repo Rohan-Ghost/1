@@ -61,14 +61,14 @@
 
   function resolveCheckoutPlan() {
     const params = getPageParams();
+    const explicitPlanId = params.get('plan');
+    if (!explicitPlanId) {
+      return { plan: null, platform: params.get('platform') || 'all' };
+    }
     const billing = window.ZapporaBilling?.getSelectedPlan?.();
-    const planId = params.get('plan')
-      || billing?.planId
-      || billing?.catalogPlanId
-      || 'scale_monthly';
     const platform = params.get('platform') || billing?.platform || 'all';
     return {
-      plan: window.ZapporaPricingAPI?.getPlanById?.(planId),
+      plan: window.ZapporaPricingAPI?.getPlanById?.(explicitPlanId),
       platform,
     };
   }
@@ -125,8 +125,8 @@
     const { plan, platform } = resolveCheckoutPlan();
 
     const tryOpenOnboarding = () => {
-      if (!window.ZapporaOnboarding || !plan) return false;
-      window.ZapporaOnboarding.open(plan, platform);
+      if (!window.ZapporaOnboarding) return false;
+      window.ZapporaOnboarding.open(plan || null, platform);
       return true;
     };
 

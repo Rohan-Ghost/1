@@ -777,7 +777,8 @@
     }
 
     try { sessionStorage.removeItem('zappora_onboarding_runtime'); } catch { /* ignore */ }
-    persistBillingFromPreview(runtimeState);
+    try { sessionStorage.removeItem('zappora_billing'); } catch { /* ignore */ }
+    global.ZapporaBilling?.clear?.();
 
     const deploymentContext = {
       previewUrl,

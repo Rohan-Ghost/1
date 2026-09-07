@@ -136,6 +136,7 @@ def get_config(tenant_id: str) -> Dict[str, Any]:
         "features": tenant.get("features", []),
         "modules": tenant.get("modules", {}),
         "apiUrl": tenant.get("api_url"),
+        "paymentsWebhookUrl": f"{tenant.get('api_url', '').rstrip('/')}/webhooks/razorpay",
         "status": tenant.get("status"),
     }
 
@@ -268,15 +269,133 @@ def analytics_summary(tenant_id: str) -> Dict[str, Any]:
     bookings = list_entities(tenant_id, "BOOKING", limit=500)
     services = list_entities(tenant_id, "SERVICE", limit=100)
     customers = list_entities(tenant_id, "CUSTOMER", limit=500)
-    revenue = sum(int(b.get("amount") or 0) for b in bookings if b.get("status") != "cancelled")
+    active_bookings = [b for b in bookings if b.get("status") != "cancelled"]
+    revenue = sum(int(b.get("amount") or 0) for b in active_bookings)
+    booking_count = len(active_bookings)
+    customer_count = len(customers)
     return {
-        "bookings": len(bookings),
+        "bookings": booking_count,
         "services": len(services),
-        "customers": len(customers),
+        "customers": customer_count,
         "revenue": revenue,
+        "avgBookingValue": round(revenue / booking_count) if booking_count else 0,
+        "conversionRate": round(min(100.0, (booking_count / max(customer_count, 1)) * 100), 1),
+        "pendingBookings": len([b for b in bookings if b.get("status") == "pending"]),
         "currency": "INR",
+        "biEnabled": True,
         "updatedAt": _now_iso(),
     }
+
+
+def _caller_profile(tenant_id: str, headers: Dict[str, str]) -> Dict[str, Any]:
+    auth = headers.get("authorization") or headers.get("Authorization", "")
+    email = ""
+    user_id = ""
+    role = "customer"
+    name = ""
+    if auth.startswith("Bearer "):
+        token = auth[7:].strip()
+        if token.startswith("local_"):
+            session = _find_local_session(tenant_id, token)
+            if session:
+                email = (session.get("email") or "").lower()
+                user_id = session.get("userId") or ""
+                role = session.get("role") or role
+        elif COGNITO_POOL_ID:
+            role = _cognito_role_from_token(token, tenant_id) or role
+            try:
+                client = boto3.client("cognito-idp")
+                response = client.get_user(AccessToken=token)
+                attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
+                email = (attrs.get("email") or "").lower()
+                name = attrs.get("name") or ""
+            except ClientError:
+                pass
+    if user_id:
+        user = get_entity(tenant_id, f"USER#{user_id}")
+        if user:
+            return {
+                "id": user.get("entity_id"),
+                "email": user.get("email") or email,
+                "name": user.get("name") or name or email.split("@")[0],
+                "phone": user.get("phone", ""),
+                "avatarUrl": user.get("avatarUrl", ""),
+                "role": user.get("role") or role,
+                "source": "user",
+            }
+    if email:
+        overlay = get_entity(tenant_id, f"PROFILE#{email.replace('@', '_at_')}")
+        if overlay:
+            return {
+                "id": overlay.get("entity_id"),
+                "email": email,
+                "name": overlay.get("name") or name or email.split("@")[0],
+                "phone": overlay.get("phone", ""),
+                "avatarUrl": overlay.get("avatarUrl", ""),
+                "role": role,
+                "source": "profile",
+            }
+        return {
+            "id": email,
+            "email": email,
+            "name": name or email.split("@")[0],
+            "phone": "",
+            "avatarUrl": "",
+            "role": role,
+            "source": "session",
+        }
+    raise ValueError("Could not resolve signed-in user.")
+
+
+def get_profile(tenant_id: str, headers: Dict[str, str]) -> Dict[str, Any]:
+    profile = _caller_profile(tenant_id, headers)
+    return {"profile": profile}
+
+
+def update_profile(tenant_id: str, body: Dict[str, Any], headers: Dict[str, str]) -> Dict[str, Any]:
+    current = _caller_profile(tenant_id, headers)
+    updates: Dict[str, Any] = {}
+    for field in ("name", "phone", "avatarUrl"):
+        if field in body:
+            updates[field] = body[field]
+    if not updates:
+        raise ValueError("No profile fields to update.")
+
+    if current.get("source") == "user" and current.get("id"):
+        user = get_entity(tenant_id, f"USER#{current['id']}")
+        if user:
+            item = put_entity(
+                tenant_id,
+                "USER",
+                {
+                    "email": user.get("email") or current.get("email"),
+                    "name": updates.get("name", user.get("name")),
+                    "phone": updates.get("phone", user.get("phone", "")),
+                    "avatarUrl": updates.get("avatarUrl", user.get("avatarUrl", "")),
+                    "role": user.get("role") or current.get("role"),
+                    "passwordHash": user.get("passwordHash", ""),
+                },
+                entity_id=current["id"],
+            )
+            return {"profile": _public_entity(item), "updated": True}
+
+    email = (current.get("email") or body.get("email") or "").lower()
+    if not email:
+        raise ValueError("email is required to update profile.")
+    profile_id = email.replace("@", "_at_")
+    item = put_entity(
+        tenant_id,
+        "PROFILE",
+        {
+            "email": email,
+            "name": updates.get("name", current.get("name")),
+            "phone": updates.get("phone", current.get("phone", "")),
+            "avatarUrl": updates.get("avatarUrl", current.get("avatarUrl", "")),
+            "role": current.get("role", "customer"),
+        },
+        entity_id=profile_id,
+    )
+    return {"profile": _public_entity(item), "updated": True}
 
 
 def _hash_password(password: str) -> str:
@@ -403,6 +522,7 @@ def dispatch_tenant_request(
     body: Dict[str, Any],
     headers: Dict[str, str],
     query: Optional[Dict[str, str]] = None,
+    raw_body: bytes = b"",
 ) -> Tuple[int, Dict[str, Any]]:
     path = sub_path.strip("/")
     segments = [s for s in path.split("/") if s]
@@ -417,7 +537,14 @@ def dispatch_tenant_request(
     public_read = segments and segments[0] in ("config", "services", "stylists", "slots", "health") and method == "GET"
     public_booking = segments and segments[0] == "bookings" and method == "POST"
     public_auth = segments and segments[0] == "auth" and len(segments) > 1 and segments[1] in ("signup", "signin") and method == "POST"
-    if not public_read and not public_booking and not public_auth:
+    public_webhook = (
+        segments
+        and segments[0] == "webhooks"
+        and len(segments) > 1
+        and segments[1] == "razorpay"
+        and method == "POST"
+    )
+    if not public_read and not public_booking and not public_auth and not public_webhook:
         tenant, error, caller_role = _validate_tenant_access(tenant_id, headers)
         if error:
             return 401, {"error": error}
@@ -464,6 +591,11 @@ def dispatch_tenant_request(
                 return 201, create_customer(tenant_id, body)
         if resource == "analytics" and len(segments) > 1 and segments[1] == "summary" and method == "GET":
             return 200, analytics_summary(tenant_id)
+        if resource == "profile":
+            if method == "GET":
+                return 200, get_profile(tenant_id, headers)
+            if method in ("PUT", "PATCH", "POST"):
+                return 200, update_profile(tenant_id, body, headers)
         if resource == "auth" and len(segments) > 1:
             if segments[1] == "signup" and method == "POST":
                 return 201, signup(tenant_id, body)
@@ -476,6 +608,13 @@ def dispatch_tenant_request(
                 return 200, extended_api.verify_payment(tenant_id, body)
             if method == "POST":
                 return 201, extended_api.create_payment_order(tenant_id, body)
+        if resource == "webhooks" and len(segments) > 1 and segments[1] == "razorpay" and method == "POST":
+            signature = headers.get("x-razorpay-signature") or headers.get("X-Razorpay-Signature", "")
+            try:
+                result = extended_api.handle_razorpay_webhook(tenant_id, raw_body or b"", signature)
+                return 200, result
+            except PermissionError as exc:
+                return 401, {"error": str(exc)}
         if resource == "email" and method == "POST":
             return 202, extended_api.send_email(tenant_id, body)
         if resource == "whatsapp" and method == "POST":

@@ -396,6 +396,7 @@ def run_pipeline(
         api_key=tenant_config.get("apiKey", ""),
         artifacts=mobile_artifacts,
         ir=ir,
+        tenant_config=tenant_config,
     )
     if not quality_gate["passed"]:
         emit("ProductionQualityGate", quality_gate)

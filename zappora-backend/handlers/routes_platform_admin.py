@@ -1,0 +1,33 @@
+"""Zappora platform admin routes — allowlisted operators only."""
+
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from router import register, response
+from services.platform_admin import assert_platform_admin, get_platform_bi_summary
+
+
+def _handle_admin_me(event: Dict[str, Any], context) -> Dict[str, Any]:
+    try:
+        admin = assert_platform_admin(event)
+        return response(200, {"admin": admin, "authorized": True})
+    except PermissionError as exc:
+        return response(403, {"authorized": False, "error": str(exc)})
+
+
+def _handle_admin_bi(event: Dict[str, Any], context) -> Dict[str, Any]:
+    try:
+        admin = assert_platform_admin(event)
+        summary = get_platform_bi_summary()
+        return response(200, {"admin": admin, "summary": summary})
+    except PermissionError as exc:
+        return response(403, {"authorized": False, "error": str(exc)})
+
+
+def register_platform_admin_routes() -> None:
+    register("GET", "/api/v1/platform/admin/me", _handle_admin_me)
+    register("GET", "/api/v1/platform/admin/bi/summary", _handle_admin_bi)
+
+
+PLATFORM_ADMIN_PREFIXES = ["/api/v1/platform/admin"]

@@ -245,24 +245,75 @@
 
     renderPayments() {
       const plans = this.runtime.listPlans();
-      return `<section class="app-shell__page"><div class="app-shell__plans-grid">
+      const testMode = (this.runtime.getConfig().razorpayMode || 'test') === 'test';
+      const badge = testMode ? '<p class="app-shell__test-badge">Razorpay test mode — no real charges</p>' : '';
+      return `<section class="app-shell__page">${badge}<div class="app-shell__plans-grid">
         ${plans.map((p) => `<article class="app-shell__plan-card${p.popular ? ' is-popular' : ''}"><h3>${escapeHtml(p.name)}</h3><p class="app-shell__plan-price">${formatCurrency(p.price)}/mo</p>
-          <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="checkout-plan" data-plan-id="${p.id}">Subscribe via Razorpay</button></article>`).join('')}
+          <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="checkout-plan" data-plan-id="${p.id}">${testMode ? 'Subscribe (test)' : 'Subscribe via Razorpay'}</button></article>`).join('')}
       </div></section>`;
     }
 
     renderAnalytics() {
       const a = this.state.analytics || {};
-      return `<section class="app-shell__page"><div class="app-shell__kpi-grid">
-        <article class="app-shell__kpi"><span>Total bookings</span><strong>${a.bookings || 0}</strong></article>
-        <article class="app-shell__kpi"><span>Members</span><strong>${a.customers || 0}</strong></article>
-        <article class="app-shell__kpi"><span>Revenue</span><strong>${formatCurrency(a.revenue)}</strong></article>
-      </div></section>`;
+      const bookings = this.runtime.listBookings();
+      const recent = bookings.slice(0, 8);
+      return `<section class="app-shell__page">
+        <div class="app-shell__panel"><h3>Business intelligence</h3><p>Admin analytics dashboard — bookings, revenue, and conversion metrics.</p></div>
+        <div class="app-shell__kpi-grid">
+          <article class="app-shell__kpi"><span>Total bookings</span><strong>${a.bookings || 0}</strong></article>
+          <article class="app-shell__kpi"><span>Members / customers</span><strong>${a.customers || 0}</strong></article>
+          <article class="app-shell__kpi"><span>Revenue (INR)</span><strong>${formatCurrency(a.revenue)}</strong></article>
+          <article class="app-shell__kpi"><span>Avg booking value</span><strong>${formatCurrency(a.avgBookingValue || 0)}</strong></article>
+          <article class="app-shell__kpi"><span>Conversion rate</span><strong>${a.conversionRate || 0}%</strong></article>
+          <article class="app-shell__kpi"><span>Pending bookings</span><strong>${a.pendingBookings || 0}</strong></article>
+        </div>
+        <div class="app-shell__panel">
+          <h3>Recent activity</h3>
+          <table class="app-shell__table"><thead><tr><th>Customer</th><th>Service</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+          ${recent.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatCurrency(b.amount)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || '<tr><td colspan="4">No bookings yet.</td></tr>'}
+          </tbody></table>
+        </div>
+      </section>`;
     }
 
     renderSettings() {
-      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Business settings</h3>
-        <ul class="app-shell__feature-list"><li>Gym profile & branding</li><li>Membership plans & pricing</li><li>Payment gateway (Razorpay)</li><li>WhatsApp reminders</li><li>Staff roles & permissions</li></ul></div></section>`;
+      const session = this.runtime.getSession();
+      const role = session.user?.role || 'customer';
+      const config = this.runtime.getConfig();
+      const theme = this.runtime.getTheme();
+      const isAdmin = role === 'admin' || role === 'owner';
+      const branding = this.state.branding || {};
+      return `<section class="app-shell__page">
+        <div class="app-shell__panel"><h3>Account settings</h3>
+          <form data-form="account-settings" class="app-shell__form-grid">
+            <label>Display theme
+              <select name="theme">
+                <option value="dark"${theme === 'dark' ? ' selected' : ''}>Dark</option>
+                <option value="light"${theme === 'light' ? ' selected' : ''}>Light</option>
+              </select>
+            </label>
+            <button type="submit" class="app-shell__btn app-shell__btn--primary">Save preferences</button>
+          </form>
+          <p class="app-shell__muted">Tip: use the 🌓 button in the top bar for quick theme toggle.</p>
+        </div>
+        ${isAdmin ? `<div class="app-shell__panel"><h3>Business branding (admin)</h3>
+          <form data-form="branding-settings" class="app-shell__form-grid">
+            <label>App display name<input name="appName" value="${escapeHtml(branding.appName || config.appName || '')}" /></label>
+            <label>Logo URL<input name="logoUrl" value="${escapeHtml(branding.logoUrl || '')}" placeholder="https://..." /></label>
+            <label>Primary brand color<input name="primaryColor" type="color" value="${escapeHtml(branding.primaryColor || config.brandColor || '#7c3aed')}" /></label>
+            <label>Custom domain<input name="customDomain" value="${escapeHtml(branding.customDomain || '')}" placeholder="yourbrand.com" /></label>
+            <button type="submit" class="app-shell__btn app-shell__btn--primary">Save branding</button>
+          </form>
+        </div>` : ''}
+        <div class="app-shell__panel"><h3>Integrations</h3>
+          <ul class="app-shell__feature-list">
+            <li>Payments — ${(config.razorpayMode || 'test') === 'test' ? 'Razorpay test mode (no live charges)' : 'Razorpay live'}</li>
+            <li>WhatsApp reminders — ${(config.features || []).includes('whatsapp') ? 'Enabled' : 'Not enabled'}</li>
+            <li>Maps / location — ${(config.features || []).includes('maps') ? 'Enabled' : 'Not enabled'}</li>
+            <li>Email (SES) — ${(config.features || []).includes('email') ? 'Enabled' : 'Not enabled'}</li>
+          </ul>
+        </div>
+      </section>`;
     }
 
     renderWorkouts(role) {
@@ -285,8 +336,18 @@
 
     renderProfile() {
       const user = this.runtime.getSession().user || {};
+      const avatar = user.avatarUrl || '';
       return `<section class="app-shell__page"><div class="app-shell__panel"><h3>My profile</h3>
-        <p><strong>Name:</strong> ${escapeHtml(user.name)}</p><p><strong>Email:</strong> ${escapeHtml(user.email)}</p><p><strong>Role:</strong> ${escapeHtml(user.role)}</p></div></section>`;
+        <form data-form="profile-edit" class="app-shell__form-grid">
+          <label>Profile photo URL<input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." /></label>
+          ${avatar ? `<img src="${escapeHtml(avatar)}" alt="Profile" class="app-shell__avatar-preview" />` : ''}
+          <label>Full name<input name="name" required value="${escapeHtml(user.name || '')}" /></label>
+          <label>Email<input type="email" value="${escapeHtml(user.email || '')}" disabled /></label>
+          <label>Phone<input name="phone" type="tel" value="${escapeHtml(user.phone || '')}" placeholder="+91" /></label>
+          <label>Role<input value="${escapeHtml(user.role || '')}" disabled /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Save profile</button>
+        </form>
+      </div></section>`;
     }
 
     renderWizard() {
@@ -310,14 +371,15 @@
           </div>`;
       } else {
         const deposit = Math.max(99, Math.round((this.wizardDraft.price || 0) * 0.2));
+        const testMode = (this.runtime.getConfig().razorpayMode || 'test') === 'test';
         body = `<h3>4. Confirm & pay deposit</h3>
           <p><strong>${escapeHtml(this.wizardDraft.serviceName)}</strong> with ${escapeHtml(this.wizardDraft.stylistName || 'stylist')}</p>
           <p>${formatDate(this.wizardDraft.start)}</p>
           <form data-form="wizard-details">
             <label>Name<input name="name" required value="${escapeHtml(this.runtime.getSession().user?.name || '')}" /></label>
             <label>Phone<input name="phone" type="tel" placeholder="+91" value="${escapeHtml(this.wizardDraft.phone || '')}" /></label>
-            <p>Deposit: <strong>${formatCurrency(deposit)}</strong> (secure via Razorpay)</p>
-            <button type="submit" class="app-shell__btn app-shell__btn--primary">Pay deposit & confirm</button>
+            <p>Deposit: <strong>${formatCurrency(deposit)}</strong> (${testMode ? 'Razorpay test mode — no real charge' : 'secure via Razorpay'})</p>
+            <button type="submit" class="app-shell__btn app-shell__btn--primary">${testMode ? 'Confirm booking (test payment)' : 'Pay deposit & confirm'}</button>
           </form>`;
       }
       return `<div class="app-shell__main-wrap"><header class="app-shell__topbar"><h2>${escapeHtml(this.pack.bookCta || 'Book')}</h2>
@@ -418,46 +480,14 @@
           this.wizardDraft.phone = form.phone.value;
           const deposit = Math.max(99, Math.round((this.wizardDraft.price || 0) * 0.2));
           try {
-            const config = this.runtime.getConfig();
-            const keyId = config.razorpayKeyId;
-            if (keyId && !String(keyId).includes('placeholder')) {
-              const order = await this.runtime.createPaymentOrder(deposit * 100, {
-                type: 'booking_deposit',
-                serviceId: this.wizardDraft.serviceId,
-                stylistId: this.wizardDraft.stylistId,
-              });
-              await new Promise((resolve, reject) => {
-                const options = {
-                  key: order.keyId || keyId,
-                  amount: order.amount || deposit * 100,
-                  currency: 'INR',
-                  name: config.appName || 'Booking',
-                  description: `${this.wizardDraft.serviceName} deposit`,
-                  order_id: order.orderId,
-                  handler: async (response) => {
-                    try {
-                      await this.runtime.verifyPayment({
-                        orderId: response.razorpay_order_id,
-                        paymentId: response.razorpay_payment_id,
-                        signature: response.razorpay_signature,
-                        amount: deposit * 100,
-                      });
-                      resolve(response);
-                    } catch (err) { reject(err); }
-                  },
-                  prefill: { name: this.wizardDraft.name, contact: this.wizardDraft.phone },
-                  theme: { color: config.brandColor || '#7c3aed' },
-                };
-                const openCheckout = () => new global.Razorpay(options).open();
-                if (!global.Razorpay) {
-                  const script = document.createElement('script');
-                  script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-                  script.onload = openCheckout;
-                  script.onerror = () => reject(new Error('Could not load Razorpay.'));
-                  document.head.appendChild(script);
-                } else openCheckout();
-              });
-            }
+            await this.runtime.checkoutAmount(deposit * 100, {
+              type: 'booking_deposit',
+              serviceId: this.wizardDraft.serviceId,
+              stylistId: this.wizardDraft.stylistId,
+              name: this.wizardDraft.name,
+              phone: this.wizardDraft.phone,
+              description: `${this.wizardDraft.serviceName} deposit`,
+            });
             await this.runtime.createBooking({
               serviceId: this.wizardDraft.serviceId,
               serviceName: this.wizardDraft.serviceName,
@@ -475,6 +505,43 @@
             await this.refresh();
           } catch (err) {
             this.toast(err.message || 'Booking failed', 'error');
+          }
+          return;
+        }
+        if (form.dataset.form === 'profile-edit') {
+          e.preventDefault();
+          try {
+            await this.runtime.updateProfile({
+              name: form.name.value.trim(),
+              phone: form.phone.value.trim(),
+              avatarUrl: form.avatarUrl.value.trim(),
+            });
+            this.toast('Profile updated', 'success');
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Could not save profile', 'error');
+          }
+          return;
+        }
+        if (form.dataset.form === 'account-settings') {
+          e.preventDefault();
+          this.runtime.setTheme(form.theme.value);
+          this.toast('Preferences saved', 'success');
+          return;
+        }
+        if (form.dataset.form === 'branding-settings') {
+          e.preventDefault();
+          try {
+            await this.runtime.updateBranding({
+              appName: form.appName.value.trim(),
+              logoUrl: form.logoUrl.value.trim(),
+              primaryColor: form.primaryColor.value,
+              customDomain: form.customDomain.value.trim(),
+            });
+            this.toast('Branding saved', 'success');
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Could not save branding', 'error');
           }
         }
       };

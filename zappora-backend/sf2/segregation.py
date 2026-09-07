@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from compliance.domain_packs import route_compliance
+from services.plan_entitlements import normalize_plan_id, resolve_entitlements, ui_features_to_api_keys
 
 SCHEMA_ROOT = Path(__file__).resolve().parents[1] / "schema"
 
@@ -21,7 +22,7 @@ def get_plan_entitlements(plan_id: str) -> Dict[str, Any]:
     """Resolve plan entitlements from schema/plans.json."""
     catalog = load_plans_catalog()
     plans = catalog.get("plans", {})
-    normalized = plan_id.lower().replace("_monthly", "")
+    normalized = normalize_plan_id(plan_id)
     plan = plans.get(normalized)
     if not plan:
         raise ValueError(f"Unknown plan: {plan_id}")
@@ -31,7 +32,8 @@ def get_plan_entitlements(plan_id: str) -> Dict[str, Any]:
 def segregate_by_plan_and_features(project: Dict[str, Any]) -> Dict[str, Any]:
     """
     Route project by plan entitlements and validate feature access.
-    Launch and Growth both support web, ios, android.
+    Launch, Growth, and Scale all include core ops (payments test, booking, maps, etc.).
+    User-selected features beyond plan base are flagged as billable add-ons.
     """
     plan_id = project.get("planId") or project.get("plan_id") or "launch"
     plan = get_plan_entitlements(plan_id)
@@ -42,15 +44,15 @@ def segregate_by_plan_and_features(project: Dict[str, Any]) -> Dict[str, Any]:
     if not platforms:
         platforms = list(plan["platforms"])
 
-    requested_features = project.get("features") or []
-    plan_features = plan.get("features") or []
-    if "all" in plan_features:
-        enabled_features = requested_features or plan_features
+    ui_features = project.get("features") or []
+    if ui_features and isinstance(ui_features[0], str) and ui_features[0][0].isupper():
+        entitlement = resolve_entitlements(plan_id, ui_features)
     else:
-        plan_feature_set = {f.lower() for f in plan_features}
-        enabled_features = [f for f in requested_features if f.lower() in plan_feature_set]
-        if not enabled_features:
-            enabled_features = list(plan_features)
+        entitlement = resolve_entitlements(plan_id, [])
+        if ui_features:
+            entitlement["enabledFeatures"] = list(set(entitlement["enabledFeatures"]) | set(ui_features))
+
+    enabled_features = entitlement["enabledFeatures"]
 
     prompt = project.get("prompt", "")
     category = project.get("businessCategory") or project.get("business_category", "")
@@ -64,6 +66,9 @@ def segregate_by_plan_and_features(project: Dict[str, Any]) -> Dict[str, Any]:
         "plan": plan,
         "platforms": platforms,
         "features": enabled_features,
+        "includedFeatures": entitlement["includedFeatures"],
+        "addons": entitlement["addons"],
+        "addonMonthlyTotalInr": entitlement["addonMonthlyTotalInr"],
         "compliance": compliance,
         "uiTier": plan.get("uiTier"),
         "scaleProfile": plan.get("scaleProfile"),

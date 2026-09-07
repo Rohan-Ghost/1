@@ -65,6 +65,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   const STEP_ORDER = [
     { id: 'auth', label: 'Authentication' },
     { id: 'verify', label: 'Email Verification' },
+    { id: 'plan', label: 'Choose Plan' },
     { id: 'workspace', label: 'Workspace' },
     { id: 'organization', label: 'Organization' },
     { id: 'platforms', label: 'Platforms' },
@@ -120,11 +121,25 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     return deployment.persistPreviewContext?.(fresh) || fresh;
   }
 
+  function stripPlanFromPersisted(persistedState) {
+    if (!persistedState) return null;
+    const next = { ...persistedState };
+    delete next.selectedPlan;
+    delete next.planConfirmed;
+    delete next.suggestedPlanId;
+    if (Array.isArray(next.features) && !next.planConfirmed) {
+      next.features = [];
+    }
+    return next;
+  }
+
   function sanitizePersistedState(persisted, freshPreview) {
     if (!persisted) return null;
     const freshFingerprint = buildPreviewFingerprint(freshPreview);
     const persistedFingerprint = buildPreviewFingerprint(persisted.preview);
-    if (freshFingerprint === persistedFingerprint) return persisted;
+    if (freshFingerprint === persistedFingerprint) {
+      return stripPlanFromPersisted(persisted);
+    }
 
     return {
       auth: {
@@ -135,10 +150,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         pendingPassword: '',
         rememberSession: persisted.auth?.rememberSession ?? true,
       },
-      billing: persisted.billing,
       platforms: persisted.platforms,
-      features: persisted.features,
-      selectedPlan: persisted.selectedPlan,
       developerAccounts: persisted.developerAccounts,
     };
   }
@@ -287,13 +299,15 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     const preview = readFreshPreviewContext();
     const persisted = sanitizePersistedState(readRuntimeState(), preview);
     const session = AuthService.getCurrentUser();
-    const planSummary = global.ZapporaPricingAPI?.toBillingSnapshot(plan, platform)
-      || global.ZapporaBilling?.formatBillingSummary()
-      || {};
+    global.ZapporaBilling?.clear?.();
 
     const preferredPlatforms = normalizePlatforms(platform);
+    const suggestedPlan = plan ? global.ZapporaPricingAPI?.toBillingSnapshot(plan, platform) : null;
+
     const baseState = {
-      selectedPlan: planSummary,
+      selectedPlan: {},
+      planConfirmed: false,
+      suggestedPlanId: suggestedPlan?.catalogPlanId || '',
       preview,
       auth: {
         mode: session ? 'session' : 'signup',
@@ -312,7 +326,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         businessCategory: preview.businessConfiguration?.businessCategory || BUSINESS_CATEGORIES[0],
         country: 'India',
         timezone: 'Asia/Kolkata',
-        currency: planSummary?.currency || 'INR',
+        currency: 'INR',
         language: 'English',
       },
       organization: {
@@ -335,7 +349,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         purchasedDomain: '',
         validation: null,
       },
-      features: inferFeatures(planSummary?.planId),
+      features: [],
       billing: {
         paymentMethod: 'UPI',
         coupon: '',
@@ -379,7 +393,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       billing: { ...base.billing, ...(incoming?.billing || {}) },
       deployment: { ...base.deployment, ...(incoming?.deployment || {}) },
       preview: { ...(incoming?.preview || {}), ...(base.preview || {}) },
-      selectedPlan: { ...(base.selectedPlan || {}), ...(incoming?.selectedPlan || {}) },
+      selectedPlan: incoming?.planConfirmed ? { ...(base.selectedPlan || {}), ...(incoming?.selectedPlan || {}) } : (base.selectedPlan || {}),
+      planConfirmed: Boolean(incoming?.planConfirmed && incoming?.selectedPlan?.planId),
       platforms: Array.isArray(incoming?.platforms) ? incoming.platforms.slice() : base.platforms.slice(),
       features: Array.isArray(incoming?.features) ? incoming.features.slice() : base.features.slice(),
     };
@@ -397,13 +412,41 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
   function inferFeatures(planId) {
     const catalogPlanId = normalizeCatalogPlanId(planId);
+    const base = ['Analytics', 'Payments', 'Booking', 'CRM', 'WhatsApp', 'Email', 'Maps'];
     if (catalogPlanId === 'scale') {
-      return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'Payments', 'WhatsApp', 'Email', 'Marketing', 'Maps', 'Push Notifications', 'Role Management'];
+      return [...base, 'Inventory', 'Push Notifications', 'Role Management', 'AI Assistant', 'Marketing'];
     }
     if (catalogPlanId === 'growth') {
-      return ['AI Assistant', 'CRM', 'Analytics', 'Inventory', 'Booking', 'WhatsApp', 'Email', 'Marketing', 'Maps'];
+      return [...base, 'AI Assistant', 'Marketing', 'Role Management'];
     }
-    return ['AI Assistant', 'Analytics', 'Payments', 'Email'];
+    return base;
+  }
+
+  function getPlanIncludedFeatures(planId) {
+    const catalogPlanId = normalizeCatalogPlanId(planId);
+    const launch = ['Analytics', 'Payments', 'Booking', 'CRM', 'WhatsApp', 'Email', 'Maps'];
+    if (catalogPlanId === 'scale') {
+      return [...launch, 'Inventory', 'Push Notifications', 'Role Management', 'AI Assistant', 'Marketing'];
+    }
+    if (catalogPlanId === 'growth') {
+      return [...launch, 'AI Assistant', 'Marketing', 'Role Management'];
+    }
+    return launch;
+  }
+
+  const ADDON_PRICING_INR = {
+    Inventory: 499,
+    'Push Notifications': 399,
+    Marketing: 299,
+    'AI Assistant': 199,
+    'Role Management': 149,
+  };
+
+  function getFeatureAddonPrice(feature, planId) {
+    const included = new Set(getPlanIncludedFeatures(planId));
+    if (included.has(feature)) return null;
+    const price = ADDON_PRICING_INR[feature];
+    return price ? `+₹${price}/mo extra` : '+₹199/mo extra';
   }
 
   function getCurrentStep() {
@@ -435,6 +478,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
   function open(plan, platform) {
     stopPolling();
+    try { sessionStorage.removeItem(ONBOARDING_KEY); } catch { /* ignore */ }
+    global.ZapporaBilling?.clear?.();
     state = createInitialState(plan, platform);
     currentStepIndex = 0;
     syncStepIndex();
@@ -542,6 +587,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         return renderAuthStep();
       case 'verify':
         return renderVerifyStep();
+      case 'plan':
+        return renderPlanStep();
       case 'workspace':
         return renderWorkspaceStep();
       case 'organization':
@@ -595,10 +642,42 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
     const isFirst = currentStepIndex === 0;
     const isReview = stepId === 'review';
+    const isPlan = stepId === 'plan';
+    const planReady = Boolean(state?.planConfirmed && state?.selectedPlan?.planId);
     const nextLabel = isReview ? 'Deploy Now' : currentStepIndex === stepCount - 1 ? 'Finish' : 'Continue';
     return `
       <button type="button" class="btn btn--ghost" data-action="back"${isFirst ? ' disabled' : ''}>Back</button>
-      <button type="button" class="btn btn--primary" data-action="next">${nextLabel}</button>`;
+      <button type="button" class="btn btn--primary" data-action="next"${isPlan && !planReady ? ' disabled' : ''}>${isPlan && !planReady ? 'Select a plan' : nextLabel}</button>`;
+  }
+
+  function renderPlanStep() {
+    const plans = global.ZapporaPricingAPI?.getPlans?.('all') || [];
+    const selectedId = normalizeCatalogPlanId(state.selectedPlan?.planId || state.selectedPlan?.catalogPlanId || state.suggestedPlanId || '');
+    return `
+      <section class="onboarding-section">
+        <div class="section-header">
+          <div>
+            <p class="section-eyebrow">Step ${currentStepIndex + 1}</p>
+            <h4>Choose a plan for this app</h4>
+          </div>
+          <p class="section-copy">Every new app requires its own plan selection — your previous app subscriptions are not carried over. Pick the tier that fits this deployment.</p>
+        </div>
+        <div class="onboarding-plan-grid">
+          ${plans.filter((p) => p.id !== 'enterprise').map((plan) => {
+            const active = selectedId === plan.id;
+            return `
+            <button type="button" class="onboarding-plan-card${active ? ' is-selected' : ''}${plan.popular ? ' is-popular' : ''}" data-plan-select="${escapeAttribute(plan.id)}">
+              ${plan.popular ? '<span class="onboarding-plan-card__badge">Most Popular</span>' : ''}
+              <h4>${escapeHtml(plan.name)}</h4>
+              <p class="onboarding-plan-card__tagline">${escapeHtml(plan.tagline)}</p>
+              <p class="onboarding-plan-card__price">${escapeHtml(plan.priceLabel)}<small>${escapeHtml(plan.period || '/month')}</small></p>
+              <ul>${plan.features.slice(0, 5).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+              <span class="onboarding-plan-card__cta">${active ? 'Selected for this app' : 'Select plan'}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        ${state.planConfirmed && state.selectedPlan?.planName ? `<p class="onboarding-plan-note">Selected: <strong>${escapeHtml(state.selectedPlan.planName)}</strong> · ₹${state.selectedPlan.price || 0}/mo after trial</p>` : '<p class="onboarding-plan-note">Select one plan to continue — billing applies to this app only.</p>'}
+      </section>`;
   }
 
   function renderAuthStep() {
@@ -932,6 +1011,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   }
 
   function renderFeaturesStep() {
+    const planId = state.selectedPlan?.planId || 'launch';
+    const included = new Set(getPlanIncludedFeatures(planId));
     return `
       <section class="onboarding-section">
         <div class="section-header">
@@ -939,20 +1020,54 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
             <p class="section-eyebrow">Step 8</p>
             <h4>Enable platform features</h4>
           </div>
-          <p class="section-copy">Your generated app keeps its current business setup while you choose the operational modules to turn on for production.</p>
+          <p class="section-copy">Included in your ${escapeHtml(normalizeCatalogPlanId(planId))} plan are highlighted. Extra modules show add-on pricing before you pay.</p>
         </div>
         <div class="selection-grid selection-grid--compact">
-          ${FEATURES.map((item) => `
-            <button type="button" class="feature-chip${state.features.includes(item) ? ' is-selected' : ''}" data-feature="${escapeAttribute(item)}">
-              ${item}
-            </button>`).join('')}
+          ${FEATURES.map((item) => {
+            const selected = state.features.includes(item);
+            const inPlan = included.has(item);
+            const addon = getFeatureAddonPrice(item, planId);
+            return `
+            <button type="button" class="feature-chip${selected ? ' is-selected' : ''}${inPlan ? ' is-in-plan' : ''}" data-feature="${escapeAttribute(item)}">
+              <span>${item}</span>
+              ${inPlan ? '<small>Included</small>' : `<small class="feature-chip__addon">${escapeHtml(addon || '')}</small>`}
+            </button>`;
+          }).join('')}
         </div>
+        ${renderAddonSummary(planId)}
       </section>`;
+  }
+
+  function buildAddonPayload(planId, features) {
+    const included = new Set(getPlanIncludedFeatures(planId));
+    const addons = (features || []).filter((f) => !included.has(f)).map((feature) => {
+      const priceMatch = String(getFeatureAddonPrice(feature, planId) || '').match(/(\d+)/);
+      return {
+        feature,
+        monthlyInr: priceMatch ? Number(priceMatch[1]) : 199,
+        label: getFeatureAddonPrice(feature, planId) || '+₹199/mo extra',
+      };
+    });
+    return {
+      addons,
+      addonMonthlyTotalInr: addons.reduce((sum, item) => sum + item.monthlyInr, 0),
+    };
+  }
+
+  function renderAddonSummary(planId) {
+    const included = new Set(getPlanIncludedFeatures(planId));
+    const extras = state.features.filter((f) => !included.has(f));
+    if (!extras.length) return '';
+    const lines = extras.map((f) => `${f}: ${getFeatureAddonPrice(f, planId) || '+₹199/mo'}`);
+    return `<div class="onboarding-addon-summary"><strong>Extra add-ons selected:</strong><ul>${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul><p>These charges apply on top of your plan after deployment.</p></div>`;
   }
 
   function renderReviewStep() {
     const plan = state.selectedPlan || {};
+    const planId = plan.planId || 'launch';
+    const addonPayload = buildAddonPayload(planId, state.features);
     const deploymentTime = estimateDeploymentTime();
+    const addonLines = addonPayload.addons.map((a) => `${a.feature}: +₹${a.monthlyInr}/mo`);
     return `
       <section class="onboarding-section">
         <div class="section-header">
@@ -967,7 +1082,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
           ${renderReviewCard('Plan', [plan.planName, `${plan.priceLabel || 'Custom'}${plan.period || ''}`, `Billed monthly · ₹${plan.price || (plan.amountPaise ? plan.amountPaise / 100 : 0)}/mo after trial`])}
           ${renderReviewCard('Platforms', state.platforms.map(formatPlatform))}
           ${renderReviewCard('Domain', [describeDomainChoice(), state.domain.validation?.sslReady ? 'SSL ready' : 'SSL on provisioning'])}
-          ${renderReviewCard('Enabled Features', state.features)}
+          ${renderReviewCard('Included Features', getPlanIncludedFeatures(planId))}
+          ${addonLines.length ? renderReviewCard('Extra Add-ons (billable)', [...addonLines, `Total add-ons: ₹${addonPayload.addonMonthlyTotalInr}/mo`]) : ''}
           ${renderReviewCard('Developer Accounts', summarizeDeveloperAccounts())}
           ${renderReviewCard('Estimated Deployment Time', [deploymentTime])}
         </div>
@@ -1252,6 +1368,26 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       });
     }
 
+    if (stepId === 'plan') {
+      overlay.querySelectorAll('[data-plan-select]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const catalogId = button.dataset.planSelect;
+          const resolved = global.ZapporaPricingAPI?.resolvePlan?.(catalogId);
+          if (!resolved) return;
+          const snapshot = global.ZapporaPricingAPI.toBillingSnapshot(resolved, state.platforms.includes('web') ? 'all' : (state.platforms[0] || 'all'));
+          if (!snapshot) return;
+          global.ZapporaBilling?.setSelectedPlan?.(resolved, snapshot.platform || 'all');
+          saveState({
+            selectedPlan: snapshot,
+            planConfirmed: true,
+            suggestedPlanId: resolved.id,
+            features: inferFeatures(resolved.id),
+          });
+          render();
+        });
+      });
+    }
+
     if (stepId === 'platforms') {
       overlay.querySelectorAll('[data-platform-card]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -1361,6 +1497,11 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     if (stepId === 'platforms') {
       if (!state.platforms.length) {
         throw new Error('Select at least one deployment platform.');
+      }
+    }
+    if (stepId === 'plan') {
+      if (!state.planConfirmed || !state.selectedPlan?.planId || !state.selectedPlan?.amountPaise) {
+        throw new Error('Select a subscription plan for this app before continuing.');
       }
     }
     if (stepId === 'domain') {
@@ -1857,6 +1998,9 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
 
     saveState({ preview, workspace, organization });
 
+    const planId = state.selectedPlan?.planId || 'launch';
+    const addonPayload = buildAddonPayload(planId, state.features);
+
     return {
       preview,
       plan: state.selectedPlan,
@@ -1864,6 +2008,8 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       organization,
       platforms: state.platforms,
       features: state.features,
+      addons: addonPayload.addons,
+      addonMonthlyTotalInr: addonPayload.addonMonthlyTotalInr,
       domain: state.domain,
       billing: state.billing,
       developerAccounts: state.developerAccounts,

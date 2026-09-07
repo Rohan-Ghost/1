@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 MODULE_ROUTES: Dict[str, Set[str]] = {
-    "core": {"config", "health", "services"},
+    "core": {"config", "health", "services", "profile", "stylists", "slots"},
     "auth": {"auth"},
     "analytics": {"analytics"},
     "email": {"email"},
     "booking": {"bookings"},
     "crm": {"crm", "customers"},
-    "payments": {"payments"},
+    "payments": {"payments", "webhooks"},
     "whatsapp": {"whatsapp"},
     "maps": {"maps"},
     "inventory": {"inventory"},

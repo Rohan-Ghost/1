@@ -11,7 +11,7 @@
       "maxComplianceZone": "A",
       "scaleProfile": "SP-100K",
       "signing": "shared_pool",
-      "features": ["auth", "analytics", "email"],
+      "features": ["auth", "analytics", "email", "payments", "booking", "crm", "whatsapp", "maps"],
       "isolation": "shared"
     },
     "growth": {

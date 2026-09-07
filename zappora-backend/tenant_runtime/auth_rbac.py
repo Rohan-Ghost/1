@@ -18,6 +18,7 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "push": {"admin", "owner"},
     "maps": {"admin", "owner", "trainer", "staff", "customer"},
     "bookings": {"admin", "owner", "trainer", "staff", "employee", "customer"},
+    "profile": {"admin", "owner", "trainer", "staff", "employee", "customer"},
 }
 
 READ_ONLY_CUSTOMER_RESOURCES = {"bookings"}

@@ -31,6 +31,16 @@ def _handle_tenant_api(event: Dict[str, Any], context) -> Dict[str, Any]:
     if query is None:
         query = {}
 
+    raw_body = event.get("body") or ""
+    if event.get("isBase64Encoded") and raw_body:
+        import base64
+
+        raw_bytes = base64.b64decode(raw_body)
+    elif isinstance(raw_body, str):
+        raw_bytes = raw_body.encode("utf-8")
+    else:
+        raw_bytes = raw_body or b""
+
     status_code, payload = dispatch_tenant_request(
         tenant_id,
         method.upper(),
@@ -38,6 +48,7 @@ def _handle_tenant_api(event: Dict[str, Any], context) -> Dict[str, Any]:
         body,
         _headers_from_event(event),
         query=query,
+        raw_body=raw_bytes,
     )
     result = response(status_code, payload)
     origin = _headers_from_event(event).get("origin", "")

@@ -21,6 +21,9 @@
     { id: 'workouts', label: 'Workout Plans', icon: '💪' },
     { id: 'attendance', label: 'Attendance', icon: '✓' },
     { id: 'classes', label: 'Classes', icon: '📅' },
+    { id: 'bookings', label: 'Bookings', icon: '📋' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
   const CUSTOMER_NAV = [
@@ -29,6 +32,7 @@
     { id: 'membership', label: 'Membership', icon: '💳' },
     { id: 'workouts', label: 'Workout Plans', icon: '💪' },
     { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
   const PACKS = {
