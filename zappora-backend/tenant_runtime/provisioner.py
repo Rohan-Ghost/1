@@ -9,7 +9,7 @@ import secrets
 from typing import Any, Dict, List, Optional
 
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
-from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
+from tenant_runtime.cognito_provisioner import provision_cognito_users, users_from_seeds
 from tenant_runtime.seed_data import seeds_for_vertical
 
 logger = logging.getLogger(__name__)
@@ -110,14 +110,17 @@ def provision_tenant_runtime(
         "status": "live",
     }
     seeded = 0
+    cognito_result: Dict[str, Any] = {"provisioned": 0, "mode": "skipped"}
     try:
         put_tenant(tenant_record)
         seed_list = seeds_for_vertical(vertical, app_name)
         if bedrock_backend and bedrock_backend.get("custom") and bedrock_backend.get("data"):
             seed_list = _merge_bedrock_seeds(seed_list, bedrock_backend["data"])
         seeded = seed_entities(tenant_id, seed_list)
+        cognito_result = provision_cognito_users(tenant_id, users_from_seeds(seed_list))
     except Exception as exc:
         logger.warning("Tenant persistence degraded (continuing with API config): %s", exc)
+        cognito_result = {"provisioned": 0, "errors": [str(exc)]}
 
     return {
         "tenantId": tenant_id,
@@ -126,6 +129,7 @@ def provision_tenant_runtime(
         "apiKey": api_key,
         "status": "live",
         "seededEntities": seeded,
+        "cognitoUsers": cognito_result,
         "modules": modules,
         "duplicate": False,
         "planId": plan_id,

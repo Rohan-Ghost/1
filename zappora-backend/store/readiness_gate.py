@@ -39,6 +39,9 @@ def validate_store_readiness(ir: Dict[str, Any]) -> Dict[str, Any]:
         issues.append("Bundle ID appears generic — Apple 4.3 rejection risk")
     if "generic" in package_name.lower() or "template" in package_name.lower():
         issues.append("Package name appears generic — Google duplicate rejection risk")
+    for segment in package_name.split("."):
+        if segment and not segment[0].isalpha():
+            issues.append(f"Invalid Android package segment '{segment}' — each segment must start with a letter")
 
     features = ir.get("features") or []
     native_features = {"push", "payments", "maps", "booking", "auth", "analytics"}

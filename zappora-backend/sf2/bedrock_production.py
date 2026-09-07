@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, converse, extract_html, extract_json
 from services.preview_proxy_service import fetch_preview_html
+from services.web_deploy_service import post_process_production_html
 from sf2.agents.registry import agents_enabled
 from sf2.agents.swarm import (
     run_backend_agent,
@@ -29,6 +30,7 @@ def generate_production_frontend(
     preview_url: str,
     api_url: str,
     supervisor_plan: Optional[Dict[str, Any]] = None,
+    tenant_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Bedrock Agent or Converse-enhance preview HTML for production deployment."""
     if agents_enabled() and supervisor_plan:
@@ -38,6 +40,7 @@ def generate_production_frontend(
             kiro_spec=kiro_spec,
             preview_url=preview_url,
             api_url=api_url,
+            tenant_config=tenant_config or project.get("tenant_config") or {},
         )
 
     preview_html = ""
@@ -77,6 +80,13 @@ def generate_production_frontend(
         html = extract_html(raw)
         if "<html" not in html.lower():
             raise ValueError("Bedrock did not return valid HTML")
+        project_id = project.get("projectId") or project.get("project_id") or "app"
+        html = post_process_production_html(
+            html,
+            project=project,
+            tenant_config=tenant_config or project.get("tenant_config") or {},
+            live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+        )
         return {
             "html": html,
             "source": "bedrock_kiro",

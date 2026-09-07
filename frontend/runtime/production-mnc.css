@@ -1,0 +1,9 @@
+/* Zappora MNC production polish — complements Tailwind-generated markup */
+html { scroll-behavior: smooth; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+#reviews, #faq, #contact, #legal { scroll-margin-top: 5rem; }
+.zp-muted { opacity: 0.75; }
+.zp-booking-row { padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+[data-zp-theme="light"] .zp-booking-row { border-color: rgba(0,0,0,0.08); }
+details summary { list-style: none; }
+details summary::-webkit-details-marker { display: none; }

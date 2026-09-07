@@ -16,7 +16,11 @@ from sf2.quality_gate import run_quality_gate, validate_html_quality
 
 class TestQualityGate(unittest.TestCase):
     def test_template_placeholder_fails(self):
-        html = "<html><body><p>{{customer}} — {{serviceName}}</p></body></html>"
+        html = (
+            "<!DOCTYPE html><html><head><title>Salon</title></head><body>"
+            + ("<p>Section content for length padding. </p>" * 40)
+            + "<p>{{customer}} — {{serviceName}}</p></body></html>"
+        )
         issues, _ = validate_html_quality(html)
         self.assertTrue(any("template" in i.lower() for i in issues))
 

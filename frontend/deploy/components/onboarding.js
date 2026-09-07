@@ -1050,26 +1050,62 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     return '';
   }
 
+  function isInstallableAndroidReady(deployment = state.deployment || {}) {
+    const status = deployment?.artifacts?.androidBuildStatus;
+    if (status === 'SUCCEEDED') return true;
+    if (status === 'source_only' || status === 'codebuild_failed' || status === 'TIMEOUT' || status === 'FAILED') {
+      return false;
+    }
+    // Legacy deployments uploaded Expo source zip as .apk — treat as not installable.
+    const apkUrl = deployment?.artifacts?.androidApkUrl || '';
+    const expoUrl = deployment?.artifacts?.expoSourceZipUrl || '';
+    if (apkUrl && expoUrl && apkUrl === expoUrl) return false;
+    if (apkUrl && !expoUrl && apkUrl.includes('-expo-source')) return false;
+    return Boolean(status);
+  }
+
+  function getAndroidDownloadMeta(deployment = state.deployment || {}) {
+    if (isInstallableAndroidReady(deployment)) {
+      return {
+        apkLabel: 'Download Android APK',
+        aabLabel: 'Download Android AAB',
+        apkField: 'androidApkUrl',
+        aabField: 'androidAabUrl',
+        artifactHint: 'Android packages ready',
+      };
+    }
+    return {
+      apkLabel: 'Download Expo Source (APK building)',
+      aabLabel: 'Download Expo Source',
+      apkField: 'expoSourceZipUrl',
+      aabField: 'expoSourceZipUrl',
+      artifactHint: 'Expo mobile source ready — installable APK builds after CodeBuild',
+    };
+  }
+
   async function openArtifactDownload(artifactType) {
     const deployment = state.deployment || {};
     const deploymentId = deployment.deploymentId || deployment.id;
-    const artifacts = deployment.artifacts || {};
+    const androidReady = isInstallableAndroidReady(deployment);
     const fieldMap = {
-      'android-apk': 'androidApkUrl',
-      'android-aab': 'androidAabUrl',
+      'android-apk': androidReady ? 'androidApkUrl' : 'expoSourceZipUrl',
+      'android-aab': androidReady ? 'androidAabUrl' : 'expoSourceZipUrl',
       ios: 'iosBuildUrl',
     };
+    const field = fieldMap[artifactType];
+    const directUrl = field ? getArtifactDownloadUrl(deployment, field) : '';
+    if (directUrl) {
+      if ((artifactType === 'android-apk' || artifactType === 'android-aab') && !androidReady) {
+        notify('Installable APK is still building. Downloading Expo mobile source project instead.', 'info');
+      }
+      window.open(directUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const fallbackMap = {
       'android-apk': 'expoSourceZipUrl',
       'android-aab': 'expoSourceZipUrl',
       ios: 'iosSourceZipUrl',
     };
-    const field = fieldMap[artifactType];
-    const directUrl = field ? getArtifactDownloadUrl(deployment, field) : '';
-    if (directUrl) {
-      window.open(directUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
     const fallbackField = fallbackMap[artifactType];
     const fallbackUrl = fallbackField ? getArtifactDownloadUrl(deployment, fallbackField) : '';
     if (fallbackUrl) {
@@ -1111,6 +1147,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     const workspace = deployment.workspace || state.workspace || {};
     const executionId = deployment.deploymentId || deployment.id || '';
     const liveWebsiteUrl = getLiveWebsiteUrl(deployment);
+    const androidMeta = getAndroidDownloadMeta(deployment);
     return `
       <section class="onboarding-section">
         <div class="success-hero">
@@ -1122,13 +1159,13 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
           ${renderReviewCard('Workspace', [workspace.workspaceName, workspace.workspaceId, workspace.tenantId])}
           ${renderReviewCard('Live Domain', [formatLiveDomain(domain, deployment), domain.apiUrl || 'API endpoint ready'])}
           ${executionId ? renderReviewCard('Deployment', [`Execution: ${executionId}`, deployment.status === 'ready' ? 'Step Function completed' : `Status: ${deployment.status || 'unknown'}`]) : ''}
-          ${renderReviewCard('Artifacts', ['Dashboard access', 'Website live', state.platforms.includes('android') ? 'Android packages ready' : '', state.platforms.includes('ios') ? 'iOS build ready' : ''])}
+          ${renderReviewCard('Artifacts', ['Dashboard access', 'Website live', state.platforms.includes('android') ? androidMeta.artifactHint : '', state.platforms.includes('ios') ? 'iOS build ready' : ''])}
         </div>
         <div class="success-actions">
           <a class="btn btn--primary" href="../dashboard/dashboard.html">Open Dashboard</a>
           ${liveWebsiteUrl ? `<a class="btn btn--outline" href="${liveWebsiteUrl}" target="_blank" rel="noopener noreferrer">Visit Live Website</a>` : '<button type="button" class="btn btn--outline" disabled>Website provisioning</button>'}
-          ${state.platforms.includes('android') ? '<button type="button" class="btn btn--outline" data-action="download-android-apk">Download Android APK</button>' : ''}
-          ${state.platforms.includes('android') ? '<button type="button" class="btn btn--outline" data-action="download-android-aab">Download Android AAB</button>' : ''}
+          ${state.platforms.includes('android') ? `<button type="button" class="btn btn--outline" data-action="download-android-apk">${androidMeta.apkLabel}</button>` : ''}
+          ${state.platforms.includes('android') ? `<button type="button" class="btn btn--outline" data-action="download-android-aab">${androidMeta.aabLabel}</button>` : ''}
           ${state.platforms.includes('ios') ? '<button type="button" class="btn btn--outline" data-action="download-ios">Download iOS Build</button>' : ''}
           <button type="button" class="btn btn--ghost" data-action="copy-api-url">Copy API URL</button>
         </div>

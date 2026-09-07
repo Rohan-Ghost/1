@@ -104,8 +104,26 @@
     return String(name || 'business').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 16) || 'business';
   }
 
+  const VERTICAL_ALIASES = {
+    fitness: 'Fitness',
+    gym: 'Fitness',
+    health: 'Fitness',
+    beauty: 'Beauty & Wellness',
+    salon: 'Beauty & Wellness',
+    spa: 'Beauty & Wellness',
+    food: 'Food & Beverage',
+    restaurant: 'Food & Beverage',
+    healthcare: 'Healthcare',
+    clinic: 'Healthcare',
+    retail: 'Retail',
+    education: 'Education',
+    field: 'Field Services',
+    business: 'Business Services',
+  };
+
   function resolve(category, businessName) {
-    const pack = PACKS[category] || PACKS.Fitness || PACKS.default;
+    const key = VERTICAL_ALIASES[String(category || '').toLowerCase()] || category || 'default';
+    const pack = PACKS[key] || PACKS.default;
     const slug = slugify(businessName);
     const creds = pack.defaultCredentials || PACKS.default.defaultCredentials;
     return {

@@ -54,6 +54,7 @@ def deploy_frontend(project: Dict[str, Any]) -> Dict[str, Any]:
                     tenant_config=tenant_config,
                     plan_tier=plan_tier,
                     amplify_app_id=architecture.get("hosting", {}).get("amplifyAppId"),
+                    project=project,
                 )
                 if amplify_result.get("liveUrl"):
                     return amplify_result
@@ -67,6 +68,7 @@ def deploy_frontend(project: Dict[str, Any]) -> Dict[str, Any]:
                 tenant_config=tenant_config,
                 app_name=app_name,
                 production_html=production_html,
+                project=project,
             )
             if live_url:
                 return {"url": live_url, "liveUrl": live_url, "websiteUrl": live_url, "provider": "cloudfront"}

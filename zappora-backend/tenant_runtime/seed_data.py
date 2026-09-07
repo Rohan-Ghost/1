@@ -39,13 +39,39 @@ def _slugify(name: str) -> str:
     return "".join(c for c in (name or "gym").lower() if c.isalnum())[:16] or "gym"
 
 
-def _default_users(app_name: str) -> List[Dict[str, Any]]:
+def _staff(entity_id: str, name: str, specialty: str, role: str = "stylist") -> Dict[str, Any]:
+    return {
+        "entity_type": "STAFF",
+        "entity_id": entity_id,
+        "data": {
+            "name": name,
+            "specialty": specialty,
+            "role": role,
+            "active": True,
+        },
+    }
+
+
+def _default_users(app_name: str, vertical: str = "fitness") -> List[Dict[str, Any]]:
     slug = _slugify(app_name)
+    if (vertical or "").lower() in ("beauty", "salon", "spa"):
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Salon Owner", "admin", "Admin@123"),
+            _user("user-trainer", f"stylist@{slug}.in", "Lead Stylist", "trainer", "Trainer@123"),
+            _user("user-member", f"client@{slug}.in", "Demo Client", "customer", "Member@123"),
+        ]
     return [
         _user("user-admin", f"admin@{slug}.in", "Gym Owner", "admin", "Admin@123"),
         _user("user-trainer", f"trainer@{slug}.in", "Lead Trainer", "trainer", "Trainer@123"),
         _user("user-member", f"member@{slug}.in", "Demo Member", "customer", "Member@123"),
     ]
+
+
+BEAUTY_STAFF = [
+    _staff("staff-priya", "Priya Sharma", "Hair & styling", "stylist"),
+    _staff("staff-anita", "Anita Desai", "Hair color", "stylist"),
+    _staff("staff-meera", "Meera Patel", "Skin & nails", "stylist"),
+]
 
 
 VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
@@ -91,7 +117,10 @@ def seeds_for_vertical(vertical: str, app_name: str) -> List[Dict[str, Any]]:
         base = list(VERTICAL_SEEDS.get("fitness", VERTICAL_SEEDS["default"]))
     else:
         base = list(VERTICAL_SEEDS.get(key, VERTICAL_SEEDS["default"]))
-    users = _default_users(app_name)
+    users = _default_users(app_name, vertical)
+    staff: List[Dict[str, Any]] = []
+    if key in ("beauty", "salon", "spa"):
+        staff = list(BEAUTY_STAFF)
     if app_name and base:
         base[0] = {**base[0], "data": {**base[0]["data"], "featured": True, "appName": app_name}}
-    return base + users
+    return base + staff + users

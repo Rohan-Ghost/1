@@ -13,6 +13,14 @@ def _slugify(value: str) -> str:
     return slug[:32] or "app"
 
 
+def _android_package_segment(value: str) -> str:
+    """Android package segments must start with a letter."""
+    segment = re.sub(r"[^a-z0-9]", "", value.lower())
+    if not segment or not segment[0].isalpha():
+        segment = f"a{segment}"
+    return segment[:20] or "app"
+
+
 def generate_app_identity(
     project: Dict[str, Any],
     plan: Dict[str, Any],
@@ -28,7 +36,7 @@ def generate_app_identity(
     short_id = hashlib.sha256(f"{user_id}:{project_id}".encode()).hexdigest()[:8]
 
     ios_bundle = f"com.zappora.{tenant_slug}.{short_id}"
-    android_package = f"app.zappora.{tenant_slug}.{short_id}"
+    android_package = f"app.zappora.{_android_package_segment(tenant_slug)}.{_android_package_segment(short_id)}"
     web_subdomain = f"{tenant_slug}-{short_id}.{base_domain}"
 
     signing_profile = plan.get("signing", "shared_pool")

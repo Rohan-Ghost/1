@@ -21,8 +21,10 @@
   }
 
   function getPack(state) {
-    const name = state.business?.name || '';
-    return global.ZapporaProductionDomainPacks?.resolve(state.business?.category, name) || {};
+    const config = RT()?.getConfig?.() || {};
+    const category = config.businessCategory || config.vertical || state.business?.category || '';
+    const name = state.business?.name || config.appName || '';
+    return global.ZapporaProductionDomainPacks?.resolve(category, name) || {};
   }
 
   class ProductionAppShell {
@@ -35,6 +37,8 @@
       this.loginError = '';
       this.wizardStep = 0;
       this.wizardDraft = {};
+      this.wizardStylists = [];
+      this.wizardSlots = [];
       this.state = this.runtime.loadState();
       this.pack = getPack(this.state);
       this.render();
@@ -109,6 +113,9 @@
         { id: 'customer', label: creds.customer?.label || 'Member', email: emails.customer, password: creds.customer?.password },
       ];
       const selected = roles.find((r) => r.id === this.loginRole) || roles[0];
+      const isProduction = (this.runtime.getConfig().mode || 'production') === 'production';
+      const passwordValue = isProduction ? '' : escapeHtml(selected.password);
+      const passwordAttrs = isProduction ? 'placeholder="Your password" autocomplete="current-password"' : `value="${passwordValue}" autocomplete="current-password"`;
       return `
         <div class="app-shell__login">
           <div class="app-shell__login-card">
@@ -121,10 +128,10 @@
             ${this.loginError ? `<p class="app-shell__login-error">${escapeHtml(this.loginError)}</p>` : ''}
             <form class="app-shell__login-form" data-form="login">
               <label>Email<input type="email" name="email" value="${escapeHtml(selected.email)}" required autocomplete="username" /></label>
-              <label>Password<input type="password" name="password" value="${escapeHtml(selected.password)}" required autocomplete="current-password" /></label>
+              <label>Password<input type="password" name="password" ${passwordAttrs} required /></label>
               <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Sign in</button>
             </form>
-            <p class="app-shell__login-hint">Production accounts are provisioned per tenant. Use your registered credentials.</p>
+            <p class="app-shell__login-hint">${isProduction ? 'Use your provisioned business credentials.' : 'Demo credentials shown for preview.'}</p>
           </div>
         </div>`;
     }
@@ -287,22 +294,51 @@
       const step = this.wizardStep;
       let body = '';
       if (step === 0) {
-        body = `<h3>Choose a service</h3><div class="app-shell__service-grid">
-          ${services.map((s) => `<button type="button" class="app-shell__service-card" data-wizard-service="${s.id}" data-service-name="${escapeHtml(s.name)}" data-service-price="${s.price}"><h4>${escapeHtml(s.name)}</h4><p>${formatCurrency(s.price)}</p></button>`).join('')}
+        body = `<h3>1. Choose a service</h3><div class="app-shell__service-grid">
+          ${services.map((s) => `<button type="button" class="app-shell__service-card" data-wizard-service="${s.id}" data-service-name="${escapeHtml(s.name)}" data-service-price="${s.price}"><h4>${escapeHtml(s.name)}</h4><p>${formatCurrency(s.price)} · ${s.durationMin || 30} min</p></button>`).join('') || '<p>No services configured yet.</p>'}
         </div>`;
       } else if (step === 1) {
-        body = `<h3>Your details</h3><form data-form="wizard-details">
-          <label>Name<input name="name" required value="${escapeHtml(this.runtime.getSession().user?.name || '')}" /></label>
-          <label>Phone<input name="phone" type="tel" placeholder="+91" /></label>
-          <label>Preferred date<input name="date" type="datetime-local" required /></label>
-          <button type="submit" class="app-shell__btn app-shell__btn--primary">Continue to payment</button>
-        </form>`;
+        body = `<h3>2. Choose your stylist</h3><div class="app-shell__service-grid">
+          ${(this.wizardStylists || []).map((s) => `<button type="button" class="app-shell__service-card" data-wizard-stylist="${s.id}" data-stylist-name="${escapeHtml(s.name)}"><h4>${escapeHtml(s.name)}</h4><p>${escapeHtml(s.specialty || 'Stylist')}</p></button>`).join('') || '<p>Loading stylists…</p>'}
+        </div>`;
+      } else if (step === 2) {
+        const day = this.wizardDraft.date || new Date().toISOString().slice(0, 10);
+        body = `<h3>3. Pick date & time</h3>
+          <label>Date<input type="date" name="date" data-wizard-date value="${escapeHtml(day)}" /></label>
+          <div class="app-shell__service-grid" style="margin-top:12px">
+          ${(this.wizardSlots || []).map((slot) => `<button type="button" class="app-shell__service-card" data-wizard-slot="${slot.start}"><h4>${formatDate(slot.start)}</h4><p>Available</p></button>`).join('') || '<p>Select a date to see available slots.</p>'}
+          </div>`;
       } else {
-        body = `<h3>Confirm & pay</h3><p>${escapeHtml(this.wizardDraft.serviceName)} — ${formatCurrency(this.wizardDraft.price)}</p>
-          <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="wizard-pay">Pay with Razorpay</button>`;
+        const deposit = Math.max(99, Math.round((this.wizardDraft.price || 0) * 0.2));
+        body = `<h3>4. Confirm & pay deposit</h3>
+          <p><strong>${escapeHtml(this.wizardDraft.serviceName)}</strong> with ${escapeHtml(this.wizardDraft.stylistName || 'stylist')}</p>
+          <p>${formatDate(this.wizardDraft.start)}</p>
+          <form data-form="wizard-details">
+            <label>Name<input name="name" required value="${escapeHtml(this.runtime.getSession().user?.name || '')}" /></label>
+            <label>Phone<input name="phone" type="tel" placeholder="+91" value="${escapeHtml(this.wizardDraft.phone || '')}" /></label>
+            <p>Deposit: <strong>${formatCurrency(deposit)}</strong> (secure via Razorpay)</p>
+            <button type="submit" class="app-shell__btn app-shell__btn--primary">Pay deposit & confirm</button>
+          </form>`;
       }
-      return `<div class="app-shell__main-wrap"><header class="app-shell__topbar"><h2>${escapeHtml(this.pack.bookCta)}</h2>
+      return `<div class="app-shell__main-wrap"><header class="app-shell__topbar"><h2>${escapeHtml(this.pack.bookCta || 'Book')}</h2>
         <button type="button" data-action="close-wizard">← Back</button></header><main class="app-shell__main app-shell__page">${body}</main></div>`;
+    }
+
+    async loadWizardStylists() {
+      try {
+        this.wizardStylists = await this.runtime.getStylists();
+      } catch {
+        this.wizardStylists = [{ id: 'any', name: 'Any available stylist', specialty: 'general' }];
+      }
+    }
+
+    async loadWizardSlots() {
+      const date = this.wizardDraft.date || new Date().toISOString().slice(0, 10);
+      try {
+        this.wizardSlots = await this.runtime.getAvailableSlots(date, this.wizardDraft.stylistId, this.wizardDraft.serviceId);
+      } catch {
+        this.wizardSlots = [];
+      }
     }
 
     bind() {
@@ -313,11 +349,26 @@
         if (el.dataset.role) { this.loginRole = el.dataset.role; this.render(); this.bind(); return; }
         if (el.dataset.action === 'logout') { this.runtime.logout(); this.view = 'dashboard'; this.render(); this.bind(); global.ZapporaProductionSiteBridge?.updateAuthUi?.(); return; }
         if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
-        if (el.dataset.action === 'book-wizard') { this.view = 'booking-wizard'; this.wizardStep = 0; this.render(); this.bind(); return; }
+        if (el.dataset.action === 'book-wizard') { this.view = 'booking-wizard'; this.wizardStep = 0; this.wizardDraft = {}; this.render(); this.bind(); return; }
         if (el.dataset.action === 'close-wizard') { this.view = 'dashboard'; this.render(); this.bind(); return; }
         if (el.dataset.wizardService) {
           this.wizardDraft = { serviceId: el.dataset.wizardService, serviceName: el.dataset.serviceName, price: Number(el.dataset.servicePrice) };
-          this.wizardStep = 1; this.render(); this.bind(); return;
+          this.wizardStep = 1;
+          await this.loadWizardStylists();
+          this.render(); this.bind(); return;
+        }
+        if (el.dataset.wizardStylist) {
+          this.wizardDraft.stylistId = el.dataset.wizardStylist;
+          this.wizardDraft.stylistName = el.dataset.stylistName;
+          this.wizardDraft.date = new Date().toISOString().slice(0, 10);
+          this.wizardStep = 2;
+          await this.loadWizardSlots();
+          this.render(); this.bind(); return;
+        }
+        if (el.dataset.wizardSlot) {
+          this.wizardDraft.start = el.dataset.wizardSlot;
+          this.wizardStep = 3;
+          this.render(); this.bind(); return;
         }
         if (el.dataset.action === 'checkout-plan' || el.dataset.planId) {
           const planId = el.dataset.planId || el.dataset.action?.split('-').pop();
@@ -332,6 +383,15 @@
             this.toast('Booking confirmed!', 'success');
             this.view = 'dashboard'; this.render(); this.bind();
           } catch (err) { this.toast(err.message, 'error'); }
+        }
+      };
+      this.root.onchange = async (e) => {
+        const dateInput = e.target.closest('[data-wizard-date]');
+        if (dateInput) {
+          this.wizardDraft.date = dateInput.value;
+          await this.loadWizardSlots();
+          this.render();
+          this.bind();
         }
       };
       this.root.onsubmit = async (e) => {
@@ -356,8 +416,66 @@
           e.preventDefault();
           this.wizardDraft.name = form.name.value;
           this.wizardDraft.phone = form.phone.value;
-          this.wizardDraft.date = form.date.value;
-          this.wizardStep = 2; this.render(); this.bind();
+          const deposit = Math.max(99, Math.round((this.wizardDraft.price || 0) * 0.2));
+          try {
+            const config = this.runtime.getConfig();
+            const keyId = config.razorpayKeyId;
+            if (keyId && !String(keyId).includes('placeholder')) {
+              const order = await this.runtime.createPaymentOrder(deposit * 100, {
+                type: 'booking_deposit',
+                serviceId: this.wizardDraft.serviceId,
+                stylistId: this.wizardDraft.stylistId,
+              });
+              await new Promise((resolve, reject) => {
+                const options = {
+                  key: order.keyId || keyId,
+                  amount: order.amount || deposit * 100,
+                  currency: 'INR',
+                  name: config.appName || 'Booking',
+                  description: `${this.wizardDraft.serviceName} deposit`,
+                  order_id: order.orderId,
+                  handler: async (response) => {
+                    try {
+                      await this.runtime.verifyPayment({
+                        orderId: response.razorpay_order_id,
+                        paymentId: response.razorpay_payment_id,
+                        signature: response.razorpay_signature,
+                        amount: deposit * 100,
+                      });
+                      resolve(response);
+                    } catch (err) { reject(err); }
+                  },
+                  prefill: { name: this.wizardDraft.name, contact: this.wizardDraft.phone },
+                  theme: { color: config.brandColor || '#7c3aed' },
+                };
+                const openCheckout = () => new global.Razorpay(options).open();
+                if (!global.Razorpay) {
+                  const script = document.createElement('script');
+                  script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                  script.onload = openCheckout;
+                  script.onerror = () => reject(new Error('Could not load Razorpay.'));
+                  document.head.appendChild(script);
+                } else openCheckout();
+              });
+            }
+            await this.runtime.createBooking({
+              serviceId: this.wizardDraft.serviceId,
+              serviceName: this.wizardDraft.serviceName,
+              stylistId: this.wizardDraft.stylistId,
+              stylistName: this.wizardDraft.stylistName,
+              customer: this.wizardDraft.name,
+              phone: this.wizardDraft.phone,
+              amount: deposit,
+              start: this.wizardDraft.start,
+              status: 'confirmed',
+              notes: 'Online booking deposit',
+            });
+            this.toast('Booking confirmed!', 'success');
+            this.view = 'dashboard';
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Booking failed', 'error');
+          }
         }
       };
     }

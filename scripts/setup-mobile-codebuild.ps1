@@ -15,7 +15,10 @@ $trust = @'
 '@
 $trustFile = Join-Path $env:TEMP "zappora-codebuild-trust.json"
 $trust | Set-Content -Encoding ascii $trustFile
-aws iam create-role --role-name $RoleName --assume-role-policy-document "file://$trustFile" --profile $Profile 2>$null
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+aws iam create-role --role-name $RoleName --assume-role-policy-document "file://$trustFile" --profile $Profile 2>&1 | Out-Null
+$ErrorActionPreference = $prevEap
 
 $policy = @"
 {
@@ -39,17 +42,40 @@ $policy | Set-Content -Encoding ascii $policyFile
 aws iam put-role-policy --role-name $RoleName --policy-name ZapporaMobileCodeBuild --policy-document "file://$policyFile" --profile $Profile
 
 $RoleArn = "arn:aws:iam::${AccountId}:role/$RoleName"
-$Buildspec = (Join-Path $Root "infra\codebuild\mobile-apk-buildspec.yml") -replace '\\', '/'
+$BuildspecLocal = Join-Path $Root "infra\codebuild\mobile-apk-buildspec.yml"
+$BuildspecKey = "codebuild/mobile/mobile-apk-buildspec.yml"
+aws s3 cp $BuildspecLocal "s3://$Bucket/$BuildspecKey" --profile $Profile --region $Region | Out-Null
 
-aws codebuild create-project `
-    --name $ProjectName `
-    --source "type=S3,location=$Bucket/codebuild/mobile/" `
-    --artifacts "type=S3,location=$Bucket,path=artifacts,packaging=NONE" `
-    --environment "type=LINUX_CONTAINER,image=aws/codebuild/standard:7.0,computeType=BUILD_GENERAL1_MEDIUM,privilegedMode=false" `
-    --service-role $RoleArn `
-    --buildspec "file://$Buildspec" `
-    --timeout-in-minutes 15 `
-    --region $Region --profile $Profile 2>$null
+$projectFile = Join-Path $env:TEMP "zappora-mobile-codebuild-project.json"
+@{
+  name = $ProjectName
+  source = @{
+    type = "S3"
+    location = "$Bucket/codebuild/mobile/"
+    buildspec = "arn:aws:s3:::$Bucket/$BuildspecKey"
+  }
+  artifacts = @{
+    type = "S3"
+    location = $Bucket
+    path = "artifacts"
+    packaging = "NONE"
+  }
+  environment = @{
+    type = "LINUX_CONTAINER"
+    image = "aws/codebuild/standard:7.0"
+    computeType = "BUILD_GENERAL1_MEDIUM"
+    privilegedMode = $false
+  }
+  serviceRole = $RoleArn
+  timeoutInMinutes = 15
+} | ConvertTo-Json -Depth 6 | Set-Content -Encoding ascii $projectFile
 
-Write-Host "CodeBuild project: $ProjectName"
+$existing = aws codebuild batch-get-projects --names $ProjectName --profile $Profile --region $Region --output json | ConvertFrom-Json
+if ($existing.projects.Count -gt 0) {
+  aws codebuild update-project --cli-input-json "file://$($projectFile.Replace('\','/'))" --profile $Profile --region $Region | Out-Null
+  Write-Host "Updated CodeBuild project: $ProjectName"
+} else {
+  aws codebuild create-project --cli-input-json "file://$($projectFile.Replace('\','/'))" --profile $Profile --region $Region | Out-Null
+  Write-Host "Created CodeBuild project: $ProjectName"
+}
 Write-Host "Set MOBILE_CODEBUILD_PROJECT=$ProjectName on sf2-hybrid-pipeline Lambda"

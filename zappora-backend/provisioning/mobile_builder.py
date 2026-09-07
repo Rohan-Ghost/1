@@ -171,6 +171,10 @@ def upload_mobile_artifacts(
         except Exception as exc:
             logger.warning("APK CodeBuild failed: %s", exc)
             artifacts["androidBuildStatus"] = "codebuild_failed"
+    elif "android" in platforms and artifacts.get("expoSourceZipUrl"):
+        artifacts["androidBuildStatus"] = "source_only"
+    elif "android" in platforms and not artifacts.get("androidApkUrl"):
+        artifacts["androidBuildStatus"] = artifacts.get("androidBuildStatus") or "source_only"
 
     if "ios" in platforms:
         ipa_key = f"{base_key}/{short_id}-expo-source-ios.zip"

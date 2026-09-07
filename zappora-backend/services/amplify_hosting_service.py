@@ -11,7 +11,8 @@ from typing import Any, Dict, Optional
 import boto3
 from botocore.exceptions import ClientError
 
-from services.web_deploy_service import deploy_production_web, inject_production_runtime
+from services.runtime_config import build_client_runtime_config
+from services.web_deploy_service import deploy_production_web, inject_production_runtime, post_process_production_html
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ def deploy_to_amplify(
     tenant_config: Dict[str, Any],
     plan_tier: str = "launch",
     amplify_app_id: Optional[str] = None,
+    project: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Deploy tenant web app to AWS Amplify Hosting (branch per app).
@@ -57,20 +59,21 @@ def deploy_to_amplify(
         or "d20kfrefzf4l9a"
     )
     branch = _branch_name(plan_tier, project_id)
-    runtime_config = {
-        "mode": "production",
-        "tenantId": tenant_config.get("tenantId"),
-        "apiUrl": tenant_config.get("apiUrl"),
-        "apiKey": tenant_config.get("apiKey"),
-        "appName": app_name,
-        "planId": tenant_config.get("planId") or plan_tier,
-        "vertical": tenant_config.get("vertical"),
-        "features": tenant_config.get("features", []),
-        "brandColor": tenant_config.get("brandColor") or "#7c3aed",
-        "razorpayKeyId": os.environ.get("RAZORPAY_KEY_ID", ""),
-        "hosting": "amplify",
-    }
-    page_html = inject_production_runtime(html, runtime_config)
+    project = project or {}
+    live_url = f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+    page_html = post_process_production_html(
+        html,
+        project=project,
+        tenant_config=tenant_config,
+        live_url=live_url,
+    )
+    runtime_config = build_client_runtime_config(
+        tenant_config=tenant_config,
+        app_name=app_name,
+        project=project,
+        extra={"hosting": "amplify"},
+    )
+    page_html = inject_production_runtime(page_html, runtime_config)
 
     try:
         client = _amplify_client()
@@ -123,7 +126,8 @@ def deploy_to_amplify(
             project_id=project_id,
             tenant_config=tenant_config,
             app_name=app_name,
-            production_html=page_html,
+            production_html=html,
+            project=project,
         )
         return {
             "provider": "cloudfront",

@@ -76,6 +76,7 @@ def run_frontend_agent(
     kiro_spec: Dict[str, Any],
     preview_url: str,
     api_url: str,
+    tenant_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Frontend agent generates unique production HTML."""
     expert = supervisor_plan.get("expert") or expert_for_project(project)
@@ -104,7 +105,12 @@ def run_frontend_agent(
         html = extract_html(raw)
         if "<html" not in html.lower():
             raise ValueError("Invalid HTML from frontend agent")
-        html = post_process_production_html(html)
+        html = post_process_production_html(
+            html,
+            project=project,
+            tenant_config=tenant_config or {},
+            live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project.get('projectId') or project.get('project_id') or 'app'}/index.html",
+        )
         return {
             "html": html,
             "source": result.get("source", "agent_frontend"),
@@ -239,6 +245,7 @@ def run_production_swarm(
     infra: Optional[Dict[str, Any]] = None,
     phase: str = "full",
     supervisor_plan: Optional[Dict[str, Any]] = None,
+    tenant_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Execute the Bedrock Agent swarm for SF2 production.
@@ -266,6 +273,7 @@ def run_production_swarm(
                 kiro_spec=kiro_spec,
                 preview_url=preview_url,
                 api_url=api_url,
+                tenant_config=tenant_config or project.get("tenant_config") or {},
             )
             outputs["frontend"] = frontend
             outputs["phases"].append("frontend")

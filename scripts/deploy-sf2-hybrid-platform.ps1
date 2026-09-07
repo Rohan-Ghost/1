@@ -24,6 +24,22 @@ $sfPolicyFile = Join-Path $env:TEMP "sf2-sfn-lambda-policy.json"
 '@ | Set-Content -Encoding ascii $sfPolicyFile
 aws iam put-role-policy --role-name $SfRoleName --policy-name InvokeSf2HybridPipeline --policy-document "file://$sfPolicyFile" --profile $Profile 2>$null
 
+# CodeBuild permissions for mobile APK builds on sf2-hybrid-pipeline role
+$codebuildPolicyFile = Join-Path $env:TEMP "sf2-codebuild-policy.json"
+@'
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"],
+      "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build"
+    }
+  ]
+}
+'@ | Set-Content -Encoding ascii $codebuildPolicyFile
+aws iam put-role-policy --role-name sf2-hybrid-pipeline --policy-name Sf2MobileCodeBuildAccess --policy-document "file://$codebuildPolicyFile" --profile $Profile 2>$null
+
 # Delete failed stack if in ROLLBACK_COMPLETE
 $stackStatus = aws cloudformation describe-stacks --stack-name zappora-sf2-hybrid --profile $Profile --region $Region --query "Stacks[0].StackStatus" --output text 2>$null
 if ($stackStatus -eq "ROLLBACK_COMPLETE") {
@@ -83,11 +99,36 @@ try {
 if ($sf2Exists) {
     aws lambda update-function-code --function-name $Sf2Lambda --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile
     aws lambda wait function-updated --function-name $Sf2Lambda --region $Region --profile $Profile
-    aws lambda update-function-configuration --function-name $Sf2Lambda `
-        --handler sf2.handler.lambda_handler `
-        --timeout 300 --memory-size 1024 `
-        --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2Arn}" `
-        --region $Region --profile $Profile
+    $sf2CurrentEnv = aws lambda get-function-configuration --function-name $Sf2Lambda --region $Region --profile $Profile --output json | ConvertFrom-Json
+    $sf2Vars = @{}
+    if ($sf2CurrentEnv.Environment.Variables) {
+        $sf2CurrentEnv.Environment.Variables.PSObject.Properties | ForEach-Object { $sf2Vars[$_.Name] = $_.Value }
+    }
+    $sf2Vars["PROJECTS_TABLE_NAME"] = "zappora-projects"
+    $sf2Vars["SF2_STATE_MACHINE_ARN"] = $Sf2Arn
+    $sf2Vars["TENANTS_TABLE_NAME"] = "zappora-tenants"
+    $sf2Vars["TENANT_DATA_TABLE_NAME"] = "zappora-tenant-data"
+    $sf2Vars["COGNITO_USER_POOL_ID"] = "us-east-1_QV5rdAsN8"
+    $sf2Vars["COGNITO_APP_CLIENT_ID"] = "3g82kingkpkr5r3tiavl3ar6p6"
+    $sf2Vars["TENANT_API_BASE_URL"] = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
+    $sf2Vars["PREVIEW_HOSTING_BUCKET"] = "zappora-previews-prod-sf1"
+    $sf2Vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1m9w6nt5ms7rk.cloudfront.net"
+    $sf2Vars["MOBILE_CODEBUILD_PROJECT"] = "zappora-mobile-apk-build"
+    $sf2Vars["MOBILE_CODEBUILD_TIMEOUT"] = "240"
+    $sf2Vars["SF2_BEDROCK_ENABLED"] = "true"
+    $sf2Vars["SF2_BEDROCK_AGENTS_ENABLED"] = "true"
+    $sf2Vars["SF2_QUALITY_GATE_STRICT"] = "false"
+    $sf2EnvPath = Join-Path $env:TEMP "zappora-sf2-lambda-env-update.json"
+    $sf2Payload = @{
+        FunctionName = $Sf2Lambda
+        Handler = "sf2.handler.lambda_handler"
+        Timeout = 300
+        MemorySize = 1024
+        Environment = @{ Variables = $sf2Vars }
+    }
+    [System.IO.File]::WriteAllText($sf2EnvPath, ($sf2Payload | ConvertTo-Json -Depth 5 -Compress))
+    aws lambda update-function-configuration --cli-input-json "file://$($sf2EnvPath.Replace('\','/'))" --region $Region --profile $Profile
+    aws lambda wait function-updated --function-name $Sf2Lambda --region $Region --profile $Profile
 } else {
     Write-Host "Creating $Sf2Lambda (first deploy) ..."
     $roleArn = "arn:aws:iam::${AccountId}:role/sf2-hybrid-pipeline"

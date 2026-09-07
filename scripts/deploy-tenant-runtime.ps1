@@ -25,7 +25,8 @@ $runtimeFiles = @(
     "production-app-shell.js",
     "production-site-bridge.js",
     "production-shell.css",
-    "production-runtime-loader.js"
+    "production-runtime-loader.js",
+    "production-mnc.css"
 )
 foreach ($file in $runtimeFiles) {
     $localPath = Join-Path $runtimeDir $file
@@ -34,6 +35,19 @@ foreach ($file in $runtimeFiles) {
         aws s3 cp $localPath "s3://$Bucket/runtime/$file" --content-type $contentType --profile $Profile --region $Region
         Write-Host "  Uploaded: $file"
     }
+}
+
+# Self-host Tailwind play CDN for production pages (avoids third-party CDN at runtime)
+$vendorDir = Join-Path $runtimeDir "vendor"
+$tailwindLocal = Join-Path $vendorDir "tailwind.min.js"
+if (-not (Test-Path $tailwindLocal)) {
+    New-Item -ItemType Directory -Force -Path $vendorDir | Out-Null
+    Write-Host "  Downloading Tailwind play CDN to vendor/tailwind.min.js ..."
+    Invoke-WebRequest -Uri "https://cdn.tailwindcss.com" -OutFile $tailwindLocal -UseBasicParsing
+}
+if (Test-Path $tailwindLocal) {
+    aws s3 cp $tailwindLocal "s3://$Bucket/runtime/vendor/tailwind.min.js" --content-type "application/javascript" --profile $Profile --region $Region
+    Write-Host "  Uploaded: vendor/tailwind.min.js"
 }
 
 # 3. Build + deploy Lambdas (reuse sf2 hybrid deploy package steps)

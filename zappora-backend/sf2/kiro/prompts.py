@@ -61,16 +61,18 @@ EXISTING PREVIEW HTML (enhance — do not discard unique design):
 {preview_snippet}
 
 OUTPUT RULES (strict):
-- Return ONLY valid HTML. No markdown. Start with <!DOCTYPE html>.
+- Return ONLY valid HTML. No markdown. Start with <!DOCTYPE html> and end with </html>.
+- Complete document — never truncate mid-tag or mid-attribute. Close all tags.
 - Tailwind CDN + vanilla JS only. Mobile-first, accessible, production polish.
 - Indian market copy with ₹ pricing where relevant.
+- Use the real business name from the prompt — never "testing123", "Your Gym", or placeholder brands.
 - UNIQUE visual design — distinct layout, typography, color palette, and section structure per app. Never copy a generic template.
-- Sections: hero, services, pricing, social proof, FAQ, contact, footer with stable ids.
+- Required sections with stable ids: hero, services, pricing (#pricing), reviews (#reviews), FAQ (#faq), contact (#contact), legal footer (#legal).
 - Header buttons: data-zp-action="login", data-zp-action="dashboard", data-zp-action="book"
-- Pricing cards: each CTA button must have data-zp-plan-id="starter|pro|enterprise"
+- Pricing cards: each CTA button must have data-zp-plan-id="starter|pro|enterprise" and data-zp-action="plan-select"
 - Live dashboard widgets: use data-zp-bind="bookings.today", data-zp-bind="revenue.monthly", data-zp-bind-list="bookings"
 - Do NOT implement auth/booking JS — Zappora production runtime handles Layer 2.
-- Do NOT inject production API keys in HTML.
+- Do NOT inject preview-runtime-loader.js or production API keys in HTML.
 - Do NOT use {{template}} placeholders — use data-zp-bind attributes instead.
 - MNC quality: semantic HTML, meta viewport, og:title, consistent spacing, no lorem ipsum."""
 

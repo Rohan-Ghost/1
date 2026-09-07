@@ -7,15 +7,16 @@ import hashlib
 import os
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import boto3
 from botocore.exceptions import ClientError
 
 from tenant_runtime import extended_api
+from tenant_runtime.auth_rbac import normalize_role, role_allows
 from tenant_runtime.plan_gate import check_route_access
-from tenant_runtime.repository import get_tenant, list_entities, put_entity
+from tenant_runtime.repository import get_entity, get_tenant, list_entities, put_entity
 
 COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
 COGNITO_CLIENT_ID = os.environ.get("COGNITO_APP_CLIENT_ID", "")
@@ -25,31 +26,102 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _validate_tenant_access(tenant_id: str, headers: Dict[str, str]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+def _validate_tenant_access(
+    tenant_id: str,
+    headers: Dict[str, str],
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """Validate caller; returns (tenant, error, role)."""
     tenant = get_tenant(tenant_id)
     if not tenant or tenant.get("status") != "live":
-        return None, "Tenant not found or not active."
+        return None, "Tenant not found or not active.", None
     api_key = headers.get("x-tenant-api-key") or headers.get("X-Tenant-Api-Key", "")
     auth = headers.get("authorization") or headers.get("Authorization", "")
     if not api_key and not auth:
-        return None, "Unauthorized."
+        return None, "Unauthorized.", None
     if api_key and hmac.compare_digest(api_key, tenant.get("api_key", "")):
-        return tenant, None
-    if auth.startswith("Bearer ") and COGNITO_POOL_ID:
+        return tenant, None, "admin"
+    if auth.startswith("Bearer "):
         token = auth[7:].strip()
-        if _verify_cognito_token(token, tenant_id):
-            return tenant, None
-    return None, "Unauthorized."
+        if token.startswith("local_"):
+            session = _find_local_session(tenant_id, token)
+            if session:
+                return tenant, None, session.get("role", "customer")
+            return None, "Unauthorized.", None
+        if COGNITO_POOL_ID:
+            role = _cognito_role_from_token(token, tenant_id)
+            if role:
+                return tenant, None, role
+    return None, "Unauthorized.", None
 
 
-def _verify_cognito_token(token: str, tenant_id: str) -> bool:
+def _find_local_session(tenant_id: str, token: str) -> Optional[Dict[str, Any]]:
+    session = get_entity(tenant_id, f"SESSION#{token}")
+    if not session:
+        return None
+    expires = session.get("expiresAt") or session.get("expires_at")
+    if expires:
+        try:
+            exp = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+            if exp < datetime.now(timezone.utc):
+                return None
+        except ValueError:
+            pass
+    return session
+
+
+def _issue_local_session(tenant_id: str, user: Dict[str, Any]) -> Tuple[str, str]:
+    token = f"local_{secrets.token_hex(24)}"
+    role = user.get("role") or "customer"
+    expires_at = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
+    put_entity(
+        tenant_id,
+        "SESSION",
+        {
+            "token": token,
+            "userId": user.get("entity_id"),
+            "email": user.get("email"),
+            "role": role,
+            "expiresAt": expires_at,
+        },
+        entity_id=token,
+    )
+    return token, role
+
+
+def _cognito_role_from_token(token: str, tenant_id: str) -> Optional[str]:
     try:
         client = boto3.client("cognito-idp")
         response = client.get_user(AccessToken=token)
         attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
-        return attrs.get("custom:tenant_id", tenant_id) == tenant_id
+        if attrs.get("custom:tenant_id", tenant_id) != tenant_id:
+            return None
+        return attrs.get("custom:role") or "customer"
     except ClientError:
-        return False
+        return None
+
+
+def _verify_cognito_token(token: str, tenant_id: str) -> bool:
+    return _cognito_role_from_token(token, tenant_id) is not None
+
+
+def _local_signin_response(tenant_id: str, email: str, password: str) -> Dict[str, Any]:
+    user = _find_local_user(tenant_id, email)
+    if not user:
+        raise ValueError("Invalid email or password.")
+    stored_hash = user.get("passwordHash") or ""
+    if stored_hash and not hmac.compare_digest(stored_hash, _hash_password(password)):
+        raise ValueError("Invalid email or password.")
+    token, role = _issue_local_session(tenant_id, user)
+    return {
+        "email": email,
+        "name": user.get("name") or email.split("@")[0],
+        "role": role,
+        "userId": user.get("entity_id"),
+        "token": token,
+        "accessToken": token,
+        "expiresIn": 28800,
+        "mode": "local",
+    }
 
 
 def get_config(tenant_id: str) -> Dict[str, Any]:
@@ -73,6 +145,75 @@ def list_services(tenant_id: str) -> List[Dict[str, Any]]:
     return [_public_entity(item) for item in items]
 
 
+def list_stylists(tenant_id: str) -> List[Dict[str, Any]]:
+    items = list_entities(tenant_id, "STAFF")
+    stylists = [_public_entity(item) for item in items if item.get("active", True)]
+    if stylists:
+        return stylists
+    return [
+        {
+            "id": "staff-default",
+            "name": "Any available stylist",
+            "specialty": "general",
+            "active": True,
+        }
+    ]
+
+
+def get_available_slots(
+    tenant_id: str,
+    date: str,
+    stylist_id: str = "",
+    service_id: str = "",
+) -> List[Dict[str, Any]]:
+    """Return 30-minute appointment slots for a calendar day (9:00–19:30 IST)."""
+    day_str = (date or _now_iso())[:10]
+    try:
+        day = datetime.strptime(day_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    duration_min = 30
+    if service_id:
+        for svc in list_entities(tenant_id, "SERVICE", limit=50):
+            if svc.get("entity_id") == service_id:
+                duration_min = int(svc.get("durationMin") or 30)
+                break
+
+    bookings = list_entities(tenant_id, "BOOKING", limit=500)
+    booked: set[str] = set()
+    for booking in bookings:
+        if booking.get("status") == "cancelled":
+            continue
+        start = str(booking.get("start") or "")
+        if not start.startswith(day_str):
+            continue
+        if stylist_id and booking.get("stylistId") and booking.get("stylistId") != stylist_id:
+            continue
+        booked.add(start)
+
+    slots: List[Dict[str, Any]] = []
+    for hour in range(9, 20):
+        for minute in (0, 30):
+            if hour == 19 and minute > 0:
+                continue
+            slot_dt = day.replace(hour=hour, minute=minute)
+            iso = slot_dt.isoformat().replace("+00:00", "Z")
+            if iso in booked:
+                continue
+            end_dt = slot_dt + timedelta(minutes=duration_min)
+            slots.append(
+                {
+                    "start": iso,
+                    "end": end_dt.isoformat().replace("+00:00", "Z"),
+                    "stylistId": stylist_id or "",
+                    "serviceId": service_id or "",
+                    "available": True,
+                }
+            )
+    return slots[:24]
+
+
 def list_bookings(tenant_id: str) -> List[Dict[str, Any]]:
     items = list_entities(tenant_id, "BOOKING")
     return [_public_entity(item) for item in items]
@@ -82,18 +223,23 @@ def create_booking(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     service_name = body.get("serviceName") or body.get("service", "Service")
     customer = body.get("customer") or body.get("customerName", "Walk-in")
     start = body.get("start") or body.get("scheduledAt") or _now_iso()
-    amount = int(body.get("amount") or body.get("price") or 0)
+    amount = int(body.get("amount") or body.get("price") or body.get("deposit") or 0)
     item = put_entity(
         tenant_id,
         "BOOKING",
         {
             "serviceName": service_name,
+            "serviceId": body.get("serviceId", ""),
+            "stylistId": body.get("stylistId", ""),
+            "stylistName": body.get("stylistName", ""),
             "customer": customer,
+            "phone": body.get("phone", ""),
             "start": start,
             "status": body.get("status", "confirmed"),
             "amount": amount,
             "currency": body.get("currency", "INR"),
             "notes": body.get("notes", ""),
+            "paymentId": body.get("paymentId", ""),
         },
     )
     return _public_entity(item)
@@ -149,7 +295,9 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     name = body.get("name") or email.split("@")[0]
-    role = body.get("role") or "customer"
+    role = normalize_role(body.get("role") or "customer")
+    if role not in ("customer",):
+        role = "customer"
     if not email or not password:
         raise ValueError("email and password are required.")
     if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
@@ -161,6 +309,12 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             entity_id=user_id,
         )
         token = f"local_{secrets.token_hex(16)}"
+        put_entity(
+            tenant_id,
+            "SESSION",
+            {"token": token, "userId": user_id, "email": email, "role": role, "expiresAt": (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()},
+            entity_id=token,
+        )
         return {
             "userId": user_id,
             "email": email,
@@ -193,28 +347,10 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
 def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
-    role_hint = body.get("role") or ""
     if not email or not password:
         raise ValueError("email and password are required.")
     if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
-        user = _find_local_user(tenant_id, email)
-        if not user:
-            raise ValueError("Invalid email or password.")
-        stored_hash = user.get("passwordHash") or ""
-        if stored_hash and not hmac.compare_digest(stored_hash, _hash_password(password)):
-            raise ValueError("Invalid email or password.")
-        token = f"local_{secrets.token_hex(16)}"
-        role = user.get("role") or role_hint or "customer"
-        return {
-            "email": email,
-            "name": user.get("name") or email.split("@")[0],
-            "role": role,
-            "userId": user.get("entity_id"),
-            "token": token,
-            "accessToken": token,
-            "expiresIn": 3600,
-            "mode": "local",
-        }
+        return _local_signin_response(tenant_id, email, password)
 
     client = boto3.client("cognito-idp")
     try:
@@ -224,11 +360,13 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             AuthParameters={"USERNAME": email, "PASSWORD": password},
         )
         result = response.get("AuthenticationResult", {})
-        role = role_hint or "customer"
+        role = "customer"
+        name = email.split("@")[0]
         try:
             user_info = client.get_user(AccessToken=result.get("AccessToken", ""))
             attrs = {a["Name"]: a["Value"] for a in user_info.get("UserAttributes", [])}
             role = attrs.get("custom:role") or role
+            name = attrs.get("name") or name
         except ClientError:
             pass
         return {
@@ -237,11 +375,15 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "refreshToken": result.get("RefreshToken"),
             "expiresIn": result.get("ExpiresIn"),
             "email": email,
-            "role": role,
+            "name": name,
+            "role": normalize_role(role),
             "mode": "cognito",
         }
-    except ClientError as exc:
-        raise ValueError(exc.response["Error"].get("Message", "Sign in failed.")) from exc
+    except ClientError:
+        try:
+            return _local_signin_response(tenant_id, email, password)
+        except ValueError:
+            raise ValueError("Invalid email or password.") from None
 
 
 def _public_entity(item: Dict[str, Any]) -> Dict[str, Any]:
@@ -260,6 +402,7 @@ def dispatch_tenant_request(
     sub_path: str,
     body: Dict[str, Any],
     headers: Dict[str, str],
+    query: Optional[Dict[str, str]] = None,
 ) -> Tuple[int, Dict[str, Any]]:
     path = sub_path.strip("/")
     segments = [s for s in path.split("/") if s]
@@ -270,14 +413,17 @@ def dispatch_tenant_request(
     if not segments and method == "GET":
         return 200, get_config(tenant_id)
 
-    public_read = segments and segments[0] in ("config", "services", "health") and method == "GET"
+    query = query or {}
+    public_read = segments and segments[0] in ("config", "services", "stylists", "slots", "health") and method == "GET"
+    public_booking = segments and segments[0] == "bookings" and method == "POST"
     public_auth = segments and segments[0] == "auth" and len(segments) > 1 and segments[1] in ("signup", "signin") and method == "POST"
-    if not public_read and not public_auth:
-        tenant, error = _validate_tenant_access(tenant_id, headers)
+    if not public_read and not public_booking and not public_auth:
+        tenant, error, caller_role = _validate_tenant_access(tenant_id, headers)
         if error:
             return 401, {"error": error}
     else:
         tenant = get_tenant(tenant_id)
+        caller_role = None
         if not tenant:
             return 404, {"error": "Tenant not found."}
 
@@ -286,11 +432,26 @@ def dispatch_tenant_request(
     if not allowed:
         return 403, {"error": gate_error, "upgradeRequired": True}
 
+    if caller_role and resource not in ("health", "config", "auth"):
+        rbac_ok, rbac_error = role_allows(resource, method, caller_role)
+        if not rbac_ok:
+            return 403, {"error": rbac_error or "Forbidden.", "requiredRole": "admin"}
+
     try:
         if resource == "config" and method == "GET":
             return 200, get_config(tenant_id)
         if resource == "services" and method == "GET":
             return 200, {"services": list_services(tenant_id)}
+        if resource == "stylists" and method == "GET":
+            return 200, {"stylists": list_stylists(tenant_id)}
+        if resource == "slots" and method == "GET":
+            date = segments[1] if len(segments) > 1 else query.get("date") or _now_iso()[:10]
+            stylist_id = query.get("stylistId") or (segments[2] if len(segments) > 2 else "")
+            service_id = query.get("serviceId") or query.get("service") or ""
+            return 200, {
+                "date": date[:10],
+                "slots": get_available_slots(tenant_id, date, stylist_id, service_id),
+            }
         if resource == "bookings":
             if method == "GET":
                 return 200, {"bookings": list_bookings(tenant_id)}

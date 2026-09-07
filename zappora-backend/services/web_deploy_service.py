@@ -8,29 +8,33 @@ import re
 from typing import Any, Dict
 
 from services.artifact_service import PREVIEW_BUCKET, PREVIEW_CLOUDFRONT_DOMAIN, _preview_key_from_url, _s3
+from services.html_completeness import finalize_production_html
 from services.preview_proxy_service import fetch_preview_html
+from services.runtime_config import build_client_runtime_config
 
 
 PRODUCTION_MARKER = "<!-- zappora-production-runtime -->"
 
 
-def post_process_production_html(page_html: str) -> str:
-    """Sanitize production HTML before runtime injection."""
+def post_process_production_html(page_html: str, *, project: Dict[str, Any] | None = None, tenant_config: Dict[str, Any] | None = None, live_url: str = "") -> str:
+    """Sanitize and complete production HTML before runtime injection."""
     if not page_html:
         return page_html
-    # Replace common template leaks with bindable placeholders
-    page_html = re.sub(
-        r"\{\{customer\}\}\s*[—\-]\s*\{\{serviceName\}\}\s*[—\-]\s*\{\{status\}\}",
-        '<span data-zp-bind-list="bookings"></span>',
+    project = project or {}
+    tenant_config = tenant_config or {}
+    runtime_base = _runtime_assets_base()
+    page_html = finalize_production_html(
         page_html,
-        flags=re.IGNORECASE,
+        project=project,
+        tenant_config=tenant_config,
+        runtime_base=runtime_base,
+        live_url=live_url,
     )
-    page_html = re.sub(r"\{\{[^}]+\}\}", "—", page_html)
     # Ensure pricing CTAs have plan ids when missing
     for plan_id, pattern in (
-        ("starter", r"(Get Started|Starter)"),
-        ("pro", r"(Start Free Trial|Most Popular|Pro)"),
-        ("enterprise", r"(Enterprise|Contact Sales)"),
+        ("starter", r"(Get Started|Starter|Glow Starter|Choose Starter)"),
+        ("pro", r"(Start Free Trial|Most Popular|Pro|Radiance Pro)"),
+        ("enterprise", r"(Enterprise|Contact Sales|Elite)"),
     ):
         page_html = re.sub(
             rf'(<button[^>]*)(>[^<]*{pattern}[^<]*</button>)',
@@ -50,11 +54,32 @@ def _runtime_assets_base() -> str:
 
 
 def inject_production_runtime(page_html: str, config: Dict[str, Any]) -> str:
+    page_html = re.sub(
+        r'<script[^>]*>\s*window\.__ZAPPORA_PRODUCTION_CONFIG__[^<]*</script>\s*',
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
+    page_html = re.sub(
+        r'<script[^>]*>\s*window\.__ZAPPORA_PREVIEW_CONFIG__[^<]*</script>\s*',
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
     if PRODUCTION_MARKER in page_html:
-        return page_html
+        page_html = page_html.replace(PRODUCTION_MARKER, "")
+    page_html = re.sub(
+        r'<script[^>]*production-runtime(?:-loader)?\.js[^>]*>\s*</script>\s*',
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
 
-    config_payload = json.dumps(config, ensure_ascii=True)
-    v = "v=2"
+    safe_config = dict(config)
+    safe_config.pop("apiKey", None)
+
+    config_payload = json.dumps(safe_config, ensure_ascii=True)
+    v = "v=3"
     base = _runtime_assets_base()
     injection = (
         f"{PRODUCTION_MARKER}\n"
@@ -73,10 +98,12 @@ def deploy_production_web(
     tenant_config: Dict[str, Any],
     app_name: str = "App",
     production_html: str = "",
+    project: Dict[str, Any] | None = None,
 ) -> str:
     """Promote preview to live path with production API runtime injected."""
     preview_url = (preview_url or "").strip()
     project_id = (project_id or "app").strip()
+    project = project or {}
     if not preview_url and not production_html:
         return ""
 
@@ -88,24 +115,13 @@ def deploy_production_web(
         obj = _s3().get_object(Bucket=PREVIEW_BUCKET, Key=source_key)
         html = obj["Body"].read().decode("utf-8", errors="replace")
 
-    html = post_process_production_html(html)
-    runtime_config = {
-        "mode": "production",
-        "tenantId": tenant_config.get("tenantId"),
-        "apiUrl": tenant_config.get("apiUrl"),
-        "apiKey": tenant_config.get("apiKey"),
-        "appName": app_name,
-        "planId": tenant_config.get("planId"),
-        "vertical": tenant_config.get("vertical"),
-        "features": tenant_config.get("features", []),
-        "brandColor": tenant_config.get("brandColor") or "#7c3aed",
-        "razorpayKeyId": os.environ.get("RAZORPAY_KEY_ID", ""),
-        "platformApiBase": os.environ.get(
-            "TENANT_API_BASE_URL",
-            "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps",
-        ),
-        "businessConfiguration": tenant_config.get("businessConfiguration", {}),
-    }
+    live_url = f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/live/{project_id}/index.html"
+    html = post_process_production_html(html, project=project, tenant_config=tenant_config, live_url=live_url)
+    runtime_config = build_client_runtime_config(
+        tenant_config=tenant_config,
+        app_name=app_name,
+        project=project,
+    )
     html = inject_production_runtime(html, runtime_config)
 
     dest_key = f"live/{project_id}/index.html"
@@ -117,7 +133,7 @@ def deploy_production_web(
             ContentType="text/html; charset=utf-8",
             CacheControl="max-age=60",
         )
-        return f"https://{PREVIEW_CLOUDFRONT_DOMAIN}/{dest_key}"
+        return live_url
     except Exception:
         if preview_url.startswith("http"):
             return preview_url

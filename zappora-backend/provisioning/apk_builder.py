@@ -60,6 +60,11 @@ def build_capacitor_source_zip(
                     "version": "1.0.0",
                     "private": True,
                     "scripts": {"build": "echo web assets ready"},
+                    "dependencies": {
+                        "@capacitor/core": "^6.2.0",
+                        "@capacitor/cli": "^6.2.0",
+                        "@capacitor/android": "^6.2.0",
+                    },
                 },
                 indent=2,
             ),
@@ -103,7 +108,7 @@ def trigger_apk_codebuild(
         response = codebuild.start_build(
             projectName=CODEBUILD_PROJECT,
             sourceTypeOverride="S3",
-            sourceLocation=f"{ARTIFACT_BUCKET}/{input_key}",
+            sourceLocationOverride=f"{ARTIFACT_BUCKET}/{input_key}",
             artifactsOverride={
                 "type": "S3",
                 "location": ARTIFACT_BUCKET,

@@ -326,6 +326,7 @@ def run_pipeline(
         preview_url=preview_url,
         api_url=backend.get("apiUrl", ""),
         supervisor_plan=supervisor_plan,
+        tenant_config=tenant_config,
     )
     production_html = frontend_result.get("html", "")
     project["production_html"] = production_html
@@ -347,6 +348,7 @@ def run_pipeline(
         features=plan_architecture.get("features") or [],
         phase="review",
         supervisor_plan=supervisor_plan,
+        tenant_config=tenant_config,
     )
     project["production_html"] = production_html
     ir["agentReview"] = review_swarm

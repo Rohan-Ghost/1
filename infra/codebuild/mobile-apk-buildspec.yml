@@ -6,27 +6,39 @@ phases:
       nodejs: 20
       java: corretto17
     commands:
-      - npm install -g @capacitor/cli@6 @capacitor/core@6 @capacitor/android@6
+      - npm install -g @capacitor/cli@6
+      - export ANDROID_HOME=/tmp/android-sdk
+      - mkdir -p $ANDROID_HOME/cmdline-tools
+      - curl -sSLo /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+      - unzip -q /tmp/cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
+      - mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+      - yes | sdkmanager --licenses || true
+      - sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - echo "ANDROID_HOME=$ANDROID_HOME" >> /tmp/android_env
   pre_build:
     commands:
+      - export ANDROID_HOME=/tmp/android-sdk
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
       - echo "Building Zappora mobile shell for $ZAPPORA_PROJECT_ID"
       - cat zappora-build.json
+      - npm install
   build:
     commands:
-      - |
-        APP_ID=$(python3 -c "import json; print(json.load(open('zappora-build.json'))['packageName'])")
-        APP_NAME=$(python3 -c "import json; print(json.load(open('zappora-build.json'))['appName'])")
-        npx cap init "$APP_NAME" "$APP_ID" --web-dir www
-        npx cap add android
-        cd android
-        chmod +x gradlew
-        ./gradlew assembleDebug
-        cp app/build/outputs/apk/debug/app-debug.apk ../zappora-debug.apk
+      - export ANDROID_HOME=/tmp/android-sdk
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+      - npx cap add android
+      - npx cap sync android
+      - cd android
+      - echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - chmod +x gradlew
+      - ./gradlew assembleDebug --no-daemon
+      - cp app/build/outputs/apk/debug/app-debug.apk ../zappora-debug.apk
   post_build:
     commands:
-      - |
-        SHORT_ID="${ZAPPORA_SHORT_ID:-app}"
-        aws s3 cp zappora-debug.apk "s3://${CODEBUILD_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
+      - SHORT_ID="${ZAPPORA_SHORT_ID:-app}"
+      - test -f zappora-debug.apk
+      - aws s3 cp zappora-debug.apk "s3://${CODEBUILD_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
 
 artifacts:
   files:

@@ -27,12 +27,17 @@ def _handle_tenant_api(event: Dict[str, Any], context) -> Dict[str, Any]:
         except ValueError as exc:
             return response(400, {"error": str(exc)})
 
+    query = event.get("queryStringParameters") or {}
+    if query is None:
+        query = {}
+
     status_code, payload = dispatch_tenant_request(
         tenant_id,
         method.upper(),
         sub_path,
         body,
         _headers_from_event(event),
+        query=query,
     )
     result = response(status_code, payload)
     origin = _headers_from_event(event).get("origin", "")

@@ -8,6 +8,8 @@ import zipfile
 from io import BytesIO
 from typing import Any, Dict, List, Tuple
 
+from services.html_completeness import validate_production_html
+
 import boto3
 from botocore.exceptions import ClientError
 
@@ -41,23 +43,24 @@ def validate_html_quality(html: str) -> Tuple[List[str], List[str]]:
         issues.append("HTML is empty or too short for production")
         return issues, warnings
 
+    mnc_issues, mnc_warnings = validate_production_html(html)
+    if _strict_mode():
+        issues.extend(mnc_issues)
+    else:
+        warnings.extend(mnc_issues)
+    warnings.extend(mnc_warnings)
+
     lower = html.lower()
     if "<!doctype" not in lower:
         warnings.append("Missing DOCTYPE declaration")
-    if "<html" not in lower:
-        issues.append("Missing <html> root element")
-    if 'name="viewport"' not in lower and "name='viewport'" not in lower:
-        warnings.append("Missing viewport meta tag for mobile")
     if "lorem ipsum" in lower:
         issues.append("Placeholder lorem ipsum text detected")
     if re.search(r"\{\{[^}]+\}\}", html):
         issues.append("Unresolved template placeholders detected ({{...}})")
-    if "<section" not in lower and "<main" not in lower:
-        warnings.append("No semantic section/main landmarks")
     if "data-zp-action" not in html:
         warnings.append("Missing Zappora runtime action hooks (data-zp-action)")
-    if "production-site-bridge" not in html and "production-runtime-loader" not in html and "zappora-production-runtime" not in html:
-        warnings.append("Production runtime stack not injected")
+    if "production-runtime-loader" not in html and "zappora-production-runtime" not in html:
+        warnings.append("Production runtime loader not injected (expected at deploy time)")
     return issues, warnings
 
 
@@ -94,6 +97,53 @@ def validate_tenant_api(api_url: str, api_key: str = "") -> Tuple[List[str], Lis
         except Exception as exc:
             warnings.append(f"Services endpoint check: {exc}")
 
+    return issues, warnings
+
+
+def validate_tenant_auth(api_url: str, *, vertical: str = "fitness", app_name: str = "App") -> Tuple[List[str], List[str]]:
+    """Smoke-test signin and RBAC for production deploys."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not api_url or not api_url.startswith("http"):
+        return issues, warnings
+    try:
+        import json
+        import urllib.request
+
+        slug = "".join(c for c in (app_name or "app").lower() if c.isalnum())[:16] or "app"
+        if vertical.lower() in ("beauty", "salon", "spa"):
+            email, password, role = f"admin@{slug}.in", "Admin@123", "admin"
+        else:
+            email, password, role = f"admin@{slug}.in", "Admin@123", "admin"
+
+        signin_url = api_url.rstrip("/") + "/auth/signin"
+        payload = json.dumps({"email": email, "password": password, "role": role}).encode("utf-8")
+        req = urllib.request.Request(
+            signin_url,
+            data=payload,
+            method="POST",
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            token = body.get("accessToken") or body.get("token")
+            if not token:
+                warnings.append("Auth signin succeeded but returned no token (check Cognito provisioning)")
+            else:
+                bookings_url = api_url.rstrip("/") + "/bookings"
+                authed = urllib.request.Request(
+                    bookings_url,
+                    method="GET",
+                    headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                )
+                with urllib.request.urlopen(authed, timeout=10) as bookings_resp:
+                    if bookings_resp.status != 200:
+                        issues.append(f"Authenticated bookings check returned HTTP {bookings_resp.status}")
+    except Exception as exc:
+        if _strict_mode():
+            issues.append(f"Production auth smoke test failed: {exc}")
+        else:
+            warnings.append(f"Production auth smoke test: {exc}")
     return issues, warnings
 
 
@@ -168,6 +218,17 @@ def run_quality_gate(
         warnings.extend(api_issues)
     warnings.extend(api_warnings)
 
+    auth_issues, auth_warnings = validate_tenant_auth(
+        api_url,
+        vertical=ir.get("vertical", "fitness"),
+        app_name=ir.get("appName", "App"),
+    )
+    if _strict_mode():
+        issues.extend(auth_issues)
+    else:
+        warnings.extend(auth_issues)
+    warnings.extend(auth_warnings)
+
     mobile_issues, mobile_warnings = validate_mobile_artifacts(artifacts)
     issues.extend(mobile_issues)
     warnings.extend(mobile_warnings)
@@ -185,6 +246,7 @@ def run_quality_gate(
         "checks": {
             "htmlValid": len(html_issues) == 0,
             "apiHealthy": len(api_issues) == 0,
+            "authWorking": len(auth_issues) == 0,
             "mobileArtifacts": len(mobile_issues) == 0,
         },
     }

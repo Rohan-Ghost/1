@@ -9,8 +9,19 @@
   const AUTH_KEY = 'zappora.production.session';
   const THEME_KEY = 'zappora.theme';
 
+  const PUBLIC_GET = /^\/(health|config|services|stylists|slots(\/|$)?)/;
+  const PUBLIC_POST = /^\/(auth\/(signup|signin)|bookings)$/;
+
   function readConfig() {
     return global.__ZAPPORA_PRODUCTION_CONFIG__ || global.__ZAPPORA_PREVIEW_CONFIG__ || {};
+  }
+
+  function isPublicRequest(path, method) {
+    const normalized = path.startsWith('/') ? path : `/${path}`;
+    const verb = (method || 'GET').toUpperCase();
+    if (verb === 'GET' && PUBLIC_GET.test(normalized)) return true;
+    if (verb === 'POST' && PUBLIC_POST.test(normalized)) return true;
+    return false;
   }
 
   function apiBase(config) {
@@ -55,9 +66,11 @@
     emit('auth.logout', {});
   }
 
-  function headers(config) {
+  function headers(config, path, method) {
     const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
-    if (config.apiKey) h['X-Tenant-Api-Key'] = config.apiKey;
+    if (!isPublicRequest(path, method) && config.apiKey) {
+      h['X-Tenant-Api-Key'] = config.apiKey;
+    }
     const session = getSession();
     const token = session.token || config.accessToken || localStorage.getItem('zappora_access_token');
     if (token) h.Authorization = `Bearer ${token}`;
@@ -67,10 +80,11 @@
   async function request(config, path, options) {
     const base = apiBase(config);
     if (!base) throw new Error('Production API URL is not configured.');
+    const method = options?.method || 'GET';
     const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
     const res = await fetch(url, {
       ...options,
-      headers: { ...headers(config), ...(options?.headers || {}) },
+      headers: { ...headers(config, path, method), ...(options?.headers || {}) },
     });
     let body = {};
     try { body = await res.json(); } catch { body = {}; }
@@ -86,6 +100,7 @@
   function inferRole(email) {
     const e = String(email || '').toLowerCase();
     if (/admin|owner|manager/.test(e)) return 'admin';
+    if (/stylist|salon|beauty/.test(e)) return 'trainer';
     if (/trainer|coach|staff|employee/.test(e)) return 'trainer';
     return 'customer';
   }
@@ -123,6 +138,27 @@
         category: s.category || 'general',
         popular: Boolean(s.featured || s.popular),
       }));
+    },
+
+    async getStylists() {
+      const data = await request(readConfig(), '/stylists', { method: 'GET' });
+      return (data.stylists || []).map((s) => ({
+        id: s.id || s.entity_id,
+        name: s.name,
+        specialty: s.specialty || s.role || 'general',
+        active: s.active !== false,
+      }));
+    },
+
+    async getAvailableSlots(date, stylistId, serviceId) {
+      const day = String(date || new Date().toISOString()).slice(0, 10);
+      const params = new URLSearchParams();
+      if (stylistId) params.set('stylistId', stylistId);
+      if (serviceId) params.set('serviceId', serviceId);
+      const qs = params.toString();
+      const path = `/slots/${day}${qs ? `?${qs}` : ''}`;
+      const data = await request(readConfig(), path, { method: 'GET' });
+      return data.slots || [];
     },
 
     async getBookings() {
@@ -183,7 +219,7 @@
         method: 'POST',
         body: JSON.stringify({ email, password, role: roleHint }),
       });
-      const role = result.role || roleHint || inferRole(email);
+      const role = result.role || roleHint || 'customer';
       const user = {
         email: result.email || email,
         name: result.name || email.split('@')[0],
@@ -233,7 +269,7 @@
       return {
         business: {
           name: config.appName || 'Business',
-          category: config.businessConfiguration?.businessCategory || config.vertical || 'Fitness',
+          category: config.businessCategory || config.businessConfiguration?.businessCategory || config.vertical || 'Fitness',
           currency: 'INR',
           color: config.brandColor || '#7c3aed',
         },
@@ -255,6 +291,13 @@
     listPlans() {
       const config = readConfig();
       const vertical = (config.vertical || 'fitness').toLowerCase();
+      if (vertical.includes('beaut') || vertical.includes('salon') || vertical.includes('spa')) {
+        return [
+          { id: 'starter', name: 'Glow Starter', price: 999, popular: false, features: ['2 services/month', 'Priority booking', 'Member offers'] },
+          { id: 'pro', name: 'Radiance Pro', price: 2499, popular: true, features: ['Unlimited basic services', '10% product discount', 'Free head massage monthly'] },
+          { id: 'enterprise', name: 'Elite Membership', price: 5999, popular: false, features: ['All services included', 'Home visits', 'Dedicated stylist', 'Bridal package credit'] },
+        ];
+      }
       if (vertical.includes('fit') || vertical.includes('gym')) {
         return [
           { id: 'starter', name: 'Starter', price: 999, popular: false, features: ['Up to 100 members', 'QR attendance', 'UPI payments', 'Basic analytics'] },

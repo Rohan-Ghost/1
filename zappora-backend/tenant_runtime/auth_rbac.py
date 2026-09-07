@@ -1,0 +1,51 @@
+"""Role-based access control for tenant API routes."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+# Routes requiring authentication and allowed roles (industry-standard staff portals)
+ROUTE_ROLES: Dict[str, Set[str]] = {
+    "analytics": {"admin", "owner"},
+    "customers": {"admin", "owner", "trainer", "staff", "employee"},
+    "payments": {"admin", "owner"},
+    "inventory": {"admin", "owner", "trainer", "staff"},
+    "crm": {"admin", "owner"},
+    "api-keys": {"admin", "owner"},
+    "branding": {"admin", "owner"},
+    "email": {"admin", "owner", "trainer", "staff"},
+    "whatsapp": {"admin", "owner", "trainer", "staff"},
+    "push": {"admin", "owner"},
+    "maps": {"admin", "owner", "trainer", "staff", "customer"},
+    "bookings": {"admin", "owner", "trainer", "staff", "employee", "customer"},
+}
+
+READ_ONLY_CUSTOMER_RESOURCES = {"bookings"}
+
+
+def normalize_role(role: str) -> str:
+    role = (role or "customer").lower()
+    if role in ("owner", "manager"):
+        return "admin"
+    if role in ("stylist", "staff", "employee", "coach", "doctor", "host"):
+        return "trainer"
+    return role
+
+
+def role_allows(resource: str, method: str, role: str) -> Tuple[bool, Optional[str]]:
+    """Return whether the caller role may access resource/method."""
+    normalized = normalize_role(role)
+    allowed = ROUTE_ROLES.get(resource)
+    if not allowed:
+        return True, None
+    if normalized not in allowed and normalized != "admin":
+        return False, f"Role '{role}' cannot access {resource}."
+    if resource in READ_ONLY_CUSTOMER_RESOURCES and normalized == "customer" and method != "GET":
+        if method == "POST" and resource == "bookings":
+            return True, None
+        return False, f"Customers have read-only access to {resource}."
+    return True, None
+
+
+def admin_only_resources() -> List[str]:
+    return [k for k, roles in ROUTE_ROLES.items() if roles <= {"admin", "owner"}]

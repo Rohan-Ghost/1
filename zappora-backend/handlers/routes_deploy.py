@@ -154,13 +154,25 @@ def _handle_deploy_artifact(event: Dict[str, Any], context) -> Dict[str, Any]:
     if not field:
         return response(400, {"error": f"Unsupported artifact type: {artifact_type}"})
 
+    build_status = artifacts.get("androidBuildStatus", "")
+    installable = build_status == "SUCCEEDED"
+    if artifact_type.lower() in ("android-apk", "android-aab") and not installable:
+        field = "expoSourceZipUrl"
+
     download_url = artifacts.get(field, "")
     if download_url.startswith("s3://"):
         app_name = (stored or {}).get("preview", {}).get("appName", "app")
-        ext = artifact_type.split("-")[-1]
+        if field == "expoSourceZipUrl":
+            filename = f"{app_name}-expo-source.zip"
+            content_type = "application/zip"
+        else:
+            ext = artifact_type.split("-")[-1]
+            filename = f"{app_name}.{ext}"
+            content_type = "application/vnd.android.package-archive" if ext == "apk" else "application/octet-stream"
         download_url = presign_s3_uri(
             download_url,
-            filename=f"{app_name}.{ext}",
+            filename=filename,
+            content_type=content_type,
         )
 
     if not download_url:

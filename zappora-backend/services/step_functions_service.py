@@ -264,6 +264,8 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "amplifyAppId": output.get("amplifyAppId") or "",
         "androidApkUrl": resolved_artifacts.get("androidApkUrl", ""),
         "androidAabUrl": resolved_artifacts.get("androidAabUrl", ""),
+        "expoSourceZipUrl": resolved_artifacts.get("expoSourceZipUrl", ""),
+        "androidBuildStatus": resolved_artifacts.get("androidBuildStatus", output.get("androidBuildStatus", "")),
         "iosBuildUrl": resolved_artifacts.get("iosBuildUrl", ""),
         "bundleIds": output.get("bundleIds") or {},
         "previewUrl": output.get("previewUrl") or preview_from_input,
