@@ -143,8 +143,12 @@ function renderDashboard(admin, summary) {
   document.getElementById('admin-refresh').addEventListener('click', () => refreshBi(true));
 }
 
+async function getAdminToken() {
+  return AuthService.getAccessToken?.() || AuthService.getApiToken?.() || null;
+}
+
 async function refreshBi(showToast = false) {
-  const token = await AuthService.getApiToken();
+  const token = await getAdminToken();
   if (!token) {
     renderLogin('Session expired. Sign in again.');
     return;
@@ -177,7 +181,7 @@ function stopPolling() {
 }
 
 async function bootstrap() {
-  const token = await AuthService.getApiToken();
+  const token = await getAdminToken();
   if (!token) {
     renderLogin();
     return;

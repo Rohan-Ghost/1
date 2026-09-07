@@ -9,6 +9,9 @@
   }
 
   async function request(path, token) {
+    if (!token) {
+      throw new Error('Sign in required.');
+    }
     const response = await fetch(`${apiBase()}${path}`, {
       method: 'GET',
       headers: {
@@ -18,7 +21,11 @@
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(body.error || `Request failed (${response.status})`);
+      const detail = body.error || body.message || `Request failed (${response.status})`;
+      if (response.status === 404) {
+        throw new Error(`${detail} — platform admin API route may not be deployed yet.`);
+      }
+      throw new Error(detail);
     }
     return body;
   }

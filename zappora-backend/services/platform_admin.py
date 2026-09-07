@@ -12,7 +12,17 @@ from typing import Any, Dict, List, Optional, Set
 import boto3
 from botocore.exceptions import ClientError
 
-CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "zappora-platform-admin.json"
+CONFIG_PATHS = [
+    Path(__file__).resolve().parents[1] / "config" / "zappora-platform-admin.json",
+    Path(__file__).resolve().parents[2] / "config" / "zappora-platform-admin.json",
+]
+
+# Bundled fallback when config file is missing on Lambda
+DEFAULT_ALLOWED_EMAILS = {
+    "payghanrohan@gmail.com",
+    "rohanpayghan@gmail.com",
+    "zappora.dev@gmail.com",
+}
 
 PLAN_MRR_INR = {
     "launch": 1499,
@@ -29,20 +39,39 @@ def _now_iso() -> str:
 
 
 def _load_allowed_emails() -> Set[str]:
-    allowed: Set[str] = set()
+    allowed: Set[str] = set(DEFAULT_ALLOWED_EMAILS)
     env = os.environ.get("ZAPPORA_ADMIN_EMAILS", "")
     if env.strip():
         allowed.update(e.strip().lower() for e in env.split(",") if e.strip())
         return allowed
-    try:
-        with CONFIG_PATH.open(encoding="utf-8") as handle:
-            data = json.load(handle)
-        for email in data.get("allowedEmails") or []:
-            if email:
-                allowed.add(str(email).strip().lower())
-    except OSError:
-        pass
+    for path in CONFIG_PATHS:
+        try:
+            with path.open(encoding="utf-8") as handle:
+                data = json.load(handle)
+            for email in data.get("allowedEmails") or []:
+                if email:
+                    allowed.add(str(email).strip().lower())
+            break
+        except OSError:
+            continue
     return allowed
+
+
+def _email_from_jwt_claims(token: str) -> Optional[str]:
+    try:
+        from api.create_order import _validate_token
+
+        claims = _validate_token(
+            token,
+            {
+                "COGNITO_REGION": os.environ.get("COGNITO_REGION", "us-east-1"),
+                "COGNITO_USER_POOL_ID": os.environ.get("COGNITO_USER_POOL_ID", ""),
+                "COGNITO_APP_CLIENT_ID": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
+            },
+        )
+        return (claims.get("email") or "").strip().lower() or None
+    except Exception:
+        return None
 
 
 def _email_from_event(event: Dict[str, Any]) -> Optional[str]:
@@ -57,9 +86,12 @@ def _email_from_event(event: Dict[str, Any]) -> Optional[str]:
         client = boto3.client("cognito-idp")
         response = client.get_user(AccessToken=token)
         attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
-        return (attrs.get("email") or "").strip().lower() or None
+        email = (attrs.get("email") or "").strip().lower()
+        if email:
+            return email
     except ClientError:
-        return None
+        pass
+    return _email_from_jwt_claims(token)
 
 
 def assert_platform_admin(event: Dict[str, Any]) -> Dict[str, Any]:

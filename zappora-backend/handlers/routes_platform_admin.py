@@ -11,18 +11,18 @@ from services.platform_admin import assert_platform_admin, get_platform_bi_summa
 def _handle_admin_me(event: Dict[str, Any], context) -> Dict[str, Any]:
     try:
         admin = assert_platform_admin(event)
-        return response(200, {"admin": admin, "authorized": True})
+        return response(200, {"admin": admin, "authorized": True}, event)
     except PermissionError as exc:
-        return response(403, {"authorized": False, "error": str(exc)})
+        return response(403, {"authorized": False, "error": str(exc)}, event)
 
 
 def _handle_admin_bi(event: Dict[str, Any], context) -> Dict[str, Any]:
     try:
         admin = assert_platform_admin(event)
         summary = get_platform_bi_summary()
-        return response(200, {"admin": admin, "summary": summary})
+        return response(200, {"admin": admin, "summary": summary}, event)
     except PermissionError as exc:
-        return response(403, {"authorized": False, "error": str(exc)})
+        return response(403, {"authorized": False, "error": str(exc)}, event)
 
 
 def register_platform_admin_routes() -> None:

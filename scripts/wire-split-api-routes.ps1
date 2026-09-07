@@ -62,6 +62,8 @@ $routeMap = @{
     "PUT /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
     "PATCH /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
     "DELETE /api/v1/apps/{tenantId}/{proxy+}" = $unifiedInt
+    "GET /api/v1/platform/admin/me" = $unifiedInt
+    "GET /api/v1/platform/admin/bi/summary" = $unifiedInt
 }
 
 $routes = aws apigatewayv2 get-routes --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json

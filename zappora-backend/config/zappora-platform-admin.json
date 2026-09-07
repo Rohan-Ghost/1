@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "displayName": "Zappora Platform Admin",
+  "allowedEmails": [
+    "payghanrohan@gmail.com",
+    "rohanpayghan@gmail.com",
+    "zappora.dev@gmail.com"
+  ]
+}
