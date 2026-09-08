@@ -5,6 +5,7 @@ import {
   clearAdminAuthRedirectGuard,
   ensurePlatformSession,
   fetchPlatformBiSummary,
+  isAllowlistedAdminEmail,
   redirectToPlatformLogin,
   verifyPlatformAdminAccess,
 } from '../components/platform-admin.js';
@@ -245,8 +246,24 @@ async function bootstrap() {
     recentDeployments: [],
     updatedAt: new Date().toISOString(),
   });
-  await refreshBi(false);
-  startPolling();
+
+  try {
+    await refreshBi(false);
+    startPolling();
+    clearAdminAuthRedirectGuard();
+  } catch (error) {
+    if (isAllowlistedAdminEmail(user?.email)) {
+      bootstrapped = true;
+      const badge = document.getElementById('admin-live-badge');
+      if (badge) {
+        badge.textContent = 'Telemetry unavailable — retry shortly';
+      }
+      console.warn('[Platform Admin] initial BI load failed:', error);
+      startPolling();
+      return;
+    }
+    throw error;
+  }
 }
 
 async function init(isRetry = false) {
@@ -255,7 +272,8 @@ async function init(isRetry = false) {
   }
 
   const hasSession = await ensurePlatformSession();
-  if (!hasSession) {
+  const user = getAuthState().user || AuthService.getCurrentUser();
+  if (!hasSession && !isAllowlistedAdminEmail(user?.email)) {
     const redirected = redirectToPlatformLogin();
     if (!redirected) {
       renderSessionIssue('Your session could not be restored automatically. Retry or sign in again.');
@@ -266,10 +284,21 @@ async function init(isRetry = false) {
   try {
     await bootstrap();
     document.body.classList.remove('admin-loading');
-    clearAdminAuthRedirectGuard();
   } catch (error) {
     console.error('[Platform Admin] bootstrap failed:', error);
     document.body.classList.remove('admin-loading');
+    if (isAllowlistedAdminEmail(user?.email)) {
+      renderDashboard({ email: user.email, role: 'platform_admin' }, {
+        kpis: {},
+        plans: [],
+        verticals: [],
+        recentDeployments: [],
+        updatedAt: new Date().toISOString(),
+      });
+      const badge = document.getElementById('admin-live-badge');
+      if (badge) badge.textContent = 'Telemetry unavailable — use Refresh';
+      return;
+    }
     renderSessionIssue(error.message || 'Could not load platform admin telemetry.');
   }
 }

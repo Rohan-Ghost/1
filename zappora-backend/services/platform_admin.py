@@ -57,6 +57,15 @@ def _load_allowed_emails() -> Set[str]:
     return allowed
 
 
+def _normalize_claim_email(claims: Dict[str, Any]) -> Optional[str]:
+    """Resolve operator email from Cognito ID or access token claims."""
+    for key in ("email", "username", "cognito:username"):
+        value = str(claims.get(key) or "").strip().lower()
+        if value and "@" in value:
+            return value
+    return None
+
+
 def _email_from_jwt_claims(token: str) -> Optional[str]:
     try:
         from api.create_order import _validate_token
@@ -69,7 +78,7 @@ def _email_from_jwt_claims(token: str) -> Optional[str]:
                 "COGNITO_APP_CLIENT_ID": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
             },
         )
-        return (claims.get("email") or "").strip().lower() or None
+        return _normalize_claim_email(claims)
     except Exception:
         return None
 

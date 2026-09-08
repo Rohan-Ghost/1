@@ -2,6 +2,7 @@
  * Zappora platform admin — allowlist + API helpers (shared by dashboard & admin console).
  */
 import { AuthService } from './auth/auth-service.js';
+import { StorageService } from './auth/storage.js';
 import { getLoginHref } from './dashboard-paths.js';
 
 const AUTH_REDIRECT_GUARD = 'zappora.admin.auth_redirect_at';
@@ -76,6 +77,14 @@ export async function ensurePlatformSession() {
   );
 }
 
+function readStoredTokens() {
+  try {
+    return StorageService.loadTokens()?.tokens || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAdminAccessToken({ forceRefresh = false } = {}) {
   if (forceRefresh) {
     try {
@@ -92,13 +101,23 @@ export async function getAdminAccessToken({ forceRefresh = false } = {}) {
     /* fall through */
   }
 
-  const accessToken = AuthService.getAccessToken?.();
-  if (accessToken) return accessToken;
+  const stored = readStoredTokens();
+  if (stored) {
+    if (stored.expiresAt > Date.now()) {
+      return stored.accessToken || stored.idToken || null;
+    }
+    try {
+      const refreshed = await AuthService.refreshSession?.();
+      if (refreshed?.accessToken || refreshed?.idToken) {
+        return refreshed.accessToken || refreshed.idToken;
+      }
+    } catch {
+      /* fall through */
+    }
+    return stored.accessToken || stored.idToken || null;
+  }
 
-  const idToken = AuthService.getIdToken?.();
-  if (idToken) return idToken;
-
-  return null;
+  return AuthService.getAccessToken?.() || AuthService.getIdToken?.() || null;
 }
 
 export async function verifyPlatformAdminAccess(user) {
