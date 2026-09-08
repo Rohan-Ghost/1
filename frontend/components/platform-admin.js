@@ -237,6 +237,46 @@ export async function fetchPlatformBiSummary({ forceRefresh = false } = {}) {
   }
 }
 
+export async function fetchPlatformOpsCatalog({ forceRefresh = false } = {}) {
+  const api = globalThis.ZapporaPlatformAdminAPI;
+  if (!api?.getOpsCatalog) {
+    const summary = await fetchPlatformBiSummary({ forceRefresh });
+    return {
+      updatedAt: summary.updatedAt,
+      summary,
+      tenants: summary.recentTenants || [],
+      deployments: summary.recentDeployments || [],
+      payments: summary.recentPayments || [],
+      onboarding: [],
+    };
+  }
+
+  const attempt = async (refresh) => {
+    const token = await getAdminAccessToken({ forceRefresh: refresh || forceRefresh });
+    if (!token) throw new Error('Sign in required.');
+    const result = await api.getOpsCatalog(token);
+    clearAdminAuthRedirectGuard();
+    return {
+      updatedAt: result.updatedAt,
+      summary: result.summary,
+      tenants: result.tenants || [],
+      deployments: result.deployments || [],
+      payments: result.payments || [],
+      onboarding: result.onboarding || [],
+    };
+  };
+
+  try {
+    return await attempt(false);
+  } catch (error) {
+    const message = String(error.message || '').toLowerCase();
+    if (message.includes('sign in') || message.includes('401') || message.includes('403') || message.includes('unauthorized')) {
+      return attempt(true);
+    }
+    throw error;
+  }
+}
+
 export function formatAdminCurrency(amount) {
   try {
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount || 0);

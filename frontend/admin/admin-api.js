@@ -38,8 +38,13 @@
     return request('/platform/admin/bi/summary', token);
   }
 
+  async function getOpsCatalog(token) {
+    return request('/platform/admin/catalog', token);
+  }
+
   global.ZapporaPlatformAdminAPI = {
     checkAccess,
     getBiSummary,
+    getOpsCatalog,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

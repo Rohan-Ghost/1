@@ -351,6 +351,92 @@ def _platform_health() -> Dict[str, Any]:
 
 
 def get_platform_bi_summary() -> Dict[str, Any]:
+    return get_platform_ops_catalog()["summary"]
+
+
+def _normalize_tenant_full(tenant: Dict[str, Any]) -> Dict[str, Any]:
+    features = tenant.get("features") or []
+    if isinstance(features, list):
+        features = [str(item) for item in features]
+    identity = tenant.get("identity") if isinstance(tenant.get("identity"), dict) else {}
+    modules = tenant.get("modules") if isinstance(tenant.get("modules"), dict) else {}
+    return {
+        "tenantId": tenant.get("tenant_id") or tenant.get("tenantId"),
+        "appName": tenant.get("app_name") or tenant.get("appName") or "—",
+        "planId": tenant.get("plan_id") or tenant.get("planId") or "launch",
+        "vertical": tenant.get("vertical") or tenant.get("business_category") or "unknown",
+        "status": tenant.get("status") or "unknown",
+        "webUrl": _tenant_web_url(tenant),
+        "apiUrl": tenant.get("api_url") or tenant.get("apiUrl") or "",
+        "projectId": tenant.get("project_id") or tenant.get("projectId") or "",
+        "features": features,
+        "scaleProfile": tenant.get("scale_profile") or tenant.get("scaleProfile") or "",
+        "complianceZone": tenant.get("compliance_zone") or tenant.get("complianceZone") or "",
+        "createdAt": tenant.get("created_at") or tenant.get("createdAt"),
+        "updatedAt": tenant.get("updated_at") or tenant.get("updatedAt") or tenant.get("created_at"),
+        "identity": {
+            "appSlug": identity.get("appSlug") or identity.get("app_slug") or "",
+            "shortId": identity.get("shortId") or identity.get("short_id") or "",
+            "webSubdomain": identity.get("webSubdomain") or identity.get("web_subdomain") or "",
+        },
+        "modules": list(modules.keys()) if modules else [],
+    }
+
+
+def _normalize_deployment_full(dep: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "deploymentId": dep.get("deployment_id") or dep.get("deploymentId"),
+        "tenantId": dep.get("tenant_id") or dep.get("tenantId") or "",
+        "status": dep.get("status") or "unknown",
+        "percent": int(_to_number(dep.get("percent"), 0)),
+        "createdAt": dep.get("created_at") or dep.get("createdAt"),
+        "updatedAt": dep.get("updated_at") or dep.get("updatedAt"),
+        "executionArn": dep.get("execution_arn") or dep.get("executionArn") or "",
+        "errorMessage": dep.get("error") or dep.get("error_message") or dep.get("message") or "",
+    }
+
+
+def _normalize_payment_full(payment: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "paymentId": payment.get("payment_id") or payment.get("paymentId"),
+        "deploymentId": payment.get("deployment_id") or payment.get("deploymentId") or "",
+        "userId": payment.get("user_id") or payment.get("userId") or "",
+        "planId": payment.get("plan_id") or payment.get("planId") or "",
+        "planName": payment.get("plan_name") or payment.get("planName") or "",
+        "amountInr": round(_to_number(payment.get("amount_paise") or payment.get("amountPaise")) / 100),
+        "currency": payment.get("currency") or "INR",
+        "status": str(payment.get("status") or "unknown").lower(),
+        "provider": payment.get("provider") or "razorpay",
+        "razorpayOrderId": payment.get("razorpay_order_id") or payment.get("razorpayOrderId") or "",
+        "razorpayPaymentId": payment.get("razorpay_payment_id") or payment.get("razorpayPaymentId") or "",
+        "receipt": payment.get("receipt") or "",
+        "capturedAt": payment.get("captured_at") or payment.get("created_at"),
+        "createdAt": payment.get("created_at") or payment.get("createdAt"),
+        "executionArn": payment.get("execution_arn") or payment.get("executionArn") or "",
+    }
+
+
+def _normalize_onboarding_full(record: Dict[str, Any]) -> Dict[str, Any]:
+    workspace_id = record.get("workspace_id") or record.get("workspaceId") or ""
+    app_name = workspace_id.replace("ws_", "").replace("-", " ").title()
+    try:
+        payload = json.loads(record.get("payload") or "{}")
+        app_name = (
+            payload.get("workspace", {}).get("businessName")
+            or payload.get("preview", {}).get("appName")
+            or app_name
+        )
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        pass
+    return {
+        "workspaceId": workspace_id,
+        "appName": app_name,
+        "createdAt": record.get("created_at") or record.get("createdAt"),
+        "updatedAt": record.get("updated_at") or record.get("updatedAt"),
+    }
+
+
+def get_platform_ops_catalog() -> Dict[str, Any]:
     tenants_table = os.environ.get("TENANTS_TABLE_NAME", "zappora-tenants")
     deployments_table = os.environ.get("DEPLOYMENTS_TABLE", "zappora-deployments")
     payments_table = os.environ.get("PAYMENTS_TABLE", "zappora-payments")
@@ -358,17 +444,38 @@ def get_platform_bi_summary() -> Dict[str, Any]:
     projects_table = os.environ.get("PROJECTS_TABLE", "zappora-projects")
 
     now = datetime.now(timezone.utc)
-    tenants = _scan_table(tenants_table, 500)
-    deployments = _scan_table(deployments_table, 500)
-    payments = _scan_table(payments_table, 500)
-    onboarding = _scan_table(onboarding_table, 300)
-    projects = _scan_table(projects_table, 300)
+    tenants_raw = _scan_table(tenants_table, 500)
+    deployments_raw = _scan_table(deployments_table, 500)
+    payments_raw = _scan_table(payments_table, 500)
+    onboarding_raw = _scan_table(onboarding_table, 300)
+    projects_raw = _scan_table(projects_table, 300)
 
-    tenant_summary = _summarize_tenants(tenants)
-    deployment_summary = _summarize_deployments(deployments, now)
-    payment_summary = _summarize_payments(payments, now)
+    tenant_summary = _summarize_tenants(tenants_raw)
+    deployment_summary = _summarize_deployments(deployments_raw, now)
+    payment_summary = _summarize_payments(payments_raw, now)
 
-    return {
+    tenants = sorted(
+        [_normalize_tenant_full(t) for t in tenants_raw],
+        key=lambda row: row.get("updatedAt") or "",
+        reverse=True,
+    )
+    deployments = sorted(
+        [_normalize_deployment_full(d) for d in deployments_raw],
+        key=lambda row: row.get("updatedAt") or "",
+        reverse=True,
+    )
+    payments = sorted(
+        [_normalize_payment_full(p) for p in payments_raw],
+        key=lambda row: row.get("capturedAt") or "",
+        reverse=True,
+    )
+    onboarding = sorted(
+        [_normalize_onboarding_full(o) for o in onboarding_raw],
+        key=lambda row: row.get("updatedAt") or "",
+        reverse=True,
+    )
+
+    summary = {
         "updatedAt": _now_iso(),
         "kpis": {
             "totalTenants": tenant_summary["totalCount"],
@@ -382,8 +489,8 @@ def get_platform_bi_summary() -> Dict[str, Any]:
             "capturedPayments": payment_summary["kpis"]["capturedPayments"],
             "capturedRevenueInr": payment_summary["kpis"]["capturedRevenueInr"],
             "capturedRevenue30dInr": payment_summary["kpis"]["capturedRevenue30dInr"],
-            "onboardingRecords": len(onboarding),
-            "projectRecords": len(projects),
+            "onboardingRecords": len(onboarding_raw),
+            "projectRecords": len(projects_raw),
         },
         "plans": tenant_summary["plans"],
         "verticals": tenant_summary["verticals"],
@@ -395,11 +502,20 @@ def get_platform_bi_summary() -> Dict[str, Any]:
         "recentPayments": payment_summary["recentPayments"],
         "platformHealth": _platform_health(),
         "dataSources": {
-            "tenants": {"table": tenants_table, "count": len(tenants)},
-            "deployments": {"table": deployments_table, "count": len(deployments)},
-            "payments": {"table": payments_table, "count": len(payments)},
-            "onboarding": {"table": onboarding_table, "count": len(onboarding)},
-            "projects": {"table": projects_table, "count": len(projects)},
+            "tenants": {"table": tenants_table, "count": len(tenants_raw)},
+            "deployments": {"table": deployments_table, "count": len(deployments_raw)},
+            "payments": {"table": payments_table, "count": len(payments_raw)},
+            "onboarding": {"table": onboarding_table, "count": len(onboarding_raw)},
+            "projects": {"table": projects_table, "count": len(projects_raw)},
         },
         "biEnabled": True,
+    }
+
+    return {
+        "updatedAt": summary["updatedAt"],
+        "summary": summary,
+        "tenants": tenants,
+        "deployments": deployments,
+        "payments": payments,
+        "onboarding": onboarding,
     }
