@@ -21,19 +21,31 @@ let dashboardMounted = false;
 let refreshInFlight = false;
 let lastError = '';
 
-const KPI_IDS = [
-  'liveTenants',
+const HERO_KPI_IDS = ['estimatedMrrInr', 'liveTenants', 'capturedRevenue30dInr', 'deploymentSuccessRate'];
+const METRIC_KPI_IDS = [
   'totalTenants',
-  'estimatedMrrInr',
-  'deploymentSuccessRate',
   'deployments24h',
   'deployments7d',
   'deploymentsTotal',
   'capturedRevenueInr',
-  'capturedRevenue30dInr',
   'capturedPayments',
   'onboardingRecords',
 ];
+
+const CHART_PALETTE = ['#a855f7', '#22d3ee', '#34d399', '#818cf8', '#fbbf24', '#f472b6', '#94a3b8'];
+
+const ICONS = {
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>',
+  revenue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 100 7H14a3.5 3.5 0 110 7H6"/></svg>',
+  tenants: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
+  deploy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+  success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>',
+  external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>',
+};
+
+const KPI_IDS = [...HERO_KPI_IDS, ...METRIC_KPI_IDS];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -112,6 +124,64 @@ function renderSessionIssue(message) {
   document.getElementById('admin-signin-again')?.addEventListener('click', () => redirectToPlatformLogin());
 }
 
+function initials(name) {
+  const parts = String(name || 'Z').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(name || 'Z').slice(0, 2).toUpperCase();
+}
+
+function avatarColor(seed) {
+  const colors = ['#6366f1', '#8b5cf6', '#a855f7', '#06b6d4', '#10b981', '#f59e0b'];
+  let hash = 0;
+  const value = String(seed || '');
+  for (let i = 0; i < value.length; i += 1) hash = value.charCodeAt(i) + ((hash << 5) - hash);
+  return colors[Math.abs(hash) % colors.length];
+}
+
+function renderSparkline(values = []) {
+  const nums = values.map((v) => Number(v) || 0);
+  const max = Math.max(...nums, 1);
+  if (!nums.length) return '';
+  return nums.map((value) => {
+    const height = Math.max(12, Math.round((value / max) * 100));
+    return `<span style="height:${height}%"></span>`;
+  }).join('');
+}
+
+function renderDonutPanel(items, labelKey, valueKey, emptyTitle, emptyCopy) {
+  if (!items?.length) return renderEmptyState(emptyTitle, emptyCopy);
+  const total = items.reduce((sum, item) => sum + Number(item[valueKey] || 0), 0) || 1;
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  const segments = items.map((item, index) => {
+    const value = Number(item[valueKey] || 0);
+    const length = (value / total) * circumference;
+    const color = CHART_PALETTE[index % CHART_PALETTE.length];
+    const segment = `<circle class="donut__segment" cx="60" cy="60" r="${radius}" stroke="${color}" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" />`;
+    offset += length;
+    return segment;
+  }).join('');
+
+  const legend = items.map((item, index) => `
+    <div class="legend-row">
+      <span class="legend-row__dot" style="background:${CHART_PALETTE[index % CHART_PALETTE.length]}"></span>
+      <span>${escapeHtml(item[labelKey])}</span>
+      <strong>${Number(item[valueKey] || 0)}</strong>
+    </div>`).join('');
+
+  return `
+    <div class="chart-panel">
+      <svg class="donut" viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="donut__track" cx="60" cy="60" r="${radius}" />
+        ${segments}
+        <text class="donut__center" x="60" y="58" text-anchor="middle">${total}</text>
+        <text class="donut__center-sub" x="60" y="72" text-anchor="middle">total</text>
+      </svg>
+      <div class="chart-legend">${legend}</div>
+    </div>`;
+}
+
 function renderBarList(items, labelKey, valueKey) {
   if (!items?.length) return '';
   const max = Math.max(...items.map((item) => Number(item[valueKey] || 0)), 1);
@@ -173,13 +243,18 @@ function renderTenantRows(rows) {
   return rows.map((row) => `
     <tr>
       <td>
-        <strong>${escapeHtml(row.appName || '—')}</strong>
-        <span class="table-sub">${escapeHtml(row.tenantId || '—')}</span>
+        <div class="tenant-cell">
+          <span class="tenant-avatar" style="background:${avatarColor(row.appName)}">${escapeHtml(initials(row.appName))}</span>
+          <div class="tenant-meta">
+            <strong>${escapeHtml(row.appName || '—')}</strong>
+            <span class="table-sub">${escapeHtml(row.tenantId || '—')}</span>
+          </div>
+        </div>
       </td>
-      <td>${escapeHtml(row.planId || '—')}</td>
+      <td><span class="status-pill is-neutral">${escapeHtml(String(row.planId || '—').replace('_monthly', ''))}</span></td>
       <td>${escapeHtml(row.vertical || '—')}</td>
       <td>${renderStatusPill(row.status)}</td>
-      <td>${row.webUrl ? `<a class="table-link" href="${escapeHtml(row.webUrl)}" target="_blank" rel="noopener">Open app</a>` : '—'}</td>
+      <td>${row.webUrl ? `<a class="table-link" href="${escapeHtml(row.webUrl)}" target="_blank" rel="noopener">${ICONS.external} Launch</a>` : '—'}</td>
     </tr>`).join('');
 }
 
@@ -210,9 +285,24 @@ function renderHealthCards(health = {}, sources = {}) {
   ];
   return cards.map((card) => `
     <article class="health-card">
+      <div class="health-card__top"><span></span><span class="health-card__status" aria-hidden="true"></span></div>
       <span>${escapeHtml(card.label)}</span>
       <strong>${escapeHtml(card.value)}</strong>
     </article>`).join('');
+}
+
+function bindDeploymentSearch() {
+  const input = document.getElementById('admin-deploy-search');
+  const body = document.getElementById('admin-deployments-body');
+  if (!input || !body || input.dataset.bound) return;
+  input.dataset.bound = 'true';
+  input.addEventListener('input', () => {
+    const query = input.value.trim().toLowerCase();
+    body.querySelectorAll('tr').forEach((row) => {
+      const text = row.textContent?.toLowerCase() || '';
+      row.style.display = !query || text.includes(query) ? '' : 'none';
+    });
+  });
 }
 
 function mountDashboard(admin) {
@@ -221,14 +311,19 @@ function mountDashboard(admin) {
   root.innerHTML = `
     <div class="admin-shell">
       <aside class="admin-sidebar">
-        <div class="admin-brand">zappora <span>ops</span></div>
+        <div class="admin-sidebar__logo">
+          <div class="admin-sidebar__logo-mark">Z</div>
+          <div class="admin-brand">zappora <span>ops</span></div>
+        </div>
+        <p class="admin-sidebar__section">Operations</p>
         <div class="admin-user">
+          <div class="admin-user__avatar">${escapeHtml(initials(admin.email))}</div>
           <span>Signed in</span>
           <strong>${escapeHtml(admin.email)}</strong>
           <em>Platform Admin</em>
         </div>
         <nav class="admin-nav" aria-label="Platform admin">
-          <button type="button" class="is-active">Business Intelligence</button>
+          <button type="button" class="is-active">${ICONS.chart} Executive BI</button>
         </nav>
         <div class="admin-sidebar__footer">
           <a href="../dashboard/dashboard.html" class="btn btn--ghost btn--block">Customer dashboard</a>
@@ -237,38 +332,66 @@ function mountDashboard(admin) {
       </aside>
       <main class="admin-main">
         <div class="admin-alert is-hidden" id="admin-alert" role="status"></div>
-        <header class="admin-topbar">
+
+        <header class="admin-command">
           <div>
-            <span class="live-badge" id="admin-live-badge">Connecting telemetry</span>
-            <h1>Platform BI Dashboard</h1>
-            <p>Executive view of tenants, deployments, payments, onboarding, and platform health across Zappora production.</p>
+            <div class="admin-command__breadcrumb">Zappora Ops / <strong>Executive BI</strong></div>
+            <h1>Platform Command Center</h1>
           </div>
-          <div class="admin-actions">
-            <button type="button" class="btn btn--ghost" id="admin-refresh">Refresh now</button>
+          <div class="admin-command__meta">
+            <span class="live-badge" id="admin-live-badge">Connecting</span>
+            <span class="admin-sync" id="admin-updated-at">Sync pending</span>
+            <div class="admin-actions">
+              <button type="button" class="btn btn--primary" id="admin-refresh">${ICONS.refresh} Refresh</button>
+            </div>
           </div>
         </header>
 
-        <section class="kpi-grid" id="admin-kpi-grid">
-          ${KPI_IDS.map((id) => `<article class="kpi-card" data-kpi="${id}"><span></span><strong>—</strong><small></small></article>`).join('')}
+        <section class="admin-hero" id="admin-hero-grid">
+          ${HERO_KPI_IDS.map((id, index) => `
+            <article class="hero-card" data-hero-kpi="${id}" style="animation-delay:${index * 60}ms">
+              <div class="hero-card__head">
+                <span class="hero-card__label"></span>
+                <span class="hero-card__icon">${ICONS[id === 'estimatedMrrInr' || id === 'capturedRevenue30dInr' ? 'revenue' : id === 'liveTenants' ? 'tenants' : id === 'deploymentSuccessRate' ? 'success' : 'deploy']}</span>
+              </div>
+              <strong class="hero-card__value">—</strong>
+              <small class="hero-card__hint"></small>
+              ${id === 'capturedRevenue30dInr' ? '<div class="hero-card__spark" id="admin-revenue-spark"></div>' : ''}
+            </article>`).join('')}
+        </section>
+
+        <section class="admin-metrics" id="admin-metrics-strip">
+          ${METRIC_KPI_IDS.map((id, index) => `
+            <article class="metric-chip" data-kpi="${id}" style="animation-delay:${(index + 4) * 40}ms">
+              <span></span><strong>—</strong>
+            </article>`).join('')}
         </section>
 
         <section class="panel-grid panel-grid--triple">
           <article class="panel">
-            <div class="panel__head"><h3>Plan distribution</h3><span>Live tenants</span></div>
-            <div class="bar-list" id="admin-plans"></div>
+            <div class="panel__head"><div><h3>Plan mix</h3><p>Live tenant subscriptions</p></div></div>
+            <div id="admin-plans"></div>
           </article>
           <article class="panel">
-            <div class="panel__head"><h3>Top verticals</h3><span>By tenant count</span></div>
-            <div class="bar-list" id="admin-verticals"></div>
+            <div class="panel__head"><div><h3>Vertical footprint</h3><p>Industry distribution</p></div></div>
+            <div id="admin-verticals"></div>
           </article>
           <article class="panel">
-            <div class="panel__head"><h3>Deployment status</h3><span>Pipeline mix</span></div>
-            <div class="bar-list" id="admin-deploy-status"></div>
+            <div class="panel__head"><div><h3>Pipeline status</h3><p>SF2 deployment states</p></div></div>
+            <div id="admin-deploy-status"></div>
           </article>
         </section>
 
         <section class="panel panel--table">
-          <div class="panel__head"><h3>Recent deployments</h3><span id="admin-deploy-count">Latest records</span></div>
+          <div class="panel__head">
+            <div><h3>Deployment queue</h3><p id="admin-deploy-count">Latest SF2 runs</p></div>
+          </div>
+          <div class="panel__toolbar">
+            <label class="panel__search">
+              ${ICONS.search}
+              <input type="search" id="admin-deploy-search" placeholder="Filter by tenant, ID, or status..." autocomplete="off">
+            </label>
+          </div>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Deployment</th><th>Tenant</th><th>Status</th><th>Progress</th><th>Updated</th></tr></thead>
@@ -279,16 +402,16 @@ function mountDashboard(admin) {
 
         <section class="panel-grid">
           <article class="panel panel--table">
-            <div class="panel__head"><h3>Live tenants</h3><span>Production workspaces</span></div>
+            <div class="panel__head"><div><h3>Live tenants</h3><p>Production workspaces</p></div></div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>App</th><th>Plan</th><th>Vertical</th><th>Status</th><th>Frontend</th></tr></thead>
+                <thead><tr><th>Application</th><th>Plan</th><th>Vertical</th><th>Status</th><th>Frontend</th></tr></thead>
                 <tbody id="admin-tenants-body"></tbody>
               </table>
             </div>
           </article>
           <article class="panel panel--table">
-            <div class="panel__head"><h3>Recent payments</h3><span>Razorpay captures</span></div>
+            <div class="panel__head"><div><h3>Payment ledger</h3><p>Razorpay captures</p></div></div>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>Payment</th><th>Plan</th><th>Amount</th><th>Status</th><th>Captured</th></tr></thead>
@@ -299,7 +422,7 @@ function mountDashboard(admin) {
         </section>
 
         <section class="panel">
-          <div class="panel__head"><h3>Platform health</h3><span>Backend + frontend footprint</span></div>
+          <div class="panel__head"><div><h3>Infrastructure health</h3><p>Production footprint & data sources</p></div></div>
           <div class="health-grid" id="admin-health"></div>
         </section>
       </main>
@@ -310,6 +433,7 @@ function mountDashboard(admin) {
     AuthService.logout();
   });
   document.getElementById('admin-refresh').addEventListener('click', () => refreshBi(true));
+  bindDeploymentSearch();
 }
 
 const KPI_META = {
@@ -327,28 +451,37 @@ const KPI_META = {
 };
 
 function updateKpis(kpis = {}) {
-  KPI_IDS.forEach((id) => {
-    const card = root.querySelector(`[data-kpi="${id}"]`);
+  HERO_KPI_IDS.forEach((id) => {
+    const card = root.querySelector(`[data-hero-kpi="${id}"]`);
     if (!card) return;
     const meta = KPI_META[id];
     const formatter = meta.format || ((value) => value ?? 0);
-    card.querySelector('span').textContent = meta.label;
-    card.querySelector('strong').textContent = formatter(kpis[id]);
-    card.querySelector('small').textContent = meta.hint;
+    card.querySelector('.hero-card__label').textContent = meta.label;
+    card.querySelector('.hero-card__value').textContent = formatter(kpis[id]);
+    card.querySelector('.hero-card__hint').textContent = meta.hint;
   });
 
-  const timeCard = root.querySelector('[data-kpi="onboardingRecords"]');
-  if (timeCard) {
-    const updated = document.getElementById('admin-updated-at');
-    if (updated) updated.textContent = formatDate(lastSummary?.updatedAt);
+  METRIC_KPI_IDS.forEach((id) => {
+    const chip = root.querySelector(`[data-kpi="${id}"]`);
+    if (!chip) return;
+    const meta = KPI_META[id];
+    const formatter = meta.format || ((value) => value ?? 0);
+    chip.querySelector('span').textContent = meta.label;
+    chip.querySelector('strong').textContent = formatter(kpis[id]);
+  });
+
+  const updated = document.getElementById('admin-updated-at');
+  if (updated) {
+    updated.textContent = lastSummary?.updatedAt
+      ? `Last sync ${formatDate(lastSummary.updatedAt)}`
+      : 'Sync pending';
   }
 }
 
-function updateBarSection(elementId, items, labelKey, valueKey, emptyTitle, emptyCopy) {
+function updateChartSection(elementId, items, labelKey, valueKey, emptyTitle, emptyCopy) {
   const node = document.getElementById(elementId);
   if (!node) return;
-  node.innerHTML = renderBarList(items, labelKey, valueKey)
-    || renderEmptyState(emptyTitle, emptyCopy);
+  node.innerHTML = renderDonutPanel(items, labelKey, valueKey, emptyTitle, emptyCopy);
 }
 
 function updateDashboard(summary) {
@@ -357,9 +490,14 @@ function updateDashboard(summary) {
   const kpis = lastSummary.kpis || {};
 
   updateKpis(kpis);
-  updateBarSection('admin-plans', lastSummary.plans, 'planId', 'count', 'No plan data yet', 'Plans appear once tenants go live.');
-  updateBarSection('admin-verticals', lastSummary.verticals, 'vertical', 'count', 'No vertical data yet', 'Vertical mix fills in after deployments.');
-  updateBarSection('admin-deploy-status', lastSummary.deploymentStatus, 'status', 'count', 'No deployment status yet', 'SF2 runs will populate this chart.');
+  updateChartSection('admin-plans', lastSummary.plans, 'planId', 'count', 'No plan data yet', 'Plans appear once tenants go live.');
+  updateChartSection('admin-verticals', lastSummary.verticals, 'vertical', 'count', 'No vertical data yet', 'Vertical mix fills in after deployments.');
+  updateChartSection('admin-deploy-status', lastSummary.deploymentStatus, 'status', 'count', 'No deployment status yet', 'SF2 runs will populate this chart.');
+
+  const spark = document.getElementById('admin-revenue-spark');
+  if (spark) {
+    spark.innerHTML = renderSparkline((lastSummary.recentPayments || []).map((p) => p.amountInr).reverse());
+  }
 
   const deployBody = document.getElementById('admin-deployments-body');
   if (deployBody) deployBody.innerHTML = renderDeploymentRows(lastSummary.recentDeployments);
@@ -371,13 +509,12 @@ function updateDashboard(summary) {
   if (paymentBody) paymentBody.innerHTML = renderPaymentRows(lastSummary.recentPayments);
 
   const health = document.getElementById('admin-health');
-  if (health) {
-    health.innerHTML = renderHealthCards(lastSummary.platformHealth, lastSummary.dataSources);
-  }
+  if (health) health.innerHTML = renderHealthCards(lastSummary.platformHealth, lastSummary.dataSources);
 
   const deployCount = document.getElementById('admin-deploy-count');
-  if (deployCount) deployCount.textContent = `Latest ${lastSummary.recentDeployments?.length || 0} records`;
+  if (deployCount) deployCount.textContent = `${lastSummary.recentDeployments?.length || 0} active records in queue`;
 
+  bindDeploymentSearch();
   setLiveBadge('Live telemetry', 'good');
   setAlert('');
 }
