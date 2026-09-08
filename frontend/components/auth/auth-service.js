@@ -19,11 +19,11 @@ export const AuthService = Object.freeze({
     const stored = StorageService.loadTokens();
     if (!stored) return null;
     if (stored.tokens.expiresAt > Date.now()) {
-      return stored.tokens.accessToken || stored.tokens.idToken || null;
+      return stored.tokens.idToken || stored.tokens.accessToken || null;
     }
     try {
       const refreshed = await TokenManager.refresh();
-      return refreshed.accessToken || refreshed.idToken || null;
+      return refreshed.idToken || refreshed.accessToken || null;
     } catch {
       return null;
     }
