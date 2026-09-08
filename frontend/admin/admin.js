@@ -11,10 +11,28 @@ import {
 } from '../components/platform-admin.js';
 
 const root = document.getElementById('admin-root');
+const POLL_MS = 30000;
+
 let pollTimer = null;
 let lastSummary = null;
 let activeAdmin = null;
-let bootstrapped = false;
+let dashboardMounted = false;
+let refreshInFlight = false;
+let lastError = '';
+
+const KPI_IDS = [
+  'liveTenants',
+  'totalTenants',
+  'estimatedMrrInr',
+  'deploymentSuccessRate',
+  'deployments24h',
+  'deployments7d',
+  'deploymentsTotal',
+  'capturedRevenueInr',
+  'capturedRevenue30dInr',
+  'capturedPayments',
+  'onboardingRecords',
+];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -37,7 +55,13 @@ function formatDate(value) {
   }
 }
 
+function formatPercent(value) {
+  const num = Number(value || 0);
+  return Number.isFinite(num) ? `${num}%` : '0%';
+}
+
 function renderGate({ title, message, email = '', primaryLabel, primaryHref, secondaryLabel, secondaryAction }) {
+  dashboardMounted = false;
   root.innerHTML = `
     <div class="admin-gate">
       <div class="admin-gate__panel">
@@ -69,6 +93,7 @@ function renderAccessDenied(message, email = '') {
 
 function renderSessionIssue(message) {
   const user = getAuthState().user || AuthService.getCurrentUser();
+  dashboardMounted = false;
   root.innerHTML = `
     <div class="admin-gate">
       <div class="admin-gate__panel">
@@ -87,6 +112,7 @@ function renderSessionIssue(message) {
 }
 
 function renderBarList(items, labelKey, valueKey) {
+  if (!items?.length) return '';
   const max = Math.max(...items.map((item) => Number(item[valueKey] || 0)), 1);
   return items.map((item) => {
     const value = Number(item[valueKey] || 0);
@@ -108,9 +134,89 @@ function renderEmptyState(title, copy) {
     </div>`;
 }
 
-function renderDashboard(admin, summary) {
+function statusClass(status) {
+  const value = String(status || 'unknown').toLowerCase();
+  if (['ready', 'live', 'completed', 'captured', 'succeeded'].includes(value)) return 'is-good';
+  if (['failed', 'error', 'cancelled', 'canceled'].includes(value)) return 'is-bad';
+  if (['deploying', 'queued', 'pending', 'processing'].includes(value)) return 'is-warn';
+  return 'is-neutral';
+}
+
+function renderStatusPill(status) {
+  return `<span class="status-pill ${statusClass(status)}">${escapeHtml(status || 'unknown')}</span>`;
+}
+
+function renderDeploymentRows(rows) {
+  if (!rows?.length) {
+    return `<tr><td colspan="5">${renderEmptyState('No deployments recorded yet', 'New SF2 runs will appear here automatically.')}</td></tr>`;
+  }
+  return rows.map((row) => `
+    <tr>
+      <td><code>${escapeHtml(row.deploymentId || '—')}</code></td>
+      <td>${escapeHtml(row.tenantId || '—')}</td>
+      <td>${renderStatusPill(row.status)}</td>
+      <td>
+        <div class="progress-inline">
+          <div class="progress-inline__track"><div class="progress-inline__fill" style="width:${Number(row.percent || 0)}%"></div></div>
+          <span>${Number(row.percent || 0)}%</span>
+        </div>
+      </td>
+      <td>${formatDate(row.updatedAt)}</td>
+    </tr>`).join('');
+}
+
+function renderTenantRows(rows) {
+  if (!rows?.length) {
+    return `<tr><td colspan="5">${renderEmptyState('No tenants yet', 'Live tenants appear after SF2 production deployment completes.')}</td></tr>`;
+  }
+  return rows.map((row) => `
+    <tr>
+      <td>
+        <strong>${escapeHtml(row.appName || '—')}</strong>
+        <span class="table-sub">${escapeHtml(row.tenantId || '—')}</span>
+      </td>
+      <td>${escapeHtml(row.planId || '—')}</td>
+      <td>${escapeHtml(row.vertical || '—')}</td>
+      <td>${renderStatusPill(row.status)}</td>
+      <td>${row.webUrl ? `<a class="table-link" href="${escapeHtml(row.webUrl)}" target="_blank" rel="noopener">Open app</a>` : '—'}</td>
+    </tr>`).join('');
+}
+
+function renderPaymentRows(rows) {
+  if (!rows?.length) {
+    return `<tr><td colspan="5">${renderEmptyState('No payments yet', 'Razorpay captures will appear here after checkout.')}</td></tr>`;
+  }
+  return rows.map((row) => `
+    <tr>
+      <td><code>${escapeHtml(row.paymentId || '—')}</code></td>
+      <td>${escapeHtml(row.planName || row.planId || '—')}</td>
+      <td>${formatCurrency(row.amountInr)}</td>
+      <td>${renderStatusPill(row.status)}</td>
+      <td>${formatDate(row.capturedAt)}</td>
+    </tr>`).join('');
+}
+
+function renderHealthCards(health = {}, sources = {}) {
+  const cards = [
+    { label: 'Region', value: health.region || 'us-east-1' },
+    { label: 'API Gateway', value: health.apiGatewayId || 'umb7hbo965' },
+    { label: 'Amplify app', value: health.amplifyAppId || 'd20kfrefzf4l9a' },
+    { label: 'Production URL', value: health.productionUrl || 'https://zappora.co' },
+    { label: 'SF2 pipeline', value: health.stepFunction || 'sf2-production-deployment' },
+    { label: 'Tenants table', value: `${sources.tenants?.count ?? 0} rows` },
+    { label: 'Deployments table', value: `${sources.deployments?.count ?? 0} rows` },
+    { label: 'Payments table', value: `${sources.payments?.count ?? 0} rows` },
+  ];
+  return cards.map((card) => `
+    <article class="health-card">
+      <span>${escapeHtml(card.label)}</span>
+      <strong>${escapeHtml(card.value)}</strong>
+    </article>`).join('');
+}
+
+function mountDashboard(admin) {
   activeAdmin = admin;
-  const kpis = summary.kpis || {};
+  dashboardMounted = true;
   root.innerHTML = `
     <div class="admin-shell">
       <aside class="admin-sidebar">
@@ -129,56 +235,71 @@ function renderDashboard(admin, summary) {
         </div>
       </aside>
       <main class="admin-main">
+        <div class="admin-alert is-hidden" id="admin-alert" role="status"></div>
         <header class="admin-topbar">
           <div>
-            <span class="live-badge" id="admin-live-badge">Live telemetry</span>
+            <span class="live-badge" id="admin-live-badge">Connecting telemetry</span>
             <h1>Platform BI Dashboard</h1>
-            <p>Production-grade view of tenants, deployments, plan mix, and estimated MRR.</p>
+            <p>Executive view of tenants, deployments, payments, onboarding, and platform health across Zappora production.</p>
           </div>
           <div class="admin-actions">
-            <button type="button" class="btn btn--ghost" id="admin-refresh">Refresh</button>
+            <button type="button" class="btn btn--ghost" id="admin-refresh">Refresh now</button>
           </div>
         </header>
 
-        <section class="kpi-grid">
-          <article class="kpi-card"><span>Live tenants</span><strong>${kpis.liveTenants || 0}</strong><small>Active production tenants</small></article>
-          <article class="kpi-card"><span>Total tenants</span><strong>${kpis.totalTenants || 0}</strong><small>All registered workspaces</small></article>
-          <article class="kpi-card"><span>Estimated MRR</span><strong>${formatCurrency(kpis.estimatedMrrInr)}</strong><small>Based on live plan mix</small></article>
-          <article class="kpi-card"><span>Deploy success rate</span><strong>${kpis.deploymentSuccessRate || 0}%</strong><small>Completed vs failed</small></article>
-          <article class="kpi-card"><span>Deployments (24h)</span><strong>${kpis.deployments24h || 0}</strong><small>Rolling daily volume</small></article>
-          <article class="kpi-card"><span>Deployments (7d)</span><strong>${kpis.deployments7d || 0}</strong><small>Weekly throughput</small></article>
-          <article class="kpi-card"><span>Total deployments</span><strong>${kpis.deploymentsTotal || 0}</strong><small>All-time records</small></article>
-          <article class="kpi-card"><span>Last updated</span><strong class="kpi-card__time">${formatDate(summary.updatedAt)}</strong><small>Auto refresh every 30s</small></article>
+        <section class="kpi-grid" id="admin-kpi-grid">
+          ${KPI_IDS.map((id) => `<article class="kpi-card" data-kpi="${id}"><span></span><strong>—</strong><small></small></article>`).join('')}
         </section>
 
-        <section class="panel-grid">
+        <section class="panel-grid panel-grid--triple">
           <article class="panel">
             <div class="panel__head"><h3>Plan distribution</h3><span>Live tenants</span></div>
-            <div class="bar-list">${renderBarList(summary.plans || [], 'planId', 'count') || renderEmptyState('No plan data yet', 'Plans appear once tenants go live.')}</div>
+            <div class="bar-list" id="admin-plans"></div>
           </article>
           <article class="panel">
             <div class="panel__head"><h3>Top verticals</h3><span>By tenant count</span></div>
-            <div class="bar-list">${renderBarList(summary.verticals || [], 'vertical', 'count') || renderEmptyState('No vertical data yet', 'Vertical mix fills in after deployments.')}</div>
+            <div class="bar-list" id="admin-verticals"></div>
+          </article>
+          <article class="panel">
+            <div class="panel__head"><h3>Deployment status</h3><span>Pipeline mix</span></div>
+            <div class="bar-list" id="admin-deploy-status"></div>
           </article>
         </section>
 
         <section class="panel panel--table">
-          <div class="panel__head"><h3>Recent deployments</h3><span>Latest 12 records</span></div>
+          <div class="panel__head"><h3>Recent deployments</h3><span id="admin-deploy-count">Latest records</span></div>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Deployment</th><th>Tenant</th><th>Status</th><th>Progress</th><th>Updated</th></tr></thead>
-              <tbody>
-                ${(summary.recentDeployments || []).map((row) => `
-                  <tr>
-                    <td>${escapeHtml(row.deploymentId || '—')}</td>
-                    <td>${escapeHtml(row.tenantId || '—')}</td>
-                    <td><span class="status-pill is-${escapeHtml((row.status || 'unknown').toLowerCase())}">${escapeHtml(row.status || 'unknown')}</span></td>
-                    <td>${Number(row.percent || 0)}%</td>
-                    <td>${formatDate(row.updatedAt)}</td>
-                  </tr>`).join('') || `<tr><td colspan="5">${renderEmptyState('No deployments recorded yet', 'New SF2 runs will appear here automatically.')}</td></tr>`}
-              </tbody>
+              <tbody id="admin-deployments-body"></tbody>
             </table>
           </div>
+        </section>
+
+        <section class="panel-grid">
+          <article class="panel panel--table">
+            <div class="panel__head"><h3>Live tenants</h3><span>Production workspaces</span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>App</th><th>Plan</th><th>Vertical</th><th>Status</th><th>Frontend</th></tr></thead>
+                <tbody id="admin-tenants-body"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="panel panel--table">
+            <div class="panel__head"><h3>Recent payments</h3><span>Razorpay captures</span></div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Payment</th><th>Plan</th><th>Amount</th><th>Status</th><th>Captured</th></tr></thead>
+                <tbody id="admin-payments-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="panel__head"><h3>Platform health</h3><span>Backend + frontend footprint</span></div>
+          <div class="health-grid" id="admin-health"></div>
         </section>
       </main>
     </div>`;
@@ -190,36 +311,131 @@ function renderDashboard(admin, summary) {
   document.getElementById('admin-refresh').addEventListener('click', () => refreshBi(true));
 }
 
-async function refreshBi(showToast = false) {
+const KPI_META = {
+  liveTenants: { label: 'Live tenants', hint: 'Active production tenants' },
+  totalTenants: { label: 'Total tenants', hint: 'All registered workspaces' },
+  estimatedMrrInr: { label: 'Estimated MRR', hint: 'Based on live plan mix', format: formatCurrency },
+  deploymentSuccessRate: { label: 'Deploy success rate', hint: 'Completed vs failed', format: formatPercent },
+  deployments24h: { label: 'Deployments (24h)', hint: 'Rolling daily volume' },
+  deployments7d: { label: 'Deployments (7d)', hint: 'Weekly throughput' },
+  deploymentsTotal: { label: 'Total deployments', hint: 'All-time SF2 records' },
+  capturedRevenueInr: { label: 'Captured revenue', hint: 'All-time Razorpay INR' },
+  capturedRevenue30dInr: { label: 'Revenue (30d)', hint: 'Captured in last 30 days' },
+  capturedPayments: { label: 'Captured payments', hint: 'Successful checkout count' },
+  onboardingRecords: { label: 'Onboarding records', hint: 'Workspace onboarding payloads' },
+};
+
+function updateKpis(kpis = {}) {
+  KPI_IDS.forEach((id) => {
+    const card = root.querySelector(`[data-kpi="${id}"]`);
+    if (!card) return;
+    const meta = KPI_META[id];
+    const formatter = meta.format || ((value) => value ?? 0);
+    card.querySelector('span').textContent = meta.label;
+    card.querySelector('strong').textContent = formatter(kpis[id]);
+    card.querySelector('small').textContent = meta.hint;
+  });
+
+  const timeCard = root.querySelector('[data-kpi="onboardingRecords"]');
+  if (timeCard) {
+    const updated = document.getElementById('admin-updated-at');
+    if (updated) updated.textContent = formatDate(lastSummary?.updatedAt);
+  }
+}
+
+function updateBarSection(elementId, items, labelKey, valueKey, emptyTitle, emptyCopy) {
+  const node = document.getElementById(elementId);
+  if (!node) return;
+  node.innerHTML = renderBarList(items, labelKey, valueKey)
+    || renderEmptyState(emptyTitle, emptyCopy);
+}
+
+function updateDashboard(summary) {
+  if (!dashboardMounted) mountDashboard(activeAdmin || { email: 'Admin', role: 'platform_admin' });
+  lastSummary = summary || {};
+  const kpis = lastSummary.kpis || {};
+
+  updateKpis(kpis);
+  updateBarSection('admin-plans', lastSummary.plans, 'planId', 'count', 'No plan data yet', 'Plans appear once tenants go live.');
+  updateBarSection('admin-verticals', lastSummary.verticals, 'vertical', 'count', 'No vertical data yet', 'Vertical mix fills in after deployments.');
+  updateBarSection('admin-deploy-status', lastSummary.deploymentStatus, 'status', 'count', 'No deployment status yet', 'SF2 runs will populate this chart.');
+
+  const deployBody = document.getElementById('admin-deployments-body');
+  if (deployBody) deployBody.innerHTML = renderDeploymentRows(lastSummary.recentDeployments);
+
+  const tenantBody = document.getElementById('admin-tenants-body');
+  if (tenantBody) tenantBody.innerHTML = renderTenantRows(lastSummary.recentTenants);
+
+  const paymentBody = document.getElementById('admin-payments-body');
+  if (paymentBody) paymentBody.innerHTML = renderPaymentRows(lastSummary.recentPayments);
+
+  const health = document.getElementById('admin-health');
+  if (health) {
+    health.innerHTML = renderHealthCards(lastSummary.platformHealth, lastSummary.dataSources);
+  }
+
+  const deployCount = document.getElementById('admin-deploy-count');
+  if (deployCount) deployCount.textContent = `Latest ${lastSummary.recentDeployments?.length || 0} records`;
+
+  setLiveBadge('Live telemetry', 'good');
+  setAlert('');
+}
+
+function setLiveBadge(text, tone = 'good') {
+  const badge = document.getElementById('admin-live-badge');
+  if (!badge) return;
+  badge.textContent = text;
+  badge.classList.remove('is-warn', 'is-bad');
+  if (tone === 'warn') badge.classList.add('is-warn');
+  if (tone === 'bad') badge.classList.add('is-bad');
+}
+
+function setAlert(message) {
+  lastError = message || '';
+  const alert = document.getElementById('admin-alert');
+  if (!alert) return;
+  if (!message) {
+    alert.textContent = '';
+    alert.classList.add('is-hidden');
+    return;
+  }
+  alert.textContent = message;
+  alert.classList.remove('is-hidden');
+}
+
+async function refreshBi(manual = false) {
+  if (refreshInFlight) return;
+  refreshInFlight = true;
+  const refreshBtn = document.getElementById('admin-refresh');
+  if (manual && refreshBtn) refreshBtn.disabled = true;
+
   try {
-    lastSummary = await fetchPlatformBiSummary({ retried: bootstrapped });
-    renderDashboard(activeAdmin || { email: AuthService.getCurrentUser()?.email || 'Admin' }, lastSummary);
-    bootstrapped = true;
+    const summary = await fetchPlatformBiSummary();
+    updateDashboard(summary);
     clearAdminAuthRedirectGuard();
-    if (showToast) {
-      const badge = document.getElementById('admin-live-badge');
-      if (badge) badge.textContent = `Updated ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
+    if (manual) {
+      setLiveBadge(`Updated ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`, 'good');
     }
   } catch (error) {
-    const message = String(error.message || '');
+    const message = String(error.message || 'Could not refresh platform telemetry.');
     const lower = message.toLowerCase();
     if (lower.includes('not authorized') || lower.includes('allowlist')) {
       renderAccessDenied(message, AuthService.getCurrentUser()?.email);
       stopPolling();
       return;
     }
-    if (!bootstrapped) {
-      throw error;
-    }
-    const badge = document.getElementById('admin-live-badge');
-    if (badge) badge.textContent = 'Refresh failed — retrying on next interval';
+    setAlert(`${message} — ${manual ? 'try again shortly.' : 'retrying on next interval.'}`);
+    setLiveBadge(manual ? 'Refresh failed' : 'Refresh delayed', 'warn');
     console.warn('[Platform Admin] refresh failed:', error);
+  } finally {
+    refreshInFlight = false;
+    if (refreshBtn) refreshBtn.disabled = false;
   }
 }
 
 function startPolling() {
   stopPolling();
-  pollTimer = setInterval(() => refreshBi(false), 30000);
+  pollTimer = setInterval(() => refreshBi(false), POLL_MS);
 }
 
 function stopPolling() {
@@ -239,13 +455,8 @@ async function bootstrap() {
   }
 
   activeAdmin = access.admin;
-  renderDashboard(access.admin, {
-    kpis: {},
-    plans: [],
-    verticals: [],
-    recentDeployments: [],
-    updatedAt: new Date().toISOString(),
-  });
+  mountDashboard(access.admin);
+  setLiveBadge('Loading telemetry', 'warn');
 
   try {
     await refreshBi(false);
@@ -253,12 +464,8 @@ async function bootstrap() {
     clearAdminAuthRedirectGuard();
   } catch (error) {
     if (isAllowlistedAdminEmail(user?.email)) {
-      bootstrapped = true;
-      const badge = document.getElementById('admin-live-badge');
-      if (badge) {
-        badge.textContent = 'Telemetry unavailable — retry shortly';
-      }
-      console.warn('[Platform Admin] initial BI load failed:', error);
+      setAlert(`${error.message || 'Telemetry unavailable'} — auto-retry enabled.`);
+      setLiveBadge('Telemetry delayed', 'warn');
       startPolling();
       return;
     }
@@ -267,17 +474,13 @@ async function bootstrap() {
 }
 
 async function init(isRetry = false) {
-  if (!isRetry) {
-    document.body.classList.add('admin-loading');
-  }
+  if (!isRetry) document.body.classList.add('admin-loading');
 
   const hasSession = await ensurePlatformSession();
   const user = getAuthState().user || AuthService.getCurrentUser();
   if (!hasSession && !isAllowlistedAdminEmail(user?.email)) {
     const redirected = redirectToPlatformLogin();
-    if (!redirected) {
-      renderSessionIssue('Your session could not be restored automatically. Retry or sign in again.');
-    }
+    if (!redirected) renderSessionIssue('Your session could not be restored automatically. Retry or sign in again.');
     return;
   }
 
@@ -288,15 +491,10 @@ async function init(isRetry = false) {
     console.error('[Platform Admin] bootstrap failed:', error);
     document.body.classList.remove('admin-loading');
     if (isAllowlistedAdminEmail(user?.email)) {
-      renderDashboard({ email: user.email, role: 'platform_admin' }, {
-        kpis: {},
-        plans: [],
-        verticals: [],
-        recentDeployments: [],
-        updatedAt: new Date().toISOString(),
-      });
-      const badge = document.getElementById('admin-live-badge');
-      if (badge) badge.textContent = 'Telemetry unavailable — use Refresh';
+      mountDashboard({ email: user.email, role: 'platform_admin' });
+      setAlert(`${error.message || 'Could not load telemetry'} — use Refresh now.`);
+      setLiveBadge('Telemetry unavailable', 'bad');
+      startPolling();
       return;
     }
     renderSessionIssue(error.message || 'Could not load platform admin telemetry.');

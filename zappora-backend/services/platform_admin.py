@@ -6,6 +6,7 @@ import json
 import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -15,9 +16,9 @@ from botocore.exceptions import ClientError
 CONFIG_PATHS = [
     Path(__file__).resolve().parents[1] / "config" / "zappora-platform-admin.json",
     Path(__file__).resolve().parents[2] / "config" / "zappora-platform-admin.json",
+    Path(__file__).resolve().parents[2] / "config" / "aws-production.json",
 ]
 
-# Bundled fallback when config file is missing on Lambda
 DEFAULT_ALLOWED_EMAILS = {
     "payghanrohan@gmail.com",
     "rohanpayghan@gmail.com",
@@ -32,6 +33,9 @@ PLAN_MRR_INR = {
     "scale": 4999,
     "scale_monthly": 4999,
 }
+
+SUCCESS_DEPLOY_STATUSES = {"ready", "live", "completed", "succeeded"}
+FAILED_DEPLOY_STATUSES = {"failed", "error", "cancelled", "canceled"}
 
 
 def _now_iso() -> str:
@@ -115,18 +119,35 @@ def assert_platform_admin(event: Dict[str, Any]) -> Dict[str, Any]:
     return {"email": email, "role": "platform_admin"}
 
 
+def _to_number(value: Any, default: float = 0) -> float:
+    if value is None:
+        return default
+    if isinstance(value, Decimal):
+        return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _scan_table(table_name: str, limit: int = 300) -> List[Dict[str, Any]]:
     if not table_name:
         return []
-    table = boto3.resource("dynamodb").Table(table_name)
+    try:
+        table = boto3.resource("dynamodb").Table(table_name)
+    except Exception:
+        return []
     items: List[Dict[str, Any]] = []
     kwargs: Dict[str, Any] = {"Limit": min(limit, 100)}
-    while len(items) < limit:
-        response = table.scan(**kwargs)
-        items.extend(response.get("Items", []))
-        if "LastEvaluatedKey" not in response:
-            break
-        kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
+    try:
+        while len(items) < limit:
+            response = table.scan(**kwargs)
+            items.extend(response.get("Items", []))
+            if "LastEvaluatedKey" not in response:
+                break
+            kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
+    except ClientError:
+        return items
     return items[:limit]
 
 
@@ -139,71 +160,208 @@ def _parse_iso(value: Any) -> Optional[datetime]:
         return None
 
 
-def get_platform_bi_summary() -> Dict[str, Any]:
-    tenants_table = os.environ.get("TENANTS_TABLE_NAME", "zappora-tenants")
-    deployments_table = os.environ.get("DEPLOYMENTS_TABLE", "zappora-deployments")
+def _normalize_plan(plan_id: Any) -> str:
+    plan = str(plan_id or "launch").lower().replace("_monthly", "")
+    return plan or "launch"
 
-    tenants = _scan_table(tenants_table, 500)
-    deployments = _scan_table(deployments_table, 500)
 
-    now = datetime.now(timezone.utc)
-    day_ago = now - timedelta(hours=24)
-    week_ago = now - timedelta(days=7)
+def _tenant_web_url(tenant: Dict[str, Any]) -> str:
+    identity = tenant.get("identity") or {}
+    if isinstance(identity, dict):
+        return str(identity.get("webUrl") or identity.get("webSubdomain") or "")
+    return ""
 
-    live_tenants = [t for t in tenants if (t.get("status") or "").lower() == "live"]
+
+def _summarize_payments(payments: List[Dict[str, Any]], now: datetime) -> Dict[str, Any]:
+    month_ago = now - timedelta(days=30)
+    status_counts = Counter()
+    plan_counts = Counter()
+    captured_total_paise = 0
+    captured_30d_paise = 0
+    captured_count = 0
+    recent: List[Dict[str, Any]] = []
+
+    for payment in payments:
+        status = str(payment.get("status") or "unknown").lower()
+        status_counts[status] += 1
+        plan = _normalize_plan(payment.get("plan_id") or payment.get("planId"))
+        if status == "captured":
+            plan_counts[plan] += 1
+            amount = int(_to_number(payment.get("amount_paise") or payment.get("amountPaise")))
+            captured_total_paise += amount
+            captured_count += 1
+            captured_at = _parse_iso(payment.get("captured_at") or payment.get("created_at"))
+            if captured_at and captured_at >= month_ago:
+                captured_30d_paise += amount
+
+        recent.append(
+            {
+                "paymentId": payment.get("payment_id") or payment.get("paymentId"),
+                "deploymentId": payment.get("deployment_id") or payment.get("deploymentId"),
+                "planId": payment.get("plan_id") or payment.get("planId"),
+                "planName": payment.get("plan_name") or payment.get("planName"),
+                "amountInr": round(_to_number(payment.get("amount_paise") or payment.get("amountPaise")) / 100),
+                "status": status,
+                "provider": payment.get("provider") or "razorpay",
+                "capturedAt": payment.get("captured_at") or payment.get("created_at"),
+            }
+        )
+
+    recent.sort(key=lambda row: row.get("capturedAt") or "", reverse=True)
+    return {
+        "kpis": {
+            "totalPayments": len(payments),
+            "capturedPayments": captured_count,
+            "capturedRevenueInr": round(captured_total_paise / 100),
+            "capturedRevenue30dInr": round(captured_30d_paise / 100),
+        },
+        "status": [{"status": k, "count": v} for k, v in status_counts.most_common()],
+        "plans": [{"planId": k, "count": v} for k, v in plan_counts.most_common()],
+        "recentPayments": recent[:10],
+    }
+
+
+def _summarize_tenants(tenants: List[Dict[str, Any]]) -> Dict[str, Any]:
+    live_tenants = [t for t in tenants if str(t.get("status") or "").lower() == "live"]
     plan_counts = Counter()
     vertical_counts = Counter()
     estimated_mrr = 0
+    recent: List[Dict[str, Any]] = []
 
     for tenant in live_tenants:
-        plan = (tenant.get("plan_id") or tenant.get("planId") or "launch").lower().replace("_monthly", "")
+        plan = _normalize_plan(tenant.get("plan_id") or tenant.get("planId"))
         plan_counts[plan] += 1
         vertical = tenant.get("vertical") or tenant.get("business_category") or "unknown"
         vertical_counts[str(vertical)] += 1
         estimated_mrr += PLAN_MRR_INR.get(plan, PLAN_MRR_INR.get(f"{plan}_monthly", 1499))
 
-    deploy_status = Counter((d.get("status") or "unknown").lower() for d in deployments)
+    for tenant in tenants:
+        recent.append(
+            {
+                "tenantId": tenant.get("tenant_id") or tenant.get("tenantId"),
+                "appName": tenant.get("app_name") or tenant.get("appName") or "—",
+                "planId": tenant.get("plan_id") or tenant.get("planId") or "launch",
+                "vertical": tenant.get("vertical") or tenant.get("business_category") or "unknown",
+                "status": tenant.get("status") or "unknown",
+                "webUrl": _tenant_web_url(tenant),
+                "updatedAt": tenant.get("updated_at") or tenant.get("updatedAt") or tenant.get("created_at"),
+            }
+        )
+
+    recent.sort(key=lambda row: row.get("updatedAt") or "", reverse=True)
+    return {
+        "liveCount": len(live_tenants),
+        "totalCount": len(tenants),
+        "estimatedMrrInr": estimated_mrr,
+        "plans": [{"planId": k, "count": v} for k, v in plan_counts.most_common()],
+        "verticals": [{"vertical": k, "count": v} for k, v in vertical_counts.most_common(8)],
+        "recentTenants": recent[:10],
+    }
+
+
+def _summarize_deployments(deployments: List[Dict[str, Any]], now: datetime) -> Dict[str, Any]:
+    day_ago = now - timedelta(hours=24)
+    week_ago = now - timedelta(days=7)
+    deploy_status = Counter()
     deploys_24h = 0
     deploys_7d = 0
-    recent_deployments: List[Dict[str, Any]] = []
+    recent: List[Dict[str, Any]] = []
 
     for dep in deployments:
-        created = _parse_iso(dep.get("created_at") or dep.get("updated_at"))
+        status = str(dep.get("status") or "unknown").lower()
+        deploy_status[status] += 1
+        created = _parse_iso(dep.get("created_at") or dep.get("updated_at") or dep.get("updatedAt"))
         if created and created >= day_ago:
             deploys_24h += 1
         if created and created >= week_ago:
             deploys_7d += 1
-        recent_deployments.append(
+        recent.append(
             {
                 "deploymentId": dep.get("deployment_id") or dep.get("deploymentId"),
                 "status": dep.get("status"),
-                "percent": dep.get("percent", 0),
+                "percent": int(_to_number(dep.get("percent"), 0)),
                 "tenantId": dep.get("tenant_id") or dep.get("tenantId", ""),
                 "updatedAt": dep.get("updated_at") or dep.get("updatedAt"),
             }
         )
 
-    recent_deployments.sort(key=lambda x: x.get("updatedAt") or "", reverse=True)
-
-    success = deploy_status.get("ready", 0) + deploy_status.get("live", 0)
-    failed = deploy_status.get("failed", 0) + deploy_status.get("error", 0)
+    recent.sort(key=lambda row: row.get("updatedAt") or "", reverse=True)
+    success = sum(deploy_status.get(s, 0) for s in SUCCESS_DEPLOY_STATUSES)
+    failed = sum(deploy_status.get(s, 0) for s in FAILED_DEPLOY_STATUSES)
     total_finished = success + failed
     success_rate = round((success / total_finished) * 100, 1) if total_finished else 100.0
 
     return {
+        "total": len(deployments),
+        "deployments24h": deploys_24h,
+        "deployments7d": deploys_7d,
+        "successRate": success_rate,
+        "status": [{"status": k, "count": v} for k, v in deploy_status.most_common()],
+        "recentDeployments": recent[:12],
+    }
+
+
+def _platform_health() -> Dict[str, Any]:
+    return {
+        "region": os.environ.get("AWS_REGION", "us-east-1"),
+        "apiGatewayId": os.environ.get("API_GATEWAY_ID", "umb7hbo965"),
+        "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),
+        "productionUrl": os.environ.get("ZAPPORA_PRODUCTION_URL", "https://zappora.co"),
+        "stepFunction": os.environ.get("SF2_STATE_MACHINE_NAME", "sf2-production-deployment"),
+        "accountId": os.environ.get("AWS_ACCOUNT_ID", "386441242657"),
+    }
+
+
+def get_platform_bi_summary() -> Dict[str, Any]:
+    tenants_table = os.environ.get("TENANTS_TABLE_NAME", "zappora-tenants")
+    deployments_table = os.environ.get("DEPLOYMENTS_TABLE", "zappora-deployments")
+    payments_table = os.environ.get("PAYMENTS_TABLE", "zappora-payments")
+    onboarding_table = os.environ.get("ONBOARDING_TABLE", "zappora-onboarding")
+    projects_table = os.environ.get("PROJECTS_TABLE", "zappora-projects")
+
+    now = datetime.now(timezone.utc)
+    tenants = _scan_table(tenants_table, 500)
+    deployments = _scan_table(deployments_table, 500)
+    payments = _scan_table(payments_table, 500)
+    onboarding = _scan_table(onboarding_table, 300)
+    projects = _scan_table(projects_table, 300)
+
+    tenant_summary = _summarize_tenants(tenants)
+    deployment_summary = _summarize_deployments(deployments, now)
+    payment_summary = _summarize_payments(payments, now)
+
+    return {
         "updatedAt": _now_iso(),
         "kpis": {
-            "totalTenants": len(tenants),
-            "liveTenants": len(live_tenants),
-            "deploymentsTotal": len(deployments),
-            "deployments24h": deploys_24h,
-            "deployments7d": deploys_7d,
-            "estimatedMrrInr": estimated_mrr,
-            "deploymentSuccessRate": success_rate,
+            "totalTenants": tenant_summary["totalCount"],
+            "liveTenants": tenant_summary["liveCount"],
+            "deploymentsTotal": deployment_summary["total"],
+            "deployments24h": deployment_summary["deployments24h"],
+            "deployments7d": deployment_summary["deployments7d"],
+            "estimatedMrrInr": tenant_summary["estimatedMrrInr"],
+            "deploymentSuccessRate": deployment_summary["successRate"],
+            "totalPayments": payment_summary["kpis"]["totalPayments"],
+            "capturedPayments": payment_summary["kpis"]["capturedPayments"],
+            "capturedRevenueInr": payment_summary["kpis"]["capturedRevenueInr"],
+            "capturedRevenue30dInr": payment_summary["kpis"]["capturedRevenue30dInr"],
+            "onboardingRecords": len(onboarding),
+            "projectRecords": len(projects),
         },
-        "plans": [{"planId": k, "count": v} for k, v in plan_counts.most_common()],
-        "verticals": [{"vertical": k, "count": v} for k, v in vertical_counts.most_common(8)],
-        "deploymentStatus": [{"status": k, "count": v} for k, v in deploy_status.most_common()],
-        "recentDeployments": recent_deployments[:12],
+        "plans": tenant_summary["plans"],
+        "verticals": tenant_summary["verticals"],
+        "deploymentStatus": deployment_summary["status"],
+        "paymentStatus": payment_summary["status"],
+        "paymentPlans": payment_summary["plans"],
+        "recentDeployments": deployment_summary["recentDeployments"],
+        "recentTenants": tenant_summary["recentTenants"],
+        "recentPayments": payment_summary["recentPayments"],
+        "platformHealth": _platform_health(),
+        "dataSources": {
+            "tenants": {"table": tenants_table, "count": len(tenants)},
+            "deployments": {"table": deployments_table, "count": len(deployments)},
+            "payments": {"table": payments_table, "count": len(payments)},
+            "onboarding": {"table": onboarding_table, "count": len(onboarding)},
+            "projects": {"table": projects_table, "count": len(projects)},
+        },
         "biEnabled": True,
     }

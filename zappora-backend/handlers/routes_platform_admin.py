@@ -23,6 +23,8 @@ def _handle_admin_bi(event: Dict[str, Any], context) -> Dict[str, Any]:
         return response(200, {"admin": admin, "summary": summary}, event)
     except PermissionError as exc:
         return response(403, {"authorized": False, "error": str(exc)}, event)
+    except Exception as exc:
+        return response(500, {"authorized": False, "error": f"Platform BI unavailable: {exc}"}, event)
 
 
 def register_platform_admin_routes() -> None:

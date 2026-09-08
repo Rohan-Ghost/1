@@ -144,24 +144,24 @@ export async function verifyPlatformAdminAccess(user) {
   }
 }
 
-export async function fetchPlatformBiSummary(options = {}) {
+export async function fetchPlatformBiSummary({ forceRefresh = false } = {}) {
   const api = globalThis.ZapporaPlatformAdminAPI;
   if (!api?.getBiSummary) throw new Error('Platform admin API is unavailable.');
-  let token = await getAdminAccessToken(options);
-  if (!token) throw new Error('Sign in required.');
-  try {
+
+  const attempt = async (refresh) => {
+    const token = await getAdminAccessToken({ forceRefresh: refresh || forceRefresh });
+    if (!token) throw new Error('Sign in required.');
     const result = await api.getBiSummary(token);
     clearAdminAuthRedirectGuard();
     return result.summary;
+  };
+
+  try {
+    return await attempt(false);
   } catch (error) {
     const message = String(error.message || '').toLowerCase();
-    if (!options.retried && (message.includes('sign in') || message.includes('401') || message.includes('403'))) {
-      token = await getAdminAccessToken({ forceRefresh: true });
-      if (token) {
-        const result = await api.getBiSummary(token);
-        clearAdminAuthRedirectGuard();
-        return result.summary;
-      }
+    if (message.includes('sign in') || message.includes('401') || message.includes('403') || message.includes('unauthorized')) {
+      return attempt(true);
     }
     throw error;
   }
