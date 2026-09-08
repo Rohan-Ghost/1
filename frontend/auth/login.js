@@ -130,6 +130,7 @@ function bindForms() {
 function init() {
   if (returnToParam) {
     storeAuthReturnTarget(decodeURIComponent(returnToParam));
+    document.body.classList.add('auth-checking');
   }
 
   void (async () => {
@@ -142,10 +143,13 @@ function init() {
       }
     }
     if (authed) {
+      document.body.classList.add('auth-redirecting');
+      await AuthService.getApiToken().catch(() => null);
       redirectAfterAuth();
       return;
     }
 
+    document.body.classList.remove('auth-checking');
     setMode(mode);
     bindForms();
   })();

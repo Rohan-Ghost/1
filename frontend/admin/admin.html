@@ -5,13 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Zappora Platform Admin</title>
   <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b1020">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="admin.css">
 </head>
-<body>
-  <div id="admin-root"></div>
+<body class="admin-body">
+  <div id="admin-root">
+    <div class="admin-boot-shell" aria-live="polite">
+      <aside class="admin-boot-sidebar">
+        <div class="admin-brand">zappora <span>ops</span></div>
+      </aside>
+      <main class="admin-boot-main">
+        <div class="admin-boot-card">
+          <span class="live-badge">Platform console</span>
+          <h1>Loading operations dashboard</h1>
+          <p>Restoring your secure Zappora session and fetching live telemetry.</p>
+          <div class="admin-spinner" aria-hidden="true"></div>
+        </div>
+      </main>
+    </div>
+  </div>
 
   <script src="../config/aws-production.js"></script>
   <script src="../deploy/api/api-config.js"></script>

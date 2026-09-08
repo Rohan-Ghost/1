@@ -304,9 +304,9 @@ function renderAdminOverviewCard() {
     <article class="dashboard-card dashboard-card--admin dashboard-grid--full">
       <p class="dashboard-card__eyebrow">Platform Operations</p>
       <h3>Zappora Platform Admin</h3>
-      <p class="card-copy">Live tenant telemetry, deployment health, plan mix, and estimated MRR across production.</p>
+      <p class="card-copy">Open the production ops console for live tenant telemetry, deployment health, plan mix, and estimated MRR.</p>
       <div class="dashboard-card__actions">
-        <a class="btn btn--primary" href="${escapeHtml(getAdminConsoleHref())}">Open Platform Admin</a>
+        <a class="btn btn--primary" href="${escapeHtml(getAdminConsoleHref())}">Open Platform Admin Console</a>
       </div>
     </article>`;
 }
@@ -686,6 +686,11 @@ function showDashboardBootError(error) {
 function init() {
   if (!requireAuthentication()) return;
 
+  if (normalizeSection(window.location.hash) === 'platform-admin') {
+    window.location.replace(getAdminConsoleHref());
+    return;
+  }
+
   try {
   if (window.ZapporaDeployAPI?.setAuthTokenProvider) {
     window.ZapporaDeployAPI.setAuthTokenProvider(() => AuthService.getApiToken());
@@ -706,9 +711,6 @@ function init() {
       renderedSections.delete('overview');
       renderOverview();
       renderedSections.add('overview');
-      if (normalizeSection(window.location.hash) === 'platform-admin') {
-        window.location.assign(getAdminConsoleHref());
-      }
     }
   });
 
