@@ -1,8 +1,17 @@
 import { AuthService } from '../components/auth/auth-service.js';
+import { getAuthState } from '../components/auth.js';
+import { getHomeHref } from '../components/dashboard-paths.js';
+import {
+  ensurePlatformSession,
+  getAdminAccessToken,
+  redirectToPlatformLogin,
+  verifyPlatformAdminAccess,
+} from '../components/platform-admin.js';
 
 const root = document.getElementById('admin-root');
 let pollTimer = null;
 let lastSummary = null;
+let activeAdmin = null;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -25,29 +34,30 @@ function formatDate(value) {
   }
 }
 
-function renderLogin(errorMessage = '') {
+function renderLoading(message = 'Checking your Zappora session…') {
   root.innerHTML = `
     <div class="login-card">
       <h1>Zappora <span style="color:#a855f7">Admin</span></h1>
-      <p>Platform operations console. Only allowlisted operator emails can access BI and deployment telemetry.</p>
-      ${errorMessage ? `<p class="login-error">${escapeHtml(errorMessage)}</p>` : ''}
-      <form id="admin-login-form">
-        <label>Email<input type="email" name="email" required autocomplete="username" /></label>
-        <label>Password<input type="password" name="password" required autocomplete="current-password" /></label>
-        <button type="submit" class="btn btn--primary" style="width:100%;margin-top:0.5rem">Sign in to Admin</button>
-      </form>
-      <p style="margin-top:1rem;color:#94a3b8;font-size:0.85rem">Need access? Ask the Zappora owner to add your email to the platform admin allowlist.</p>
+      <p class="admin-loading-copy">${escapeHtml(message)}</p>
+      <div class="admin-spinner" aria-hidden="true"></div>
+    </div>`;
+}
+
+function renderAccessDenied(message, email = '') {
+  root.innerHTML = `
+    <div class="login-card">
+      <h1>Access restricted</h1>
+      <p>${escapeHtml(message)}</p>
+      ${email ? `<p class="admin-session-email">Signed in as <strong>${escapeHtml(email)}</strong></p>` : ''}
+      <div class="admin-gate-actions">
+        <a href="${escapeHtml(getHomeHref())}" class="btn btn--primary">Back to Zappora</a>
+        <button type="button" class="btn btn--ghost" id="admin-switch-account">Switch account</button>
+      </div>
+      <p class="admin-gate-footnote">Platform admin access is limited to allowlisted operator emails.</p>
     </div>`;
 
-  document.getElementById('admin-login-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.target;
-    try {
-      await AuthService.loginWithEmail(form.email.value.trim(), form.password.value, true);
-      await bootstrap();
-    } catch (error) {
-      renderLogin(error.message || 'Sign in failed.');
-    }
+  document.getElementById('admin-switch-account')?.addEventListener('click', () => {
+    AuthService.logout();
   });
 }
 
@@ -66,6 +76,7 @@ function renderBarList(items, labelKey, valueKey) {
 }
 
 function renderDashboard(admin, summary) {
+  activeAdmin = admin;
   const kpis = summary.kpis || {};
   root.innerHTML = `
     <div class="admin-shell">
@@ -138,32 +149,33 @@ function renderDashboard(admin, summary) {
   document.getElementById('admin-logout').addEventListener('click', () => {
     stopPolling();
     AuthService.logout();
-    renderLogin();
   });
   document.getElementById('admin-refresh').addEventListener('click', () => refreshBi(true));
 }
 
-async function getAdminToken() {
-  return AuthService.getAccessToken?.() || AuthService.getApiToken?.() || null;
-}
-
 async function refreshBi(showToast = false) {
-  const token = await getAdminToken();
+  const token = await getAdminAccessToken();
   if (!token) {
-    renderLogin('Session expired. Sign in again.');
+    redirectToPlatformLogin();
     return;
   }
   try {
     const result = await window.ZapporaPlatformAdminAPI.getBiSummary(token);
     lastSummary = result.summary;
-    renderDashboard(result.admin, lastSummary);
+    renderDashboard(result.admin || activeAdmin, lastSummary);
     if (showToast) {
       const badge = document.querySelector('.live-badge');
       if (badge) badge.textContent = `Updated ${new Date().toLocaleTimeString()}`;
     }
   } catch (error) {
-    if (String(error.message || '').toLowerCase().includes('authorized')) {
-      renderLogin(error.message);
+    const message = String(error.message || '').toLowerCase();
+    if (message.includes('sign in') || message.includes('authorized') || message.includes('forbidden')) {
+      if (message.includes('authorized') || message.includes('forbidden')) {
+        const user = getAuthState().user || AuthService.getCurrentUser();
+        renderAccessDenied(error.message || 'You are not authorized for platform admin.', user?.email);
+        return;
+      }
+      redirectToPlatformLogin();
       return;
     }
     throw error;
@@ -181,25 +193,41 @@ function stopPolling() {
 }
 
 async function bootstrap() {
-  const token = await getAdminToken();
-  if (!token) {
-    renderLogin();
+  const user = getAuthState().user || AuthService.getCurrentUser();
+  const access = await verifyPlatformAdminAccess(user);
+  if (!access.allowed) {
+    renderAccessDenied(
+      'This console is restricted to allowlisted Zappora platform operators.',
+      user?.email,
+    );
+    return;
+  }
+
+  renderDashboard(access.admin, {
+    kpis: {},
+    plans: [],
+    verticals: [],
+    recentDeployments: [],
+    updatedAt: new Date().toISOString(),
+  });
+  await refreshBi(false);
+  startPolling();
+}
+
+async function init() {
+  renderLoading();
+  const hasSession = await ensurePlatformSession();
+  if (!hasSession) {
+    redirectToPlatformLogin();
     return;
   }
   try {
-    const access = await window.ZapporaPlatformAdminAPI.checkAccess(token);
-    renderDashboard(access.admin, { kpis: {}, plans: [], verticals: [], recentDeployments: [] });
-    await refreshBi(false);
-    startPolling();
+    await bootstrap();
   } catch (error) {
-    renderLogin(error.message || 'You are not authorized for platform admin.');
+    console.error('[Platform Admin] bootstrap failed:', error);
+    renderAccessDenied(error.message || 'Could not load platform admin.', AuthService.getCurrentUser()?.email);
   }
 }
 
-if (AuthService.isAuthenticated()) {
-  bootstrap();
-} else {
-  renderLogin();
-}
-
+init();
 window.addEventListener('beforeunload', stopPolling);

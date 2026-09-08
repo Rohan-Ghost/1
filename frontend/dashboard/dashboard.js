@@ -11,6 +11,7 @@ import {
 } from '../components/dashboard-paths.js';
 import {
   fetchPlatformBiSummary,
+  getAdminConsoleHref,
   getPlatformAdminNavLink,
   renderPlatformBiDashboard,
   verifyPlatformAdminAccess,
@@ -197,7 +198,7 @@ function renderSidebar() {
       isActive ? 'is-active' : '',
     ].filter(Boolean).join(' ');
     return `
-    <a href="${item.href}" data-section-link="${item.id}"${classes ? ` class="${classes}"` : ''}${isActive ? ' aria-current="page"' : ''}>
+    <a href="${item.href}" data-section-link="${item.id}"${item.external ? ' data-external="true"' : ''}${classes ? ` class="${classes}"` : ''}${isActive ? ' aria-current="page"' : ''}>
       ${NAV_ICONS[item.id] || ''}
       <span>${escapeHtml(item.label)}</span>
     </a>`;
@@ -205,6 +206,7 @@ function renderSidebar() {
 
   nav.querySelectorAll('[data-section-link]').forEach((link) => {
     link.addEventListener('click', (event) => {
+      if (link.dataset.external === 'true') return;
       event.preventDefault();
       navigateTo(link.dataset.sectionLink, true);
     });
@@ -235,6 +237,10 @@ function bindTopbarActions() {
 }
 
 function navigateTo(section, updateHash = false) {
+  if (section === 'platform-admin') {
+    window.location.assign(getAdminConsoleHref());
+    return;
+  }
   activeSection = normalizeSection(section);
   if (updateHash) {
     const nextHash = activeSection === 'overview' ? '' : `#${activeSection}`;
@@ -300,8 +306,7 @@ function renderAdminOverviewCard() {
       <h3>Zappora Platform Admin</h3>
       <p class="card-copy">Live tenant telemetry, deployment health, plan mix, and estimated MRR across production.</p>
       <div class="dashboard-card__actions">
-        <button type="button" class="btn btn--primary" data-action="open-platform-admin">Open Platform BI</button>
-        <a class="btn btn--secondary" href="../admin/admin.html" target="_blank" rel="noopener noreferrer">Full-screen console</a>
+        <a class="btn btn--primary" href="${escapeHtml(getAdminConsoleHref())}">Open Platform Admin</a>
       </div>
     </article>`;
 }
@@ -355,15 +360,6 @@ async function refreshPlatformBi(forceRender = true) {
 function bindPlatformAdminActions(container = document) {
   container.querySelector('[data-action="refresh-platform-bi"]')?.addEventListener('click', () => {
     refreshPlatformBi(true);
-  });
-}
-
-function bindOverviewAdminActions() {
-  document.getElementById('overview-cards')?.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-action="open-platform-admin"]');
-    if (!button) return;
-    event.preventDefault();
-    navigateTo('platform-admin', true);
   });
 }
 
@@ -699,7 +695,6 @@ function init() {
   bindSettingsForm();
   bindLogout();
   bindDeploymentActions();
-  bindOverviewAdminActions();
   renderAll();
   refreshSupportLinks();
   startDeploymentPolling();
@@ -711,9 +706,8 @@ function init() {
       renderedSections.delete('overview');
       renderOverview();
       renderedSections.add('overview');
-      startPlatformAdminPolling();
       if (normalizeSection(window.location.hash) === 'platform-admin') {
-        navigateTo('platform-admin', false);
+        window.location.assign(getAdminConsoleHref());
       }
     }
   });

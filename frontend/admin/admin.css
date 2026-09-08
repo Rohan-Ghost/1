@@ -265,6 +265,43 @@ body {
   50% { opacity: 0.35; }
 }
 
+.admin-loading-copy {
+  color: var(--muted);
+  margin-bottom: 1rem;
+}
+
+.admin-spinner {
+  width: 2rem;
+  height: 2rem;
+  margin: 0 auto;
+  border: 3px solid rgba(168, 85, 247, 0.18);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: admin-spin 0.8s linear infinite;
+}
+
+@keyframes admin-spin {
+  to { transform: rotate(360deg); }
+}
+
+.admin-session-email {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.admin-gate-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.admin-gate-footnote {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 @media (max-width: 1100px) {
   .admin-shell { grid-template-columns: 1fr; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

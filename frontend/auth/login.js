@@ -132,13 +132,23 @@ function init() {
     storeAuthReturnTarget(decodeURIComponent(returnToParam));
   }
 
-  if (AuthService.isAuthenticated()) {
-    redirectAfterAuth();
-    return;
-  }
+  void (async () => {
+    let authed = AuthService.isAuthenticated();
+    if (!authed) {
+      try {
+        authed = Boolean(await AuthService.getApiToken());
+      } catch {
+        authed = false;
+      }
+    }
+    if (authed) {
+      redirectAfterAuth();
+      return;
+    }
 
-  setMode(mode);
-  bindForms();
+    setMode(mode);
+    bindForms();
+  })();
 }
 
 init();

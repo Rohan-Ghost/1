@@ -2,7 +2,7 @@
  * Zappora platform admin — allowlist + API helpers (shared by dashboard & admin console).
  */
 import { AuthService } from './auth/auth-service.js';
-import { dashboardHref } from './dashboard-paths.js';
+import { dashboardHref, getLoginHref } from './dashboard-paths.js';
 
 export const PLATFORM_ADMIN_EMAILS = [
   'payghanrohan@gmail.com',
@@ -27,13 +27,37 @@ export function getPlatformAdminNavLink(user) {
   return {
     id: 'platform-admin',
     label: 'Platform Admin',
-    href: dashboardHref('platform-admin'),
+    href: getAdminConsoleHref(),
     highlight: true,
+    external: true,
   };
 }
 
+export async function ensurePlatformSession() {
+  if (AuthService.isAuthenticated?.()) return true;
+  try {
+    const token = await AuthService.getApiToken?.();
+    return Boolean(token);
+  } catch {
+    return false;
+  }
+}
+
+export function redirectToPlatformLogin(returnPath) {
+  const target = returnPath || `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const url = new URL(getLoginHref(), window.location.href);
+  url.searchParams.set('returnTo', target);
+  window.location.replace(url.toString());
+}
+
 export async function getAdminAccessToken() {
-  return AuthService.getAccessToken?.() || AuthService.getApiToken?.() || null;
+  try {
+    const refreshed = await AuthService.getApiToken?.();
+    if (refreshed) return refreshed;
+  } catch {
+    /* fall through to cached access token */
+  }
+  return AuthService.getAccessToken?.() || null;
 }
 
 export async function verifyPlatformAdminAccess(user) {
@@ -119,7 +143,7 @@ export function renderPlatformBiDashboard(summary, { updatedLabel = '' } = {}) {
         </div>
         <div class="platform-admin-head__actions">
           <button type="button" class="btn btn--secondary" data-action="refresh-platform-bi">Refresh</button>
-          <a class="btn btn--ghost" href="${getAdminConsoleHref()}" target="_blank" rel="noopener noreferrer">Full-screen console</a>
+          <a class="btn btn--ghost" href="${getAdminConsoleHref()}">Open full-screen console</a>
         </div>
       </div>
       <div class="platform-admin-kpis">
