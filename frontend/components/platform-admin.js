@@ -17,6 +17,50 @@ export function isAllowlistedAdminEmail(email) {
   return PLATFORM_ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
 }
 
+function decodeJwtPart(part) {
+  return JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+}
+
+export function inspectCognitoToken(token) {
+  if (!token || typeof token !== 'string') {
+    return { valid: false, reason: 'missing' };
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    return { valid: false, reason: 'malformed' };
+  }
+  try {
+    const header = decodeJwtPart(parts[0]);
+    const payload = decodeJwtPart(parts[1]);
+    if (header.alg !== 'RS256') {
+      return { valid: false, reason: 'unsigned_or_mock', alg: header.alg || 'unknown' };
+    }
+    if (!payload.exp || payload.exp * 1000 <= Date.now()) {
+      return { valid: false, reason: 'expired' };
+    }
+    return {
+      valid: true,
+      email: payload.email || '',
+      tokenUse: payload.token_use || '',
+      sub: payload.sub || '',
+    };
+  } catch {
+    return { valid: false, reason: 'decode_error' };
+  }
+}
+
+export function isValidCognitoToken(token) {
+  return inspectCognitoToken(token).valid;
+}
+
+export function clearInvalidAuthSession() {
+  try {
+    StorageService.clearTokens();
+  } catch {
+    /* ignore */
+  }
+}
+
 export function getAdminConsoleHref() {
   const path = window.location.pathname.replace(/\\/g, '/');
   if (path.includes('/dashboard/')) return '../admin/admin.html';
@@ -63,20 +107,6 @@ export function redirectToPlatformLogin(returnPath) {
   return true;
 }
 
-export async function ensurePlatformSession() {
-  try {
-    const token = await AuthService.getApiToken?.();
-    if (token) return true;
-  } catch {
-    /* try cached tokens below */
-  }
-  return Boolean(
-    AuthService.getAccessToken?.()
-    || AuthService.getIdToken?.()
-    || AuthService.isAuthenticated?.(),
-  );
-}
-
 function readStoredTokens() {
   try {
     return StorageService.loadTokens()?.tokens || null;
@@ -94,53 +124,93 @@ export async function getAdminAccessToken({ forceRefresh = false } = {}) {
     }
   }
 
+  let stored = readStoredTokens();
+  if (stored) {
+    const candidate = stored.idToken || stored.accessToken || null;
+    const inspection = inspectCognitoToken(candidate);
+    if (!inspection.valid) {
+      if (inspection.reason === 'unsigned_or_mock' || inspection.reason === 'malformed') {
+        clearInvalidAuthSession();
+        return null;
+      }
+      if (stored.expiresAt <= Date.now() || inspection.reason === 'expired') {
+        try {
+          const refreshed = await AuthService.refreshSession?.();
+          if (refreshed?.idToken || refreshed?.accessToken) {
+            stored = refreshed;
+          }
+        } catch {
+          clearInvalidAuthSession();
+          return null;
+        }
+      }
+    }
+  }
+
   try {
     const apiToken = await AuthService.getApiToken?.();
-    if (apiToken) return apiToken;
+    const preferred = stored?.idToken || apiToken || stored?.accessToken || null;
+    if (preferred && isValidCognitoToken(preferred)) {
+      return stored?.idToken || preferred;
+    }
   } catch {
     /* fall through */
   }
 
-  const stored = readStoredTokens();
-  if (stored) {
-    if (stored.expiresAt > Date.now()) {
-      return stored.accessToken || stored.idToken || null;
-    }
-    try {
-      const refreshed = await AuthService.refreshSession?.();
-      if (refreshed?.accessToken || refreshed?.idToken) {
-        return refreshed.accessToken || refreshed.idToken;
-      }
-    } catch {
-      /* fall through */
-    }
-    return stored.accessToken || stored.idToken || null;
+  const fallback = stored?.idToken || stored?.accessToken || null;
+  if (fallback && isValidCognitoToken(fallback)) {
+    return stored?.idToken || fallback;
   }
 
-  return AuthService.getAccessToken?.() || AuthService.getIdToken?.() || null;
+  if (fallback && !isValidCognitoToken(fallback)) {
+    clearInvalidAuthSession();
+  }
+
+  const liveAccess = AuthService.getAccessToken?.();
+  const liveId = AuthService.getIdToken?.();
+  const live = liveId || liveAccess || null;
+  return live && isValidCognitoToken(live) ? liveId || live : null;
+}
+
+export async function ensurePlatformSession() {
+  const token = await getAdminAccessToken({ forceRefresh: false });
+  return Boolean(token && isValidCognitoToken(token));
 }
 
 export async function verifyPlatformAdminAccess(user) {
   if (!isAllowlistedAdminEmail(user?.email)) {
     return { allowed: false, reason: 'not_allowlisted' };
   }
+
+  const token = await getAdminAccessToken();
+  if (!token) {
+    return { allowed: false, reason: 'no_token' };
+  }
+
   const api = globalThis.ZapporaPlatformAdminAPI;
   if (!api?.checkAccess) {
     return { allowed: true, admin: { email: user.email, role: 'platform_admin' }, mode: 'allowlist_only' };
   }
+
   try {
-    const token = await getAdminAccessToken();
-    if (!token) return { allowed: false, reason: 'no_token' };
     const result = await api.checkAccess(token);
     clearAdminAuthRedirectGuard();
     return { allowed: true, admin: result.admin, mode: 'verified' };
   } catch (error) {
-    return {
-      allowed: true,
-      admin: { email: user.email, role: 'platform_admin' },
-      mode: 'allowlist_fallback',
-      warning: error.message || 'Could not verify with API',
-    };
+    const message = String(error.message || '').toLowerCase();
+    if (message.includes('sign in') || message.includes('401') || message.includes('403')) {
+      try {
+        const refreshedToken = await getAdminAccessToken({ forceRefresh: true });
+        if (refreshedToken) {
+          const retry = await api.checkAccess(refreshedToken);
+          clearAdminAuthRedirectGuard();
+          return { allowed: true, admin: retry.admin, mode: 'verified_refresh' };
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+    return { allowed: false, reason: 'api_auth_failed', error: error.message || 'Could not verify with API' };
   }
 }
 

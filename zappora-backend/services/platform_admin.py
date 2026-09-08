@@ -63,11 +63,32 @@ def _load_allowed_emails() -> Set[str]:
 
 def _normalize_claim_email(claims: Dict[str, Any]) -> Optional[str]:
     """Resolve operator email from Cognito ID or access token claims."""
-    for key in ("email", "username", "cognito:username"):
+    for key in ("email", "username", "cognito:username", "preferred_username"):
         value = str(claims.get(key) or "").strip().lower()
         if value and "@" in value:
             return value
     return None
+
+
+def _lookup_email_by_sub(sub: str) -> Optional[str]:
+    pool_id = os.environ.get("COGNITO_USER_POOL_ID", "")
+    if not sub or not pool_id:
+        return None
+    try:
+        client = boto3.client("cognito-idp")
+        response = client.list_users(
+            UserPoolId=pool_id,
+            Filter=f'sub = "{sub}"',
+            Limit=1,
+        )
+        users = response.get("Users") or []
+        if not users:
+            return None
+        attrs = {item["Name"]: item["Value"] for item in users[0].get("Attributes", [])}
+        email = (attrs.get("email") or "").strip().lower()
+        return email or None
+    except ClientError:
+        return None
 
 
 def _email_from_jwt_claims(token: str) -> Optional[str]:
@@ -82,19 +103,36 @@ def _email_from_jwt_claims(token: str) -> Optional[str]:
                 "COGNITO_APP_CLIENT_ID": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
             },
         )
-        return _normalize_claim_email(claims)
+        email = _normalize_claim_email(claims)
+        if email:
+            return email
+        sub = str(claims.get("sub") or "").strip()
+        if sub:
+            return _lookup_email_by_sub(sub)
+        return None
     except Exception:
         return None
 
 
-def _email_from_event(event: Dict[str, Any]) -> Optional[str]:
+def _bearer_token(event: Dict[str, Any]) -> Optional[str]:
     headers = event.get("headers") or {}
     auth = headers.get("authorization") or headers.get("Authorization") or ""
     if not auth.startswith("Bearer "):
         return None
     token = auth[7:].strip()
+    return token or None
+
+
+def _email_from_event(event: Dict[str, Any]) -> Optional[str]:
+    token = _bearer_token(event)
     if not token:
         return None
+
+    # Cognito ID tokens carry email claims and are used by the rest of the platform API.
+    email = _email_from_jwt_claims(token)
+    if email:
+        return email
+
     try:
         client = boto3.client("cognito-idp")
         response = client.get_user(AccessToken=token)
@@ -104,7 +142,7 @@ def _email_from_event(event: Dict[str, Any]) -> Optional[str]:
             return email
     except ClientError:
         pass
-    return _email_from_jwt_claims(token)
+    return None
 
 
 def assert_platform_admin(event: Dict[str, Any]) -> Dict[str, Any]:

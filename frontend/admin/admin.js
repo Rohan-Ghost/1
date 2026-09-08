@@ -3,6 +3,7 @@ import { getAuthState } from '../components/auth.js';
 import { getHomeHref } from '../components/dashboard-paths.js';
 import {
   clearAdminAuthRedirectGuard,
+  clearInvalidAuthSession,
   ensurePlatformSession,
   fetchPlatformBiSummary,
   isAllowlistedAdminEmail,
@@ -424,6 +425,12 @@ async function refreshBi(manual = false) {
       stopPolling();
       return;
     }
+    if (lower.includes('sign in') || lower.includes('401') || lower.includes('403')) {
+      clearInvalidAuthSession();
+      stopPolling();
+      redirectToPlatformLogin();
+      return;
+    }
     setAlert(`${message} — ${manual ? 'try again shortly.' : 'retrying on next interval.'}`);
     setLiveBadge(manual ? 'Refresh failed' : 'Refresh delayed', 'warn');
     console.warn('[Platform Admin] refresh failed:', error);
@@ -446,11 +453,27 @@ function stopPolling() {
 async function bootstrap() {
   const user = getAuthState().user || AuthService.getCurrentUser();
   const access = await verifyPlatformAdminAccess(user);
+
   if (!access.allowed) {
-    renderAccessDenied(
-      'This console is restricted to allowlisted Zappora platform operators.',
-      user?.email,
-    );
+    if (access.reason === 'not_allowlisted') {
+      renderAccessDenied(
+        'This console is restricted to allowlisted Zappora platform operators.',
+        user?.email,
+      );
+      return;
+    }
+    if (access.reason === 'no_token' || access.reason === 'api_auth_failed') {
+      clearInvalidAuthSession();
+      const redirected = redirectToPlatformLogin();
+      if (!redirected) {
+        renderSessionIssue(
+          access.error
+            || 'Your Zappora session is missing or invalid. Sign in again with Cognito to load live telemetry.',
+        );
+      }
+      return;
+    }
+    renderAccessDenied('Unable to verify platform admin access.', user?.email);
     return;
   }
 
@@ -463,13 +486,15 @@ async function bootstrap() {
     startPolling();
     clearAdminAuthRedirectGuard();
   } catch (error) {
-    if (isAllowlistedAdminEmail(user?.email)) {
-      setAlert(`${error.message || 'Telemetry unavailable'} — auto-retry enabled.`);
-      setLiveBadge('Telemetry delayed', 'warn');
-      startPolling();
+    const message = String(error.message || '').toLowerCase();
+    if (message.includes('sign in') || message.includes('401') || message.includes('403')) {
+      clearInvalidAuthSession();
+      redirectToPlatformLogin();
       return;
     }
-    throw error;
+    setAlert(`${error.message || 'Telemetry unavailable'} — auto-retry enabled.`);
+    setLiveBadge('Telemetry delayed', 'warn');
+    startPolling();
   }
 }
 
@@ -478,9 +503,23 @@ async function init(isRetry = false) {
 
   const hasSession = await ensurePlatformSession();
   const user = getAuthState().user || AuthService.getCurrentUser();
-  if (!hasSession && !isAllowlistedAdminEmail(user?.email)) {
+
+  if (!hasSession) {
+    clearInvalidAuthSession();
     const redirected = redirectToPlatformLogin();
-    if (!redirected) renderSessionIssue('Your session could not be restored automatically. Retry or sign in again.');
+    if (!redirected) {
+      renderSessionIssue('Sign in with your allowlisted Zappora account to open the operations console.');
+    }
+    document.body.classList.remove('admin-loading');
+    return;
+  }
+
+  if (!isAllowlistedAdminEmail(user?.email)) {
+    renderAccessDenied(
+      'This console is restricted to allowlisted Zappora platform operators.',
+      user?.email,
+    );
+    document.body.classList.remove('admin-loading');
     return;
   }
 
@@ -490,13 +529,6 @@ async function init(isRetry = false) {
   } catch (error) {
     console.error('[Platform Admin] bootstrap failed:', error);
     document.body.classList.remove('admin-loading');
-    if (isAllowlistedAdminEmail(user?.email)) {
-      mountDashboard({ email: user.email, role: 'platform_admin' });
-      setAlert(`${error.message || 'Could not load telemetry'} — use Refresh now.`);
-      setLiveBadge('Telemetry unavailable', 'bad');
-      startPolling();
-      return;
-    }
     renderSessionIssue(error.message || 'Could not load platform admin telemetry.');
   }
 }
