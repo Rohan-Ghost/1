@@ -1,12 +1,20 @@
 import { AuthService } from '../components/auth/auth-service.js';
+import { getAuthState } from '../components/auth.js';
 import { requireAuthentication } from '../components/auth/route-guard.js';
 import {
+  dashboardHref,
   getAccountLinks,
   getHomeHref,
   getPreviewHref,
   getPricingHref,
   normalizeSection,
 } from '../components/dashboard-paths.js';
+import {
+  fetchPlatformBiSummary,
+  getPlatformAdminNavLink,
+  renderPlatformBiDashboard,
+  verifyPlatformAdminAccess,
+} from '../components/platform-admin.js';
 import { loadWorkspaceState, refreshDeploymentFromApi, updateWorkspaceSettings } from './workspace-store.js';
 
 const SECTION_META = {
@@ -14,6 +22,11 @@ const SECTION_META = {
     eyebrow: 'Dashboard',
     title: 'Overview',
     desc: 'Workspace health, deployment status, and subscription snapshot.',
+  },
+  'platform-admin': {
+    eyebrow: 'Platform Operations',
+    title: 'Platform Admin',
+    desc: 'Real-time business intelligence across tenants, deployments, and revenue.',
   },
   apps: {
     eyebrow: 'Applications',
@@ -44,6 +57,7 @@ const SECTION_META = {
 
 const NAV_ICONS = {
   overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  'platform-admin': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>',
   apps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>',
   deployments: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>',
   billing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
@@ -55,6 +69,9 @@ let state = null;
 let activeSection = 'overview';
 const renderedSections = new Set();
 let deploymentPoll = null;
+let platformAdminPoll = null;
+let platformAdminAccess = null;
+let platformBiSummary = null;
 
 function escapeHtml(value) {
   return String(value || '')
@@ -156,15 +173,35 @@ function renderProgressBar(percent, label) {
     </div>`;
 }
 
+function getSessionUser() {
+  return getAuthState().user || state?.user || AuthService.getCurrentUser() || null;
+}
+
+function buildSidebarLinks() {
+  const user = getSessionUser();
+  const links = getAccountLinks(user);
+  const adminLink = getPlatformAdminNavLink(user);
+  if (adminLink && platformAdminAccess?.allowed !== false) {
+    links.splice(1, 0, adminLink);
+  }
+  return links;
+}
+
 function renderSidebar() {
   const nav = document.getElementById('dashboard-nav');
-  const links = getAccountLinks();
-  nav.innerHTML = links.map((item) => `
-    <a href="${item.href}" data-section-link="${item.id}"${item.id === activeSection ? ' class="is-active" aria-current="page"' : ''}>
+  const links = buildSidebarLinks();
+  nav.innerHTML = links.map((item) => {
+    const isActive = item.id === activeSection;
+    const classes = [
+      item.highlight ? 'dashboard-nav__admin' : '',
+      isActive ? 'is-active' : '',
+    ].filter(Boolean).join(' ');
+    return `
+    <a href="${item.href}" data-section-link="${item.id}"${classes ? ` class="${classes}"` : ''}${isActive ? ' aria-current="page"' : ''}>
       ${NAV_ICONS[item.id] || ''}
       <span>${escapeHtml(item.label)}</span>
-    </a>
-  `).join('');
+    </a>`;
+  }).join('');
 
   nav.querySelectorAll('[data-section-link]').forEach((link) => {
     link.addEventListener('click', (event) => {
@@ -173,7 +210,21 @@ function renderSidebar() {
     });
   });
 
-  document.getElementById('sidebar-user-email').textContent = state.user?.email || state.user?.name || '';
+  const user = getSessionUser();
+  document.getElementById('sidebar-user-email').textContent = user?.email || user?.name || 'Signed in';
+
+  const userCard = document.querySelector('.dashboard-user-card');
+  let roleBadge = userCard?.querySelector('.dashboard-user-card__role');
+  if (getPlatformAdminNavLink(user)) {
+    if (!roleBadge && userCard) {
+      roleBadge = document.createElement('p');
+      roleBadge.className = 'dashboard-user-card__role';
+      userCard.appendChild(roleBadge);
+    }
+    if (roleBadge) roleBadge.textContent = 'Platform Admin';
+  } else if (roleBadge) {
+    roleBadge.remove();
+  }
 }
 
 function bindTopbarActions() {
@@ -211,6 +262,8 @@ function navigateTo(section, updateHash = false) {
   if (!renderedSections.has(activeSection)) {
     renderSection(activeSection);
     renderedSections.add(activeSection);
+  } else if (activeSection === 'platform-admin') {
+    refreshPlatformBi(false);
   }
 
   if (activeSection === 'settings') populateSettingsForm();
@@ -230,9 +283,88 @@ function renderSection(section) {
     case 'billing':
       renderBilling();
       break;
+    case 'platform-admin':
+      renderPlatformAdmin();
+      break;
     default:
       break;
   }
+}
+
+function renderAdminOverviewCard() {
+  const user = getSessionUser();
+  if (!getPlatformAdminNavLink(user)) return '';
+  return `
+    <article class="dashboard-card dashboard-card--admin dashboard-grid--full">
+      <p class="dashboard-card__eyebrow">Platform Operations</p>
+      <h3>Zappora Platform Admin</h3>
+      <p class="card-copy">Live tenant telemetry, deployment health, plan mix, and estimated MRR across production.</p>
+      <div class="dashboard-card__actions">
+        <button type="button" class="btn btn--primary" data-action="open-platform-admin">Open Platform BI</button>
+        <a class="btn btn--secondary" href="../admin/admin.html" target="_blank" rel="noopener noreferrer">Full-screen console</a>
+      </div>
+    </article>`;
+}
+
+async function renderPlatformAdmin() {
+  const panel = document.getElementById('platform-admin-panel');
+  if (!panel) return;
+
+  if (!platformAdminAccess?.allowed) {
+    panel.innerHTML = renderEmptyCard(
+      'Platform admin access required',
+      'Sign in with an allowlisted operator email to view platform BI.',
+      'Back to Overview',
+      dashboardHref(),
+    );
+    return;
+  }
+
+  panel.innerHTML = '<p class="card-copy platform-admin-loading">Loading platform telemetry…</p>';
+  await refreshPlatformBi(true);
+}
+
+async function refreshPlatformBi(forceRender = true) {
+  const panel = document.getElementById('platform-admin-panel');
+  if (!panel || !platformAdminAccess?.allowed) return;
+
+  try {
+    platformBiSummary = await fetchPlatformBiSummary();
+    if (forceRender || activeSection === 'platform-admin') {
+      panel.innerHTML = renderPlatformBiDashboard(platformBiSummary, {
+        updatedLabel: `Live · refreshed ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`,
+      });
+      bindPlatformAdminActions(panel);
+    }
+  } catch (error) {
+    if (forceRender || activeSection === 'platform-admin') {
+      panel.innerHTML = `
+        <article class="dashboard-card dashboard-grid--full">
+          <p class="dashboard-card__eyebrow">Platform Admin</p>
+          <h3>Could not load platform BI</h3>
+          <p class="card-copy">${escapeHtml(error.message || 'Unknown error')}</p>
+          <div class="dashboard-card__actions">
+            <button type="button" class="btn btn--primary" data-action="refresh-platform-bi">Retry</button>
+          </div>
+        </article>`;
+      bindPlatformAdminActions(panel);
+    }
+  }
+}
+
+function bindPlatformAdminActions(container = document) {
+  container.querySelector('[data-action="refresh-platform-bi"]')?.addEventListener('click', () => {
+    refreshPlatformBi(true);
+  });
+}
+
+function bindOverviewAdminActions() {
+  document.getElementById('overview-cards')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-action="open-platform-admin"]');
+    if (!button) return;
+    event.preventDefault();
+    navigateTo('platform-admin', true);
+  });
 }
 
 function renderOverview() {
@@ -253,7 +385,9 @@ function renderOverview() {
     <div><span>Live URL</span><strong>${escapeHtml(truncateUrl(deployment.artifacts?.liveUrl || deployment.domain?.liveDomain || deployment.artifacts?.websiteUrl || 'Pending'))}</strong></div>
   `;
 
-  document.getElementById('overview-cards').innerHTML = state.isEmpty
+  document.getElementById('overview-cards').innerHTML = [
+    renderAdminOverviewCard(),
+    state.isEmpty
     ? renderEmptyCard(
       'Create your first app',
       'Start on the Zappora homepage with a prompt. Your app will appear here automatically.',
@@ -275,7 +409,8 @@ function renderOverview() {
           { label: 'Platforms', value: formatPlatforms(state.platforms) },
           { label: 'Domain', value: deployment.domain?.liveDomain || '—' },
         ]),
-      ].join('');
+      ].join(''),
+  ].filter(Boolean).join('');
 }
 
 function renderApps() {
@@ -521,6 +656,21 @@ function refreshSupportLinks() {
   }
 }
 
+function stopPlatformAdminPolling() {
+  if (platformAdminPoll) {
+    clearInterval(platformAdminPoll);
+    platformAdminPoll = null;
+  }
+}
+
+function startPlatformAdminPolling() {
+  if (!platformAdminAccess?.allowed) return;
+  stopPlatformAdminPolling();
+  platformAdminPoll = window.setInterval(() => {
+    if (activeSection === 'platform-admin') refreshPlatformBi(true);
+  }, 30000);
+}
+
 function init() {
   if (!requireAuthentication()) return;
 
@@ -532,15 +682,33 @@ function init() {
   bindSettingsForm();
   bindLogout();
   bindDeploymentActions();
+  bindOverviewAdminActions();
   renderAll();
   refreshSupportLinks();
   startDeploymentPolling();
+
+  verifyPlatformAdminAccess(getSessionUser()).then((access) => {
+    platformAdminAccess = access;
+    renderSidebar();
+    if (access.allowed) {
+      renderedSections.delete('overview');
+      renderOverview();
+      renderedSections.add('overview');
+      startPlatformAdminPolling();
+      if (normalizeSection(window.location.hash) === 'platform-admin') {
+        navigateTo('platform-admin', false);
+      }
+    }
+  });
 
   window.addEventListener('hashchange', () => {
     navigateTo(window.location.hash, false);
   });
 
-  window.addEventListener('beforeunload', () => stopDeploymentPolling());
+  window.addEventListener('beforeunload', () => {
+    stopDeploymentPolling();
+    stopPlatformAdminPolling();
+  });
 }
 
 init();

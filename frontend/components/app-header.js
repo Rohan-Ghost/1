@@ -1,6 +1,7 @@
 import { getAuthState, logout, startCognitoAuth } from './auth.js';
 import { dashboardHref, getAccountLinks, getDeployHref, getHomeHref } from './dashboard-paths.js';
 import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
+import { getPlatformAdminNavLink } from './platform-admin.js';
 
 function resolveLogoutTarget() {
   const home = getHomeHref();
@@ -55,7 +56,9 @@ export function initialiseHeader(host) {
 
 function renderAuth(host) {
   const state = getAuthState();
-  const links = getAccountLinks();
+  const links = getAccountLinks(state.user);
+  const adminLink = getPlatformAdminNavLink(state.user);
+  if (adminLink) links.unshift(adminLink);
 
   host.querySelectorAll('[data-auth-area]').forEach((area) => {
     area.replaceChildren();
@@ -116,6 +119,7 @@ function account(user, links) {
     const link = document.createElement('a');
     link.textContent = item.label;
     link.href = item.href;
+    if (item.highlight) link.className = 'zappora-header__menu-link--admin';
     menu.append(link);
   });
   menu.append(action('Log out', () => {

@@ -92,8 +92,8 @@ export function dashboardHref(hash = '') {
 }
 
 /** Shared account-menu links used by headers and the dashboard sidebar. */
-export function getAccountLinks() {
-  return [
+export function getAccountLinks(user = null) {
+  const links = [
     { id: 'overview', label: 'Dashboard', href: dashboardHref() },
     { id: 'apps', label: 'My Apps', href: dashboardHref('apps') },
     { id: 'deployments', label: 'Deployments', href: dashboardHref('deployments') },
@@ -101,9 +101,10 @@ export function getAccountLinks() {
     { id: 'settings', label: 'Settings', href: dashboardHref('settings') },
     { id: 'support', label: 'Support', href: dashboardHref('support') },
   ];
+  return links;
 }
 
-export const DASHBOARD_SECTIONS = ['overview', 'apps', 'deployments', 'billing', 'settings', 'support'];
+export const DASHBOARD_SECTIONS = ['overview', 'platform-admin', 'apps', 'deployments', 'billing', 'settings', 'support'];
 
 export function normalizeSection(hash) {
   const value = String(hash || '').replace(/^#/, '').trim().toLowerCase();
