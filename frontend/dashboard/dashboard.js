@@ -591,6 +591,7 @@ function bindDeploymentActions() {
 
 function bindSettingsForm() {
   const form = document.getElementById('settings-form');
+  if (!form) return;
   populateSettingsForm();
 
   form.addEventListener('submit', async (event) => {
@@ -671,9 +672,25 @@ function startPlatformAdminPolling() {
   }, 30000);
 }
 
+function showDashboardBootError(error) {
+  const panel = document.getElementById('overview-cards') || document.querySelector('.dashboard-main');
+  if (!panel) return;
+  const message = document.createElement('article');
+  message.className = 'dashboard-card dashboard-grid--full';
+  message.innerHTML = `
+    <p class="dashboard-card__eyebrow">Dashboard error</p>
+    <h3>We could not load your workspace</h3>
+    <p class="card-copy">${escapeHtml(error?.message || 'Unknown error')}</p>
+    <div class="dashboard-card__actions">
+      <button type="button" class="btn btn--primary" onclick="window.location.reload()">Reload</button>
+    </div>`;
+  panel.prepend(message);
+}
+
 function init() {
   if (!requireAuthentication()) return;
 
+  try {
   if (window.ZapporaDeployAPI?.setAuthTokenProvider) {
     window.ZapporaDeployAPI.setAuthTokenProvider(() => AuthService.getApiToken());
   }
@@ -709,6 +726,10 @@ function init() {
     stopDeploymentPolling();
     stopPlatformAdminPolling();
   });
+  } catch (error) {
+    console.error('[Dashboard] init failed:', error);
+    showDashboardBootError(error);
+  }
 }
 
 init();

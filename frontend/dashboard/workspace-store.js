@@ -100,18 +100,19 @@ function buildAppFromPreview(preview = {}) {
   };
 }
 
-function normalizeDeployment(item = {}) {
+function normalizeDeployment(item) {
+  const source = item && typeof item === 'object' ? item : {};
   return {
-    id: item.id || item.deploymentId || '',
-    status: item.status || 'unknown',
-    percent: item.percent || item.percentComplete || 0,
-    startedAt: item.startedAt || item.createdAt || '',
-    platforms: item.platforms || [],
-    domain: item.domain || {},
-    workspace: item.workspace || {},
-    artifacts: item.artifacts || {},
-    stages: item.stages || [],
-    estimatedSecondsRemaining: item.estimatedSecondsRemaining || 0,
+    id: source.id || source.deploymentId || '',
+    status: source.status || 'unknown',
+    percent: source.percent || source.percentComplete || 0,
+    startedAt: source.startedAt || source.createdAt || '',
+    platforms: source.platforms || [],
+    domain: source.domain || {},
+    workspace: source.workspace || {},
+    artifacts: source.artifacts || {},
+    stages: source.stages || [],
+    estimatedSecondsRemaining: source.estimatedSecondsRemaining || 0,
   };
 }
 
@@ -191,7 +192,6 @@ export function loadWorkspaceState() {
     dashboardState?.deployment
     || onboarding.deployment
     || deployments[deployments.length - 1]
-    || null
   );
 
   const allDeployments = deployments.length
