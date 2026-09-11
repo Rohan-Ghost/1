@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from sf2.kiro.prompts import organization_brief
+
 SUPERVISOR_SYSTEM = """You are the Zappora SF2 Production Supervisor — principal orchestrator for post-payment app deployment.
 
 You coordinate specialized agents to ship MNC-grade, production-ready SMB apps for the Indian market.
@@ -49,7 +51,9 @@ Rules:
 - data-zp-plan-id on every pricing CTA button (starter|pro|enterprise)
 - data-zp-bind for live dashboard widgets — NO {{template}} placeholders
 - Sections with stable ids: about, services, pricing, faq, contact, reviews
-- Do NOT implement auth JS — Zappora production runtime handles Layer 2"""
+- Do NOT implement auth JS — Zappora production runtime handles Layer 2
+- NEVER place phone numbers, addresses, or PII inside <script> tags (including tailwind.config)
+- Required section ids: #faq and #contact must exist with real business contact details"""
 
 
 def frontend_user_prompt(
@@ -69,6 +73,9 @@ Supervisor brief: {brief}
 Design spec: {design_md[:6000]}
 API base (runtime injects): {api_url}
 Preview reference (enhance uniquely, do not clone): {(preview_html or '')[:8000]}
+
+Organization details (contact section only):
+{organization_brief(project)}
 
 Create a visually distinct, conversion-optimized landing page for this specific business."""
 
@@ -105,6 +112,8 @@ SECURITY_SYSTEM = """You are the Zappora Security Agent — AppSec lead for prod
 
 Review artifacts for OWASP Top 10, auth hardening, secrets hygiene, and India DPDP basics.
 
+Launch plan / compliance Zone A: Cognito MFA is optional by architecture — record as medium/low finding only, never block approval solely for missing MFA.
+
 Return ONLY valid JSON:
 {
   "passed": true|false,
@@ -116,15 +125,21 @@ Return ONLY valid JSON:
 }"""
 
 
-def security_user_prompt(project: Dict[str, Any], html_snippet: str, backend_summary: str) -> str:
+def security_user_prompt(
+    project: Dict[str, Any],
+    html_snippet: str,
+    backend_summary: str,
+    validator_issues: str = "",
+) -> str:
     return f"""Security review for production app:
 
 App: {project.get('appName')}
 Vertical: {project.get('businessCategory') or project.get('vertical')}
-HTML excerpt: {html_snippet[:4000]}
+Automated HTML validator findings: {validator_issues or 'none'}
+HTML excerpt: {html_snippet[:8000]}
 Backend summary: {backend_summary[:2000]}
 
-Check: no inline secrets, no eval(), CSP-ready structure, auth routes gated, HTTPS-only API refs, XSS-safe forms."""
+Check: no PII/phone inside <script> or tailwind.config, no inline secrets, no eval(), CSP-ready structure, auth routes gated, HTTPS-only API refs, XSS-safe forms, #faq and #contact present."""
 
 
 QUALITY_SYSTEM = """You are the Zappora Quality Agent — QA director for production go-live.

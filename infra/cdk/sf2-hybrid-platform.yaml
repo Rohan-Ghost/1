@@ -132,6 +132,16 @@
                   "Effect": "Allow",
                   "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"],
                   "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "amplify:GetApp",
+                    "amplify:CreateBranch",
+                    "amplify:CreateDeployment",
+                    "amplify:StartDeployment"
+                  ],
+                  "Resource": "arn:aws:amplify:us-east-1:386441242657:apps/*"
                 }
               ]
             }
@@ -207,6 +217,20 @@
                 { "Fn::GetAtt": ["ProjectsTable", "Arn"] },
                 { "Fn::Sub": "${ProjectsTable.Arn}/index/*" }
               ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": ["ses:SendEmail", "ses:SendRawEmail"],
+              "Resource": [
+                "arn:aws:ses:us-east-1:386441242657:identity/zappora.co",
+                "arn:aws:ses:us-east-1:386441242657:identity/noreply@zappora.co",
+                "arn:aws:ses:us-east-1:386441242657:configuration-set/*"
+              ]
+            },
+            {
+              "Effect": "Allow",
+              "Action": ["geo:SearchPlaceIndexForText"],
+              "Resource": "arn:aws:geo:us-east-1:386441242657:place-index/zappora-tenant-places"
             }
           ]
         }

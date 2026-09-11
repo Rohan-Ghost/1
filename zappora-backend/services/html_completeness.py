@@ -3,9 +3,23 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from html import escape
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
+
+logger = logging.getLogger(__name__)
+
+_SCRIPT_BLOCK_RE = re.compile(r"(<script\b[^>]*>.*?</script>)", re.IGNORECASE | re.DOTALL)
+_PHONE_IN_SCRIPT_RE = re.compile(
+    r"(tailwind\.config\s*=\s*\{)\s*\+?\d[\d\s-]{8,}\s*(theme\s*:)",
+    re.IGNORECASE,
+)
+_PLACEHOLDER_RE = re.compile(r"\{\{[^}]+\}\}")
+_EMPTY_BOOKING_TEMPLATE_RE = re.compile(
+    r'(<div[^>]*data-zp-item[^>]*>)\s*\{\{customer\}\}[^<]*\{\{serviceName\}\}[^<]*\{\{status\}\}\s*(</div>)',
+    re.IGNORECASE,
+)
 
 
 def _branding_context(project: Dict[str, Any], tenant_config: Dict[str, Any]) -> Dict[str, Any]:
@@ -21,6 +35,7 @@ def _branding_context(project: Dict[str, Any], tenant_config: Dict[str, Any]) ->
     phone = (org.get("phone") or biz.get("phone") or tenant_config.get("phone") or "").strip()
     address = (org.get("address") or biz.get("address") or tenant_config.get("address") or "").strip()
     whatsapp = re.sub(r"\D", "", phone)[-10:] if phone else ""
+    city = (biz.get("city") or org.get("city") or _city_from_address(address) or "India").strip()
     return {
         "appName": app_name,
         "phone": phone,
@@ -28,10 +43,87 @@ def _branding_context(project: Dict[str, Any], tenant_config: Dict[str, Any]) ->
         "email": (org.get("email") or biz.get("email") or f"hello@{re.sub(r'[^a-z0-9]', '', app_name.lower())[:12] or 'business'}.in"),
         "whatsapp": whatsapp,
         "website": org.get("website") or biz.get("website") or "",
-        "city": biz.get("city") or "Bengaluru",
+        "city": city,
         "brandColor": tenant_config.get("brandColor") or project.get("color") or "#7c3aed",
         "category": biz.get("businessCategory") or tenant_config.get("vertical") or "Business",
+        "country": (project.get("workspace") or {}).get("country") or biz.get("country") or "India",
     }
+
+
+def _city_from_address(address: str) -> str:
+    if not address:
+        return ""
+    lines = [line.strip() for line in address.splitlines() if line.strip()]
+    if not lines:
+        return ""
+    tail = lines[-1]
+    if "," in tail:
+        return tail.split(",")[-1].strip()
+    return tail
+
+
+def _apply_outside_scripts(page_html: str, transform: Callable[[str], str]) -> str:
+    parts = _SCRIPT_BLOCK_RE.split(page_html or "")
+    for index, part in enumerate(parts):
+        if part and not part.lower().startswith("<script"):
+            parts[index] = transform(part)
+    return "".join(parts)
+
+
+def repair_script_corruption(page_html: str) -> str:
+    """Repair common Bedrock/branding corruption inside script blocks."""
+    if not page_html:
+        return page_html
+    page_html = _PHONE_IN_SCRIPT_RE.sub(r"\1 \2", page_html)
+    page_html = re.sub(
+        r"(tailwind\.config\s*=\s*\{)\s*[^t][^h][^e][^m][^:]*?(theme\s*:)",
+        r"\1 \2",
+        page_html,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    return page_html
+
+
+def _strip_preview_dashboard_region(page_html: str) -> str:
+    """Remove legacy preview dashboard blocks that leak {{placeholders}} to production."""
+    if not page_html:
+        return page_html
+    page_html = re.sub(
+        r'<section\b[^>]*\bdata-zp-region=["\']dashboard["\'][^>]*>.*?</section>',
+        "",
+        page_html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    return page_html
+
+
+def inject_security_headers(page_html: str) -> str:
+    """Add baseline security headers via meta tags (CDN/Lambda may also set response headers)."""
+    if not page_html or "Content-Security-Policy" in page_html:
+        return page_html
+    csp = (
+        "default-src 'self' https: data: blob:; "
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://d1m9w6nt5ms7rk.cloudfront.net; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' data: https: blob:; "
+        "connect-src 'self' https:; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+    block = (
+        f'<meta http-equiv="Content-Security-Policy" content="{csp}" />\n'
+        '<meta http-equiv="X-Content-Type-Options" content="nosniff" />\n'
+        '<meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />\n'
+        '<meta http-equiv="Permissions-Policy" content="geolocation=(), microphone=(), camera=()" />\n'
+    )
+    match = re.search(r"</head>", page_html, flags=re.IGNORECASE)
+    if match:
+        idx = match.start()
+        return page_html[:idx] + block + page_html[idx:]
+    return block + page_html
 
 
 def sanitize_production_html(page_html: str) -> str:
@@ -76,36 +168,101 @@ def sanitize_production_html(page_html: str) -> str:
         page_html,
         flags=re.IGNORECASE,
     )
-    page_html = re.sub(r"\{\{[^}]+\}\}", "—", page_html)
+    page_html = _strip_preview_dashboard_region(page_html)
+    page_html = repair_script_corruption(page_html)
+    page_html = _neutralize_template_literals(page_html)
     return page_html
+
+
+def _neutralize_template_literals(page_html: str) -> str:
+    def _transform_body(chunk: str) -> str:
+        chunk = _EMPTY_BOOKING_TEMPLATE_RE.sub(
+            r'\1<span class="text-sm text-gray-500">No bookings yet — your first appointment will appear here.</span>\2',
+            chunk,
+        )
+        chunk = _PLACEHOLDER_RE.sub("", chunk)
+        return chunk
+
+    return _apply_outside_scripts(page_html, _transform_body)
 
 
 def apply_business_branding(page_html: str, branding: Dict[str, Any]) -> str:
-    """Replace test placeholders with real business identity."""
+    """Replace test placeholders with real business identity (never inside script tags)."""
     if not page_html or not branding:
         return page_html
     app_name = branding.get("appName") or "Business"
-    # Obvious test names from QA flows
-    for token in ("testing123APK", "testing123apk", "TestGYMSF2", "testGYMappAPK", "Your Gym"):
-        page_html = re.sub(re.escape(token), app_name, page_html, flags=re.IGNORECASE)
-    if branding.get("phone"):
-        page_html = re.sub(
-            r'(\+91[\s-]?)?[\d\s-]{10,}',
-            branding["phone"],
-            page_html,
-            count=1,
-        )
-    return page_html
+
+    def _transform_body(chunk: str) -> str:
+        for token in ("testing123APK", "testing123apk", "TestGYMSF2", "testGYMappAPK", "Your Gym"):
+            chunk = re.sub(re.escape(token), app_name, chunk, flags=re.IGNORECASE)
+        phone = branding.get("phone") or ""
+        if phone:
+            tel_href = re.sub(r"[^\d+]", "", phone)
+            chunk = chunk.replace("{{phone}}", escape(phone))
+            chunk = chunk.replace("{{businessPhone}}", escape(phone))
+            chunk = re.sub(
+                r'(<a[^>]*href=["\']tel:)[^"\']*?(["\'])',
+                rf"\1{tel_href}\2",
+                chunk,
+                flags=re.IGNORECASE,
+            )
+            chunk = re.sub(
+                r'(\+91[\s-]?)?9[0-9]{4}[\s-]?[0-9]{5}',
+                escape(phone),
+                chunk,
+                count=1,
+            )
+        address = branding.get("address") or ""
+        if address:
+            chunk = chunk.replace("{{address}}", escape(address))
+        return chunk
+
+    return _apply_outside_scripts(page_html, _transform_body)
 
 
 def _section_exists(html: str, section_id: str) -> bool:
     return bool(re.search(rf'id=["\']{re.escape(section_id)}["\']', html, re.IGNORECASE))
 
 
+def _dedupe_section_ids(page_html: str) -> str:
+    """Keep one canonical block per required section id (Bedrock may duplicate #contact)."""
+    for section_id in ("contact", "faq", "reviews", "legal"):
+        pattern = re.compile(
+            rf"<(?:section|footer)[^>]*\bid=[\"']{re.escape(section_id)}[\"'][^>]*>.*?</(?:section|footer)>",
+            re.IGNORECASE | re.DOTALL,
+        )
+        matches = list(pattern.finditer(page_html or ""))
+        if len(matches) <= 1:
+            continue
+        for match in reversed(matches[:-1]):
+            page_html = page_html[: match.start()] + page_html[match.end() :]
+    return page_html
+
+
+def _repair_contact_links(page_html: str, phone: str) -> str:
+    if not phone:
+        return page_html
+    tel_href = re.sub(r"[^\d+]", "", phone)
+
+    def _transform_body(chunk: str) -> str:
+        chunk = re.sub(r'href=["\']tel:\+["\']', f'href="tel:{tel_href}"', chunk, flags=re.IGNORECASE)
+        chunk = re.sub(r'href=["\']tel:["\']', f'href="tel:{tel_href}"', chunk, flags=re.IGNORECASE)
+        chunk = re.sub(
+            r'(<a[^>]*href=["\']tel:)[^"\']*?(["\'])',
+            rf"\1{tel_href}\2",
+            chunk,
+            flags=re.IGNORECASE,
+        )
+        return chunk
+
+    return _apply_outside_scripts(page_html, _transform_body)
+
+
 def _append_sections(html: str, branding: Dict[str, Any]) -> str:
     app = escape(branding.get("appName") or "Business")
-    phone = escape(branding.get("phone") or "+91 90000 00000")
-    address = escape(branding.get("address") or f"{branding.get('city', 'Bengaluru')}, India")
+    phone_raw = (branding.get("phone") or "").strip()
+    phone = escape(phone_raw) if phone_raw else ""
+    address = escape(branding.get("address") or f"{branding.get('city', 'India')}, {branding.get('country', 'India')}")
     email = escape(branding.get("email") or "hello@business.in")
     wa = branding.get("whatsapp") or ""
     wa_link = f"https://wa.me/91{wa}" if wa else "#contact"
@@ -133,11 +290,18 @@ def _append_sections(html: str, branding: Dict[str, Any]) -> str:
         )
 
     if not _section_exists(html, "contact"):
+        tel_href = re.sub(r"[^\d+]", "", phone_raw) if phone_raw else ""
+        phone_line = (
+            f'<p class="text-brand-100 mb-2" data-zp-contact-phone>'
+            f'<a href="tel:{tel_href}" class="text-gold-400 hover:underline">{phone}</a></p>'
+            if phone
+            else '<p class="text-brand-100 mb-2">Book online or message us on WhatsApp for assistance.</p>'
+        )
         chunks.append(
             f"""<section id="contact" class="py-20 px-4 gradient-brand"><div class="max-w-4xl mx-auto text-center">
             <h2 class="font-display text-3xl text-white mb-4">Visit {app}</h2>
             <p class="text-brand-100 mb-6">{address}</p>
-            <p class="text-brand-100 mb-2"><a href="tel:{phone.replace(' ', '')}" class="text-gold-400 hover:underline">{phone}</a></p>
+            {phone_line}
             <p class="text-brand-100 mb-8"><a href="mailto:{email}" class="text-gold-400 hover:underline">{email}</a></p>
             <a href="{wa_link}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-6 py-3 rounded-xl bg-green-600 text-white font-semibold mr-3">WhatsApp us</a>
             <button type="button" data-zp-action="book" class="inline-flex items-center px-6 py-3 rounded-xl bg-gold-400 text-brand-950 font-semibold">Book now</button>
@@ -238,6 +402,22 @@ def optimize_asset_loading(page_html: str, runtime_base: str) -> str:
     return page_html
 
 
+def _is_json_ld_script(script_tag: str) -> bool:
+    return bool(re.search(r'type\s*=\s*["\']application/ld\+json["\']', script_tag, re.IGNORECASE))
+
+
+def detect_script_pii_leaks(html: str) -> List[str]:
+    issues: List[str] = []
+    for script in _SCRIPT_BLOCK_RE.findall(html or ""):
+        if _is_json_ld_script(script):
+            continue
+        if _PHONE_IN_SCRIPT_RE.search(script):
+            issues.append("Corrupted tailwind.config script block")
+        elif re.search(r"\+91[\d\s-]{10,}", script):
+            issues.append("Phone number detected inside executable script block")
+    return issues
+
+
 def validate_production_html(html: str) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []
@@ -250,9 +430,16 @@ def validate_production_html(html: str) -> Tuple[List[str], List[str]]:
         issues.append("Preview runtime loader found in production HTML")
     if re.search(r'\sclass="[^"]*<script', html, re.IGNORECASE):
         issues.append("Script tag embedded inside HTML attribute")
+    if _PLACEHOLDER_RE.search(_apply_outside_scripts(html or "", lambda chunk: chunk)):
+        issues.append("Unresolved template placeholders remain in production HTML")
+    issues.extend(detect_script_pii_leaks(html))
     for section_id in ("reviews", "faq", "contact", "legal"):
         if not _section_exists(html, section_id):
             issues.append(f"Missing required section #{section_id}")
+        elif len(re.findall(rf'\bid=["\']{re.escape(section_id)}["\']', html, re.IGNORECASE)) > 1:
+            issues.append(f"Duplicate section id #{section_id}")
+    if re.search(r'href=["\']tel:\+?["\']', html, re.IGNORECASE):
+        issues.append("Malformed tel: link (missing phone digits)")
     if "cdn.tailwindcss.com" in lower:
         warnings.append("Tailwind CDN still referenced — prefer self-hosted /runtime/vendor/tailwind.min.js")
     if '"apiKey"' in html or "apiKey:" in html:
@@ -260,6 +447,23 @@ def validate_production_html(html: str) -> Tuple[List[str], List[str]]:
     if "production-runtime-loader" not in lower and "zappora-production-runtime" not in lower:
         warnings.append("Production runtime loader not injected yet")
     return issues, warnings
+
+
+def html_review_excerpt(html: str, max_chars: int = 12000) -> str:
+    """Build a security-review excerpt: head, contact section, and tail."""
+    if not html:
+        return ""
+    if len(html) <= max_chars:
+        return html
+    head = html[:4000]
+    tail = html[-4000:]
+    contact_match = re.search(
+        r'<section[^>]*id=["\']contact["\'][^>]*>.*?</section>',
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    contact = (contact_match.group(0) if contact_match else "")[:2500]
+    return f"{head}\n<!-- excerpt truncated -->\n{contact}\n<!-- excerpt truncated -->\n{tail}"[:max_chars]
 
 
 def finalize_production_html(
@@ -274,8 +478,37 @@ def finalize_production_html(
     branding = _branding_context(project, tenant_config)
     html = sanitize_production_html(page_html)
     html = apply_business_branding(html, branding)
+    html = _repair_contact_links(html, branding.get("phone") or "")
     html = close_open_html(html)
     html = _append_sections(html, branding)
+    html = _dedupe_section_ids(html)
+    html = _repair_contact_links(html, branding.get("phone") or "")
     html = inject_seo_and_schema(html, branding, live_url=live_url)
+    html = inject_security_headers(html)
     html = optimize_asset_loading(html, runtime_base)
     return html
+
+
+def build_backend_security_summary(
+    backend: Dict[str, Any] | None,
+    tenant_config: Dict[str, Any] | None,
+) -> str:
+    """Summarize backend auth/RBAC for security agent (avoid empty `{}` reviews)."""
+    backend = backend or {}
+    tenant_config = tenant_config or {}
+    tenant = backend.get("tenant") or tenant_config or {}
+    modules = backend.get("modules") or tenant.get("modules") or {}
+    return json.dumps(
+        {
+            "apiUrl": backend.get("apiUrl") or tenant.get("apiUrl", ""),
+            "tenantId": tenant.get("tenantId", ""),
+            "auth": modules.get("auth") or {"provider": "cognito", "mfa": "optional_on_launch"},
+            "payments": modules.get("payments") or {"provider": "razorpay"},
+            "rbac": "server-side via tenant_runtime/auth_rbac.py",
+            "publicRoutes": ["services", "slots", "booking POST", "auth signin/signup"],
+            "protectedRoutes": ["dashboard", "analytics", "customers", "admin"],
+            "seededEntities": tenant.get("seededEntities", 0),
+            "cognitoUsers": (tenant.get("cognitoUsers") or {}).get("provisioned", 0),
+        },
+        ensure_ascii=True,
+    )[:2000]

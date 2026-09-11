@@ -8,6 +8,7 @@ import zipfile
 from io import BytesIO
 from typing import Any, Dict, List, Tuple
 
+from services.html_completeness import validate_production_html
 from sf2.feature_quality_gate import validate_tenant_features
 
 import boto3

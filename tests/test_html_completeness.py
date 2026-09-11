@@ -9,7 +9,16 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1] / "zappora-backend"
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from services.html_completeness import finalize_production_html, validate_production_html
+from services.html_completeness import (
+    apply_business_branding,
+    build_backend_security_summary,
+    detect_script_pii_leaks,
+    finalize_production_html,
+    inject_security_headers,
+    repair_script_corruption,
+    sanitize_production_html,
+    validate_production_html,
+)
 
 
 class TestHtmlCompleteness(unittest.TestCase):
@@ -33,6 +42,103 @@ class TestHtmlCompleteness(unittest.TestCase):
         html = "<html><body>window.__ZAPPORA_PRODUCTION_CONFIG__ = { apiKey: 'secret' }</body></html>"
         issues, _ = validate_production_html(html)
         self.assertTrue(any("api key" in i.lower() for i in issues))
+
+    def test_phone_branding_does_not_touch_tailwind_config(self):
+        html = """<html><head><script>
+        tailwind.config = { theme: { extend: { colors: { brand: '#2563eb' } } } };
+        </script></head><body>
+        <section id="contact"><a href="tel:+919876543210">Call</a></section>
+        </body></html>"""
+        branded = apply_business_branding(
+            html,
+            {"appName": "TEST100926", "phone": "+918668545216", "address": "Karvenagar, Pune"},
+        )
+        self.assertIn("tailwind.config = { theme:", branded)
+        self.assertNotIn("+918668545216theme", branded)
+        self.assertIn("+918668545216", branded)
+
+    def test_repair_script_corruption(self):
+        broken = "<script>tailwind.config = {+918668545216theme: { extend: {} } };</script>"
+        fixed = repair_script_corruption(broken)
+        self.assertIn("tailwind.config = { theme:", fixed)
+        sample = (
+            f"<html><head>{fixed}</head><body>"
+            '<section id="reviews"></section><section id="faq"></section>'
+            '<section id="contact"></section><footer id="legal"></footer>'
+            "</body></html>"
+        )
+        issues, _ = validate_production_html(sample + ("<!-- padding -->" * 200))
+        self.assertFalse(any("tailwind" in issue.lower() for issue in issues))
+
+    def test_broken_tel_link_is_repaired(self):
+        html = """<html><body>
+        <section id="contact"><a href="tel:+">Call us</a></section>
+        </body></html>"""
+        finalized = finalize_production_html(
+            html,
+            project={"appName": "Salon", "organization": {"phone": "+918668545216", "address": "Pune"}},
+            tenant_config={},
+        )
+        self.assertIn('href="tel:+918668545216"', finalized)
+        issues, _ = validate_production_html(finalized + ("<!-- pad -->" * 200))
+        self.assertFalse(any("tel:" in issue.lower() for issue in issues))
+
+    def test_duplicate_contact_sections_are_deduped(self):
+        html = """<html><body>
+        <section id="contact"><p>Old</p></section>
+        <section id="faq"></section><section id="reviews"></section><footer id="legal"></footer>
+        </body></html>"""
+        finalized = finalize_production_html(
+            html,
+            project={"appName": "Salon", "organization": {"phone": "+918668545216", "address": "Pune"}},
+            tenant_config={},
+        )
+        self.assertEqual(finalized.lower().count('id="contact"'), 1)
+
+    def test_json_ld_phone_is_allowed(self):
+        html = (
+            '<script type="application/ld+json">'
+            '{"@type":"BeautySalon","telephone":"+918668545216"}'
+            "</script>"
+        )
+        self.assertEqual(detect_script_pii_leaks(html), [])
+
+    def test_template_literals_are_removed_from_body(self):
+        html = """<html><body>
+        <div data-zp-item>{{customer}} — {{serviceName}} — {{status}}</div>
+        </body></html>"""
+        finalized = finalize_production_html(
+            html,
+            project={"appName": "Salon", "organization": {"phone": "+91 90000 00001", "address": "Pune"}},
+            tenant_config={},
+        )
+        self.assertNotIn("{{customer}}", finalized)
+        self.assertIn("No bookings yet", finalized)
+
+    def test_dashboard_region_is_stripped(self):
+        html = """<html><body>
+        <section data-zp-region="dashboard"><div>{{customer}}</div></section>
+        <section id="hero"><h1>Salon</h1></section>
+        </body></html>"""
+        cleaned = sanitize_production_html(html)
+        self.assertNotIn('data-zp-region="dashboard"', cleaned)
+        self.assertIn('id="hero"', cleaned)
+
+    def test_security_headers_injected(self):
+        html = "<html><head><title>T</title></head><body></body></html>"
+        out = inject_security_headers(html)
+        self.assertIn("Content-Security-Policy", out)
+        self.assertIn("X-Content-Type-Options", out)
+        self.assertIn("Referrer-Policy", out)
+
+    def test_backend_security_summary_not_empty(self):
+        summary = build_backend_security_summary(
+            {"apiUrl": "https://api.example.com", "tenant": {"tenantId": "tenant_test"}},
+            {"vertical": "beauty"},
+        )
+        self.assertIn("apiUrl", summary)
+        self.assertIn("auth", summary)
+        self.assertNotEqual(summary.strip(), "{}")
 
 
 if __name__ == "__main__":

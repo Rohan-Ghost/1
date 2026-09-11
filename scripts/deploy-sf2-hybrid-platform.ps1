@@ -10,6 +10,7 @@ $Backend = Join-Path $Root "zappora-backend"
 $ApiId = "umb7hbo965"
 $UnifiedLambda = "Order-Creation-Lambda"
 $Sf2Lambda = "sf2-hybrid-pipeline"
+$Sf2LambdaTimeout = 900
 $Sf2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
 $Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
 
@@ -83,6 +84,16 @@ foreach ($dir in $dirsToCopy) {
 }
 Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
 
+$configSrc = Join-Path $Root "config\plan-architecture.json"
+$configDstDir = Join-Path $Package "config"
+if (Test-Path $configSrc) {
+    New-Item -ItemType Directory -Path $configDstDir -Force | Out-Null
+    Copy-Item -Force $configSrc -Destination $configDstDir
+    Write-Host "  Bundled config/plan-architecture.json"
+} else {
+    Write-Warning "Missing config/plan-architecture.json - SF2 pipeline will fail at runtime"
+}
+
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
 Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
 $Key = "lambda/sf2-hybrid-$(Get-Date -Format 'yyyyMMddHHmmss').zip"
@@ -115,6 +126,7 @@ if ($sf2Exists) {
     $sf2Vars["PREVIEW_CLOUDFRONT_DOMAIN"] = "d1m9w6nt5ms7rk.cloudfront.net"
     $sf2Vars["MOBILE_CODEBUILD_PROJECT"] = "zappora-mobile-apk-build"
     $sf2Vars["MOBILE_CODEBUILD_TIMEOUT"] = "240"
+    $sf2Vars["MOBILE_CODEBUILD_MIN_WAIT"] = "60"
     $sf2Vars["SF2_BEDROCK_ENABLED"] = "true"
     $sf2Vars["SF2_BEDROCK_AGENTS_ENABLED"] = "true"
     $sf2Vars["SF2_QUALITY_GATE_STRICT"] = "false"
@@ -122,7 +134,7 @@ if ($sf2Exists) {
     $sf2Payload = @{
         FunctionName = $Sf2Lambda
         Handler = "sf2.handler.lambda_handler"
-        Timeout = 300
+        Timeout = $Sf2LambdaTimeout
         MemorySize = 1024
         Environment = @{ Variables = $sf2Vars }
     }
@@ -134,7 +146,7 @@ if ($sf2Exists) {
     $roleArn = "arn:aws:iam::${AccountId}:role/sf2-hybrid-pipeline"
     aws lambda create-function --function-name $Sf2Lambda `
         --runtime python3.12 --handler sf2.handler.lambda_handler `
-        --role $roleArn --timeout 300 --memory-size 1024 `
+        --role $roleArn --timeout $Sf2LambdaTimeout --memory-size 1024 `
         --code S3Bucket=$Bucket,S3Key=$Key `
         --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2Arn}" `
         --region $Region --profile $Profile
@@ -202,6 +214,9 @@ foreach ($routeKey in $newRoutes) {
             --target "integrations/$integrationId" --region $Region --profile $Profile | Out-Null
     }
 }
+
+Write-Host "`n[6/6] Tenant integrations IAM + Location place index ..."
+& (Join-Path $PSScriptRoot "setup-tenant-integrations-iam.ps1")
 
 Write-Host "`n=== Deploy complete ==="
 Write-Host "API: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"

@@ -8,12 +8,26 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List
 
-CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "plan-architecture.json"
+def _resolve_config_path() -> Path:
+    """Resolve plan-architecture.json for Lambda (/var/task/config) and local dev (repo root)."""
+    override = os.environ.get("PLAN_ARCHITECTURE_CONFIG", "").strip()
+    if override:
+        return Path(override)
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[2] / "config" / "plan-architecture.json",
+        here.parents[1] / "config" / "plan-architecture.json",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[0]
 
 
 @lru_cache(maxsize=1)
 def load_plan_architecture_catalog() -> Dict[str, Any]:
-    with CONFIG_PATH.open(encoding="utf-8") as handle:
+    path = _resolve_config_path()
+    with path.open(encoding="utf-8-sig") as handle:
         return json.load(handle)
 
 

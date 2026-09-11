@@ -14,12 +14,14 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.artifact_service import ARTIFACT_BUCKET, is_valid_apk_bytes
+from sf2.runtime_budget import effective_wait_seconds
 
 logger = logging.getLogger(__name__)
 
 CODEBUILD_PROJECT = os.environ.get("MOBILE_CODEBUILD_PROJECT", "zappora-mobile-apk-build")
 CODEBUILD_TIMEOUT = int(os.environ.get("MOBILE_CODEBUILD_TIMEOUT", "240"))
 CODEBUILD_POLL = int(os.environ.get("MOBILE_CODEBUILD_POLL", "10"))
+CODEBUILD_MIN_WAIT = int(os.environ.get("MOBILE_CODEBUILD_MIN_WAIT", "60"))
 
 
 def build_capacitor_source_zip(
@@ -119,6 +121,7 @@ def trigger_apk_codebuild(
             environmentVariablesOverride=[
                 {"name": "ZAPPORA_PROJECT_ID", "value": project_id, "type": "PLAINTEXT"},
                 {"name": "ZAPPORA_SHORT_ID", "value": short_id, "type": "PLAINTEXT"},
+                {"name": "CODEBUILD_ARTIFACT_BUCKET", "value": ARTIFACT_BUCKET, "type": "PLAINTEXT"},
             ],
         )
     except ClientError as exc:
@@ -126,7 +129,19 @@ def trigger_apk_codebuild(
         return {}
 
     build_id = response["build"]["id"]
-    deadline = time.time() + CODEBUILD_TIMEOUT
+    wait_budget = effective_wait_seconds(CODEBUILD_TIMEOUT, minimum_seconds=CODEBUILD_MIN_WAIT)
+    if wait_budget <= 0:
+        logger.info(
+            "CodeBuild %s started; skipping sync wait (insufficient Lambda time remaining)",
+            build_id,
+        )
+        return {
+            "buildId": build_id,
+            "buildStatus": "IN_PROGRESS",
+            "androidBuildStatus": "codebuild_async",
+        }
+
+    deadline = time.time() + wait_budget
     while time.time() < deadline:
         status_resp = codebuild.batch_get_builds(ids=[build_id])
         builds = status_resp.get("builds", [])
@@ -157,7 +172,12 @@ def trigger_apk_codebuild(
             return {"buildId": build_id, "buildStatus": phase}
         time.sleep(CODEBUILD_POLL)
 
-    return {"buildId": build_id, "buildStatus": "TIMEOUT"}
+    logger.info("CodeBuild %s still running after %ss; returning async handle", build_id, wait_budget)
+    return {
+        "buildId": build_id,
+        "buildStatus": "IN_PROGRESS",
+        "androidBuildStatus": "codebuild_async",
+    }
 
 
 def build_installable_apk(

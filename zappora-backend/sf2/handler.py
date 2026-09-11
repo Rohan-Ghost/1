@@ -12,6 +12,8 @@ import logging
 from typing import Any, Dict
 
 from sf2.orchestrator import run_pipeline
+from sf2.response_trimming import trim_pipeline_response
+from sf2.runtime_budget import bind_lambda_context, clear_budget
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -38,15 +40,18 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         payload = event["Payload"]
 
     try:
+        bind_lambda_context(context)
         _ensure_payment_verified(payload)
         result = run_pipeline(payload)
-        return result
+        return trim_pipeline_response(result)
     except PermissionError as exc:
         logger.error("PAYMENT_GATE_BLOCKED: %s", exc)
         return {"success": False, "status": "blocked", "error": str(exc)}
     except Exception as exc:
         logger.exception("SF2_PIPELINE_FAILED")
         return {"success": False, "status": "failed", "error": str(exc)}
+    finally:
+        clear_budget()
 
 
 def lambda_handler(event, context):

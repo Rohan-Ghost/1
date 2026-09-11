@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
 from tenant_runtime.cognito_provisioner import provision_cognito_users, users_from_seeds
+from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
 from tenant_runtime.seed_data import seeds_for_vertical
 
 logger = logging.getLogger(__name__)
@@ -68,7 +69,25 @@ def provision_tenant_runtime(
         existing = get_tenant(tenant_id)
     except Exception:
         existing = None
+    plan_id = ir.get("planId", "launch")
+    plan_arch = plan_architecture or get_plan_architecture(plan_id)
+    entitled_features = plan_features(plan_arch) or features
+    modules = _modules_for_features(entitled_features, compliance_zone)
+
     if existing and existing.get("project_id") == project_id and existing.get("status") == "live":
+        merged_modules = {**(existing.get("modules") or {}), **modules}
+        merged_features = sorted(set((existing.get("features") or []) + entitled_features))
+        if merged_modules != existing.get("modules") or merged_features != existing.get("features"):
+            try:
+                put_tenant({
+                    **existing,
+                    "modules": merged_modules,
+                    "features": merged_features,
+                    "api_modules": plan_arch.get("apiModules", existing.get("api_modules") or []),
+                    "plan_id": plan_id,
+                })
+            except Exception as exc:
+                logger.warning("Could not refresh duplicate tenant modules: %s", exc)
         return {
             "tenantId": tenant_id,
             "projectId": project_id,
@@ -76,15 +95,14 @@ def provision_tenant_runtime(
             "apiKey": existing.get("api_key", ""),
             "status": "live",
             "duplicate": True,
-            "modules": existing.get("modules", {}),
+            "modules": merged_modules,
+            "features": merged_features,
+            "planId": plan_id,
+            "vertical": vertical,
+            "apiModules": plan_arch.get("apiModules", []),
         }
-
-    plan_id = ir.get("planId", "launch")
-    plan_arch = plan_architecture or get_plan_architecture(plan_id)
-    entitled_features = plan_features(plan_arch) or features
     api_key = _generate_api_key(tenant_id, project_id)
     api_url = f"{_api_base_url(plan_id)}/{tenant_id}"
-    modules = _modules_for_features(entitled_features, compliance_zone)
 
     tenant_record = {
         "tenant_id": tenant_id,

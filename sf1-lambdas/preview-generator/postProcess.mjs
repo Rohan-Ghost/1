@@ -22,15 +22,35 @@ export function postProcessHtml(html, { appName, brandColor }) {
     out = injectHeaderAuth(out, appName, brandColor);
   }
 
+  out = closeOpenHtml(out);
+
   const loaderTag = `<script src="${RUNTIME_LOADER_URL}" defer></script>`;
   if (!out.includes("preview-runtime-loader.js")) {
     if (/<\/body>/i.test(out)) {
       out = out.replace(/<\/body>/i, `${loaderTag}\n</body>`);
+    } else if (/<\/html>/i.test(out)) {
+      out = out.replace(/<\/html>/i, `${loaderTag}\n</html>`);
     } else {
-      out += loaderTag;
+      out += `\n${loaderTag}\n</body>\n</html>`;
     }
   }
 
+  return out;
+}
+
+function closeOpenHtml(html) {
+  let out = String(html || "");
+  // Trim truncated attribute/tag tails from max-token cutoffs
+  out = out.replace(/<script[^>]*$/i, "");
+  out = out.replace(/\sclass="[^"]*$/i, "");
+  out = out.replace(/<svg[^>]*$/i, "");
+  out = out.replace(/<path[^>]*$/i, "");
+  if (!/<\/body>/i.test(out)) {
+    out += "\n</body>";
+  }
+  if (!/<\/html>/i.test(out)) {
+    out += "\n</html>";
+  }
   return out;
 }
 

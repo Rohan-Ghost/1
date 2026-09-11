@@ -6,6 +6,7 @@ phases:
       nodejs: 20
       java: corretto17
     commands:
+      - set -e
       - npm install -g @capacitor/cli@6
       - export ANDROID_HOME=/tmp/android-sdk
       - mkdir -p $ANDROID_HOME/cmdline-tools
@@ -25,14 +26,15 @@ phases:
       - npm install
   build:
     commands:
+      - set -e
       - export ANDROID_HOME=/tmp/android-sdk
       - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
-      - npx cap add android
+      - npx cap add android || (echo "cap add android failed"; exit 1)
       - npx cap sync android
       - cd android
       - echo "sdk.dir=$ANDROID_HOME" > local.properties
       - chmod +x gradlew
-      - ./gradlew assembleDebug --no-daemon
+      - ./gradlew assembleDebug --no-daemon --stacktrace
       - cp app/build/outputs/apk/debug/app-debug.apk ../zappora-debug.apk
   post_build:
     commands:

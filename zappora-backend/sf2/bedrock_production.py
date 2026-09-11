@@ -6,7 +6,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, converse, extract_html, extract_json
-from services.preview_proxy_service import fetch_preview_html
+from services.preview_proxy_service import fetch_clean_preview_html, fetch_preview_html
 from services.web_deploy_service import post_process_production_html
 from sf2.agents.registry import agents_enabled
 from sf2.agents.swarm import (
@@ -46,7 +46,7 @@ def generate_production_frontend(
     preview_html = ""
     if preview_url:
         try:
-            preview_html = fetch_preview_html(preview_url)
+            preview_html = fetch_clean_preview_html(preview_url)
         except Exception as exc:
             logger.warning("Could not fetch preview HTML: %s", exc)
 
@@ -58,8 +58,17 @@ def generate_production_frontend(
     design_md = kiro_spec.get("design", "")
 
     if not bedrock_enabled():
+        html = preview_html
+        if preview_html:
+            project_id = project.get("projectId") or project.get("project_id") or "app"
+            html = post_process_production_html(
+                preview_html,
+                project=project,
+                tenant_config=tenant_config or project.get("tenant_config") or {},
+                live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+            )
         return {
-            "html": preview_html,
+            "html": html,
             "source": "preview_only",
             "enhanced": False,
         }
@@ -94,8 +103,20 @@ def generate_production_frontend(
         }
     except Exception as exc:
         logger.warning("Bedrock frontend generation degraded: %s", exc)
+        fallback_html = preview_html
+        if preview_html:
+            try:
+                project_id = project.get("projectId") or project.get("project_id") or "app"
+                fallback_html = post_process_production_html(
+                    preview_html,
+                    project=project,
+                    tenant_config=tenant_config or project.get("tenant_config") or {},
+                    live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+                )
+            except Exception as post_exc:
+                logger.warning("Preview fallback post-process failed: %s", post_exc)
         return {
-            "html": preview_html,
+            "html": fallback_html,
             "source": "preview_fallback",
             "enhanced": False,
             "warning": str(exc),

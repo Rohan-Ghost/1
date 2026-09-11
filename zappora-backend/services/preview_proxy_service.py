@@ -73,6 +73,18 @@ def fetch_preview_html(url: str, timeout: int = 20) -> str:
         return response.read().decode(charset, errors="replace")
 
 
+def fetch_clean_preview_html(url: str, timeout: int = 20) -> str:
+    """Load preview HTML stripped of runtime injections — safe SF2 production input."""
+    from services.html_completeness import close_open_html, sanitize_production_html
+
+    raw = fetch_preview_html(url, timeout=timeout)
+    if not raw:
+        return raw
+    cleaned = _strip_zappora_injection(raw)
+    cleaned = sanitize_production_html(cleaned)
+    return close_open_html(cleaned)
+
+
 def _has_v4_injection(page_html: str) -> bool:
     return INJECTION_MARKER in page_html and all(marker in page_html for marker in V4_REQUIRED)
 

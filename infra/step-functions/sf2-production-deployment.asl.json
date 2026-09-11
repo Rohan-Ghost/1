@@ -53,6 +53,7 @@
     "RunHybridPipeline": {
       "Type": "Task",
       "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 900,
       "Parameters": {
         "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline",
         "Payload.$": "$"
@@ -77,8 +78,8 @@
       "Catch": [
         {
           "ErrorEquals": ["States.ALL"],
-          "ResultPath": "$.error",
-          "Next": "PipelineFailed"
+          "ResultPath": "$.invokeError",
+          "Next": "PipelineInvokeFailed"
         }
       ],
       "Next": "CheckPipelineResult"
@@ -107,7 +108,10 @@
         "artifacts.$": "$.pipeline.result.artifacts",
         "stages.$": "$.pipeline.result.stages",
         "ir.$": "$.pipeline.result.ir",
-        "storeGate.$": "$.pipeline.result.storeGate"
+        "storeGate.$": "$.pipeline.result.storeGate",
+        "qualityGate.$": "$.pipeline.result.qualityGate",
+        "tenantId.$": "$.pipeline.result.tenantId",
+        "deploymentManifestUrl.$": "$.pipeline.result.deploymentManifestUrl"
       },
       "End": true
     },
@@ -116,8 +120,17 @@
       "Parameters": {
         "success": false,
         "status": "failed",
-        "error.$": "$.error",
-        "pipeline.$": "$.pipeline"
+        "error.$": "$.pipeline.result.error"
+      },
+      "End": true
+    },
+    "PipelineInvokeFailed": {
+      "Type": "Pass",
+      "Parameters": {
+        "success": false,
+        "status": "failed",
+        "error.$": "$.invokeError.Cause",
+        "errorType.$": "$.invokeError.Error"
       },
       "End": true
     }

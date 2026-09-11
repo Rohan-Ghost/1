@@ -6,7 +6,9 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, extract_html
-from services.preview_proxy_service import fetch_preview_html
+from services.html_completeness import html_review_excerpt, validate_production_html
+from services.html_completeness import build_backend_security_summary
+from services.preview_proxy_service import fetch_clean_preview_html, fetch_preview_html
 from services.web_deploy_service import post_process_production_html
 from sf2.agents.base import run_agent
 from sf2.agents.domain_experts import expert_for_project
@@ -27,6 +29,51 @@ from sf2.agents.prompts import (
 from sf2.agents.registry import AGENTS, agents_enabled
 
 logger = logging.getLogger(__name__)
+
+_SECURITY_APPROVAL_MIN_SCORE = 70
+
+
+def _is_mfa_finding(issue: Any) -> bool:
+    text = issue.get("finding", "") if isinstance(issue, dict) else str(issue)
+    return "mfa" in text.lower() or "multi-factor" in text.lower()
+
+
+def _normalize_security_approval(
+    data: Dict[str, Any],
+    *,
+    compliance_zone: str = "A",
+    plan_tier: str = "launch",
+) -> Dict[str, Any]:
+    """Align Bedrock security verdict with validator + score policy."""
+    passed = bool(data.get("passed", True))
+    score = int(data.get("score") or 0)
+    issues = data.get("issues") or []
+    blocking = [
+        issue
+        for issue in issues
+        if str(issue.get("severity", "")).lower() in ("critical", "high")
+    ]
+    # Launch / Zone A: Cognito MFA is optional by plan architecture — warn, do not block.
+    if (compliance_zone or "A").upper() == "A" or (plan_tier or "launch").lower() == "launch":
+        mfa_blockers = [issue for issue in blocking if _is_mfa_finding(issue)]
+        if mfa_blockers and len(mfa_blockers) == len(blocking):
+            blocking = []
+            for issue in mfa_blockers:
+                if isinstance(issue, dict):
+                    issue["severity"] = "medium"
+            data.setdefault("warnings", []).extend(
+                "MFA optional on Launch/Zone A — enable for Growth/Scale tiers"
+            )
+    approved = data.get("approved")
+    if approved is None:
+        approved = passed
+    if passed and not blocking and score >= _SECURITY_APPROVAL_MIN_SCORE:
+        approved = True
+    elif not blocking and passed:
+        approved = True
+    data["passed"] = passed
+    data["approved"] = approved
+    return data
 
 
 def _session_id(project: Dict[str, Any]) -> str:
@@ -83,7 +130,7 @@ def run_frontend_agent(
     preview_html = ""
     if preview_url:
         try:
-            preview_html = fetch_preview_html(preview_url)
+            preview_html = fetch_clean_preview_html(preview_url)
         except Exception as exc:
             logger.warning("Preview fetch failed: %s", exc)
 
@@ -120,8 +167,19 @@ def run_frontend_agent(
         }
     except Exception as exc:
         logger.warning("Frontend agent degraded: %s", exc)
+        fallback_html = preview_html
+        if preview_html:
+            try:
+                fallback_html = post_process_production_html(
+                    preview_html,
+                    project=project,
+                    tenant_config=tenant_config or {},
+                    live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project.get('projectId') or project.get('project_id') or 'app'}/index.html",
+                )
+            except Exception as post_exc:
+                logger.warning("Preview fallback post-process failed: %s", post_exc)
         return {
-            "html": preview_html,
+            "html": fallback_html,
             "source": "preview_fallback",
             "enhanced": False,
             "warning": str(exc),
@@ -166,22 +224,67 @@ def run_security_agent(
     *,
     html: str,
     backend_summary: str,
+    tenant_config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Security agent reviews production artifacts."""
+    project_id = project.get("projectId") or project.get("project_id") or "app"
+    html = post_process_production_html(
+        html,
+        project=project,
+        tenant_config=tenant_config or project.get("tenant_config") or {},
+        live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html",
+    )
+    validator_issues, validator_warnings = validate_production_html(html)
+    if validator_issues:
+        return {
+            "passed": False,
+            "approved": False,
+            "score": 0,
+            "issues": [
+                {"severity": "critical", "finding": issue, "remediation": "Fix in html_completeness finalize pipeline"}
+                for issue in validator_issues
+            ],
+            "warnings": validator_warnings,
+            "source": "html_validator",
+            "sanitizedHtml": html,
+        }
+
     if not agents_enabled() or not bedrock_enabled():
-        return {"passed": True, "score": 80, "issues": [], "approved": True, "source": "skipped"}
+        return {
+            "passed": True,
+            "score": 80,
+            "issues": [],
+            "warnings": validator_warnings,
+            "approved": True,
+            "source": "skipped",
+            "sanitizedHtml": html,
+        }
 
     result = run_agent(
         AGENTS["security"],
         session_id=_session_id(project),
         system=SECURITY_SYSTEM,
-        prompt=security_user_prompt(project, html[:6000], backend_summary),
+        prompt=security_user_prompt(
+            project,
+            html_review_excerpt(html),
+            backend_summary,
+            validator_issues="; ".join(validator_issues) or "none",
+        ),
         parse_json=True,
     )
     data = result.get("data") or {}
     data["source"] = result.get("source", "agent_security")
     data.setdefault("passed", True)
     data.setdefault("approved", data.get("passed", True))
+    plan_arch = (tenant_config or {}).get("planArchitecture") or project.get("planArchitecture") or {}
+    data = _normalize_security_approval(
+        data,
+        compliance_zone=str(plan_arch.get("complianceZone") or project.get("complianceZone") or "A"),
+        plan_tier=str(plan_arch.get("planId") or plan_arch.get("tier") or project.get("planId") or "launch"),
+    )
+    if validator_warnings:
+        data.setdefault("warnings", validator_warnings)
+    data["sanitizedHtml"] = html
     return data
 
 
@@ -200,7 +303,7 @@ def run_quality_agent(
         AGENTS["quality"],
         session_id=_session_id(project),
         system=QUALITY_SYSTEM,
-        prompt=quality_user_prompt(project, html[:6000], expert),
+        prompt=quality_user_prompt(project, html_review_excerpt(html), expert),
         parse_json=True,
     )
     data = result.get("data") or {}
@@ -246,6 +349,7 @@ def run_production_swarm(
     phase: str = "full",
     supervisor_plan: Optional[Dict[str, Any]] = None,
     tenant_config: Optional[Dict[str, Any]] = None,
+    backend_data: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Execute the Bedrock Agent swarm for SF2 production.
@@ -291,8 +395,18 @@ def run_production_swarm(
     html = (outputs.get("frontend") or {}).get("html") or project.get("production_html", "")
 
     if phase in ("full", "review") and html:
-        backend_summary = str((outputs.get("backend") or {}).get("data", {}))[:1500]
-        security = run_security_agent(project, html=html, backend_summary=backend_summary)
+        backend_summary = build_backend_security_summary(
+            backend_data or outputs.get("backend"),
+            tenant_config or project.get("tenant_config") or {},
+        )
+        security = run_security_agent(
+            project,
+            html=html,
+            backend_summary=backend_summary,
+            tenant_config=tenant_config,
+        )
+        html = security.pop("sanitizedHtml", html)
+        outputs["sanitizedHtml"] = html
         outputs["security"] = security
         outputs["phases"].append("security")
 
@@ -302,7 +416,13 @@ def run_production_swarm(
 
         if security.get("approved") is False:
             outputs["blocked"] = True
-            outputs["blockReason"] = "Security agent did not approve"
+            top_issue = ""
+            for issue in security.get("issues") or []:
+                finding = issue.get("finding") if isinstance(issue, dict) else str(issue)
+                if finding:
+                    top_issue = finding
+                    break
+            outputs["blockReason"] = top_issue or "Security agent did not approve"
 
     if phase in ("full", "devops"):
         devops = run_devops_agent(

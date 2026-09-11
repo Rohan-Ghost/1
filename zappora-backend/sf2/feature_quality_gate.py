@@ -86,7 +86,9 @@ def validate_payments_feature(
         return issues, warnings
 
     if razorpay_client.is_test_mode() and not razorpay_client.is_configured():
-        warnings.append("Razorpay test mode using mock orders (no rzp_test_ keys) — OK for dev")
+        warnings.append(
+            "Razorpay test mode using mock orders — set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET on Lambda"
+        )
 
     base = api_url.rstrip("/")
     status, body = _post_json(
@@ -106,6 +108,8 @@ def validate_payments_feature(
         issues.append("Live Razorpay key detected — dev environment requires test mode only")
     if body.get("mode") != "test" and razorpay_client.is_test_mode():
         warnings.append("Expected payments mode=test in dev environment")
+    if body.get("mock"):
+        warnings.append("Payments returned mock order — configure RAZORPAY_KEY_SECRET on Lambda for real test orders")
 
     bad_status, bad_body = _post_json(
         f"{base}/payments/verify",
@@ -214,7 +218,8 @@ def validate_inventory_feature(api_url: str, api_key: str, *, tenant: Dict[str, 
         headers=headers,
     )
     if status not in (200, 201):
-        issues.append(f"Inventory upsert failed: HTTP {status}")
+        detail = body.get("error") or body.get("message") or body
+        issues.append(f"Inventory upsert failed: HTTP {status} — {detail}")
         return issues, warnings
     list_status, list_body = _get_json(f"{api_url.rstrip('/')}/inventory", headers=headers)
     if list_status != 200 or not list_body.get("inventory"):

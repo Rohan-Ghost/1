@@ -7,6 +7,26 @@ from typing import Any, Dict, List
 KIRO_VERSION = "1.0.0"
 
 
+def organization_brief(project: Dict[str, Any]) -> str:
+    org = project.get("organization") or {}
+    workspace = project.get("workspace") or {}
+    phone = (org.get("phone") or "").strip()
+    address = (org.get("address") or "").strip().replace("\n", ", ")
+    city = workspace.get("timezone") or workspace.get("country") or "India"
+    lines = [
+        f"Business name: {project.get('appName') or project.get('app_name', 'App')}",
+        f"Category: {project.get('businessCategory') or workspace.get('businessCategory', 'Business')}",
+        f"City/region: {city}",
+    ]
+    if address:
+        lines.append(f"Address: {address}")
+    if phone:
+        lines.append(f"Phone (show only in #contact section or tel: links — NEVER inside <script>): {phone}")
+    if org.get("website"):
+        lines.append(f"Website: {org.get('website')}")
+    return "\n".join(lines)
+
+
 def requirements_prompt(project: Dict[str, Any], plan: Dict[str, Any], compliance: Dict[str, Any]) -> str:
     return f"""You are Kiro, a principal solutions architect for Zappora production deployments.
 
@@ -56,6 +76,9 @@ BUSINESS: {app_name}
 Brand color: {brand_color}
 User request: {prompt}
 Production API base (runtime will inject): {api_url}
+
+ORGANIZATION (use real values in #contact — never in <script> blocks):
+{organization_brief(project)}
 
 EXISTING PREVIEW HTML (enhance — do not discard unique design):
 {preview_snippet}

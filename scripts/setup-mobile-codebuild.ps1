@@ -31,8 +31,11 @@ $policy = @"
     },
     {
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject"],
-      "Resource": ["arn:aws:s3:::$Bucket/*"]
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::$Bucket",
+        "arn:aws:s3:::$Bucket/*"
+      ]
     }
   ]
 }
@@ -64,10 +67,10 @@ $projectFile = Join-Path $env:TEMP "zappora-mobile-codebuild-project.json"
     type = "LINUX_CONTAINER"
     image = "aws/codebuild/standard:7.0"
     computeType = "BUILD_GENERAL1_MEDIUM"
-    privilegedMode = $false
+    privilegedMode = $true
   }
   serviceRole = $RoleArn
-  timeoutInMinutes = 15
+  timeoutInMinutes = 30
 } | ConvertTo-Json -Depth 6 | Set-Content -Encoding ascii $projectFile
 
 $existing = aws codebuild batch-get-projects --names $ProjectName --profile $Profile --region $Region --output json | ConvertFrom-Json

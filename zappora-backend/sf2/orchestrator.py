@@ -349,8 +349,11 @@ def run_pipeline(
         phase="review",
         supervisor_plan=supervisor_plan,
         tenant_config=tenant_config,
+        backend_data=backend,
     )
+    production_html = review_swarm.get("sanitizedHtml") or production_html
     project["production_html"] = production_html
+    ir["productionFrontend"]["html"] = production_html
     ir["agentReview"] = review_swarm
     emit("BedrockAgentReview", {
         "securityPassed": (review_swarm.get("security") or {}).get("passed", True),
@@ -393,7 +396,13 @@ def run_pipeline(
     quality_gate = run_quality_gate(
         html=production_html,
         api_url=backend.get("apiUrl", ""),
-        api_key=tenant_config.get("apiKey", ""),
+        api_key=(
+            tenant_config.get("apiKey")
+            or tenant_config.get("api_key")
+            or (backend.get("tenant") or {}).get("apiKey")
+            or (backend.get("tenant") or {}).get("api_key")
+            or ""
+        ),
         artifacts=mobile_artifacts,
         ir=ir,
         tenant_config=tenant_config,

@@ -30,6 +30,8 @@ def normalize_role(role: str) -> str:
         return "admin"
     if role in ("stylist", "staff", "employee", "coach", "doctor", "host"):
         return "trainer"
+    if role in ("member", "client"):
+        return "customer"
     return role
 
 

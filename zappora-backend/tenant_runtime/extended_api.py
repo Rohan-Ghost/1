@@ -300,21 +300,23 @@ def geocode_location(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     if not address:
         raise ValueError("address is required.")
 
+    from decimal import Decimal
+
     resolved = location_service.geocode_address(address)
     loc_id = f"loc_{uuid.uuid4().hex[:8]}"
-    put_entity(
-        tenant_id,
-        "LOCATION",
-        {
-            "address": resolved.get("address") or address,
-            "lat": resolved.get("lat"),
-            "lng": resolved.get("lng"),
-            "label": resolved.get("label", address[:80]),
-            "provider": resolved.get("provider", "amazon_location"),
-            "resolved": resolved.get("resolved", False),
-        },
-        entity_id=loc_id,
-    )
+    lat = resolved.get("lat")
+    lng = resolved.get("lng")
+    location_payload: Dict[str, Any] = {
+        "address": resolved.get("address") or address,
+        "label": resolved.get("label", address[:80]),
+        "provider": resolved.get("provider", "amazon_location"),
+        "resolved": resolved.get("resolved", False),
+    }
+    if lat is not None:
+        location_payload["lat"] = Decimal(str(lat))
+    if lng is not None:
+        location_payload["lng"] = Decimal(str(lng))
+    put_entity(tenant_id, "LOCATION", location_payload, entity_id=loc_id)
     return {
         "locationId": loc_id,
         **resolved,

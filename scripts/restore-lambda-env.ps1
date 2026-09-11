@@ -1,4 +1,4 @@
-# Merge .env + production config into Lambda environment variables (does not wipe existing keys)
+# Merge .env + production config into Lambda environment variables (preserves existing keys)
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
@@ -26,6 +26,12 @@ $vars = @{
     PREVIEW_STATE_MACHINE_NAME = $AwsConfig.stepFunctions.previewPipeline
     PREVIEW_JOBS_TABLE = "SF1-Preview-ZapporaJobs-completed-Previews"
     RAZORPAY_KEY_ID = $AwsConfig.razorpay.keyId
+    RAZORPAY_MODE = "test"
+    SES_FROM_EMAIL = "noreply@zappora.co"
+    SES_REGION = "us-east-1"
+    AMAZON_LOCATION_PLACE_INDEX = "zappora-tenant-places"
+    LOCATION_REGION = "us-east-1"
+    LOCATION_BIAS_COUNTRY = "IND"
     SF2_DEPLOY_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/386441242657/zappora-sf2-deploy.fifo"
 }
 
@@ -47,22 +53,35 @@ $functions = @(
     "zappora-sf2-sqs-consumer"
 )
 
-$envJson = @{ Variables = $vars } | ConvertTo-Json -Compress
-$envFile = Join-Path $env:TEMP "zappora-lambda-env.json"
-[System.IO.File]::WriteAllText($envFile, (@{ Variables = $vars } | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding $false))
-$envFileUri = "file://" + ($envFile -replace '\\', '/')
-
 foreach ($fn in $functions) {
     try {
+        $current = aws lambda get-function-configuration `
+            --function-name $fn `
+            --region $Region --profile $Profile `
+            --query "Environment.Variables" --output json 2>$null | ConvertFrom-Json
+        $merged = @{}
+        if ($current) {
+            $current.PSObject.Properties | ForEach-Object { $merged[$_.Name] = $_.Value }
+        }
+        foreach ($key in $vars.Keys) {
+            if ($vars[$key]) { $merged[$key] = $vars[$key] }
+        }
+        $envFile = Join-Path $env:TEMP "zappora-lambda-env-$fn.json"
+        [System.IO.File]::WriteAllText(
+            $envFile,
+            (@{ Variables = $merged } | ConvertTo-Json -Depth 3),
+            (New-Object System.Text.UTF8Encoding $false)
+        )
+        $envFileUri = "file://" + ($envFile -replace '\\', '/')
         aws lambda update-function-configuration `
             --function-name $fn `
             --environment $envFileUri `
             --region $Region --profile $Profile | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "update failed" }
         aws lambda wait function-updated --function-name $fn --region $Region --profile $Profile
-        Write-Host "Restored env on $fn"
+        Write-Host "Merged env on $fn ($($merged.Count) vars)"
     } catch {
-        Write-Host "Failed $fn"
+        Write-Host "Skipped $fn - $($_.Exception.Message)"
     }
 }
 
