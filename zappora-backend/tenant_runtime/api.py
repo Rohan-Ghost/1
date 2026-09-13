@@ -14,6 +14,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from tenant_runtime import extended_api
+from tenant_runtime import ai_assistant, role_management, vertical_modules
 from tenant_runtime.auth_rbac import normalize_role, role_allows
 from tenant_runtime.plan_gate import check_route_access
 from tenant_runtime.repository import get_entity, get_tenant, list_entities, put_entity
@@ -22,35 +23,150 @@ COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
 COGNITO_CLIENT_ID = os.environ.get("COGNITO_APP_CLIENT_ID", "")
 
 
+def _production_auth_required() -> bool:
+    """When true, Cognito is mandatory — no local SHA-256 auth fallback."""
+    flag = os.environ.get("ZAPPORA_PRODUCTION_AUTH", "")
+    if flag.lower() in ("1", "true", "yes"):
+        return True
+    return os.environ.get("SF2_QUALITY_GATE_STRICT", "").lower() in ("1", "true", "yes")
+
+
+def _cognito_configured() -> bool:
+    return bool(COGNITO_POOL_ID and COGNITO_CLIENT_ID)
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _resolve_actor(tenant_id: str, headers: Dict[str, str]) -> str:
+    """Resolve audit actor identity without logging bearer tokens."""
+    auth = headers.get("authorization") or headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        token = auth[7:].strip()
+        if token.startswith("local_"):
+            session = _find_local_session(tenant_id, token)
+            if session:
+                return session.get("email") or session.get("userId") or session.get("role") or "local-user"
+        if COGNITO_POOL_ID:
+            try:
+                client = boto3.client("cognito-idp")
+                response = client.get_user(AccessToken=token)
+                attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
+                if attrs.get("custom:tenant_id", tenant_id) == tenant_id:
+                    return attrs.get("email") or attrs.get("sub") or "cognito-user"
+            except ClientError:
+                pass
+    api_key = headers.get("x-tenant-api-key") or headers.get("X-Tenant-Api-Key", "")
+    if api_key:
+        return "api-key-admin"
+    return "anonymous"
 
 
 def _validate_tenant_access(
     tenant_id: str,
     headers: Dict[str, str],
+    *,
+    method: str = "",
+    sub_path: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     """Validate caller; returns (tenant, error, role)."""
     tenant = get_tenant(tenant_id)
     if not tenant or tenant.get("status") != "live":
         return None, "Tenant not found or not active.", None
+    compliance_zone = (tenant.get("compliance") or {}).get("zone") or tenant.get("complianceZone") or "A"
+    vertical = tenant.get("vertical") or ""
     api_key = headers.get("x-tenant-api-key") or headers.get("X-Tenant-Api-Key", "")
     auth = headers.get("authorization") or headers.get("Authorization", "")
     if not api_key and not auth:
+        if compliance_zone in ("B", "C"):
+            from services.compliance_audit import log_event
+
+            log_event(
+                tenant_id=tenant_id,
+                action=f"{method} /{sub_path}".strip(),
+                resource=(sub_path.split("/")[0] if sub_path else "root"),
+                actor="anonymous",
+                zone=compliance_zone,
+                vertical=vertical,
+                metadata={"outcome": "denied", "reason": "missing_credentials"},
+            )
         return None, "Unauthorized.", None
     if api_key and hmac.compare_digest(api_key, tenant.get("api_key", "")):
+        if compliance_zone in ("B", "C"):
+            from services.compliance_audit import log_event
+
+            log_event(
+                tenant_id=tenant_id,
+                action=f"{method} /{sub_path}".strip(),
+                resource=(sub_path.split("/")[0] if sub_path else "root"),
+                actor="api-key-admin",
+                zone=compliance_zone,
+                vertical=vertical,
+                metadata={"outcome": "allowed"},
+            )
         return tenant, None, "admin"
     if auth.startswith("Bearer "):
         token = auth[7:].strip()
         if token.startswith("local_"):
             session = _find_local_session(tenant_id, token)
             if session:
+                actor = session.get("email") or session.get("userId") or "local-user"
+                if compliance_zone in ("B", "C"):
+                    from services.compliance_audit import log_event
+
+                    log_event(
+                        tenant_id=tenant_id,
+                        action=f"{method} /{sub_path}".strip(),
+                        resource=(sub_path.split("/")[0] if sub_path else "root"),
+                        actor=actor,
+                        zone=compliance_zone,
+                        vertical=vertical,
+                        metadata={"outcome": "allowed", "role": session.get("role", "customer")},
+                    )
                 return tenant, None, session.get("role", "customer")
+            if compliance_zone in ("B", "C"):
+                from services.compliance_audit import log_event
+
+                log_event(
+                    tenant_id=tenant_id,
+                    action=f"{method} /{sub_path}".strip(),
+                    resource=(sub_path.split("/")[0] if sub_path else "root"),
+                    actor="invalid-session",
+                    zone=compliance_zone,
+                    vertical=vertical,
+                    metadata={"outcome": "denied", "reason": "invalid_local_session"},
+                )
             return None, "Unauthorized.", None
         if COGNITO_POOL_ID:
             role = _cognito_role_from_token(token, tenant_id)
             if role:
+                actor = _resolve_actor(tenant_id, headers)
+                if compliance_zone in ("B", "C"):
+                    from services.compliance_audit import log_event
+
+                    log_event(
+                        tenant_id=tenant_id,
+                        action=f"{method} /{sub_path}".strip(),
+                        resource=(sub_path.split("/")[0] if sub_path else "root"),
+                        actor=actor,
+                        zone=compliance_zone,
+                        vertical=vertical,
+                        metadata={"outcome": "allowed", "role": role},
+                    )
                 return tenant, None, role
+    if compliance_zone in ("B", "C"):
+        from services.compliance_audit import log_event
+
+        log_event(
+            tenant_id=tenant_id,
+            action=f"{method} /{sub_path}".strip(),
+            resource=(sub_path.split("/")[0] if sub_path else "root"),
+            actor=_resolve_actor(tenant_id, headers),
+            zone=compliance_zone,
+            vertical=vertical,
+            metadata={"outcome": "denied", "reason": "auth_failed"},
+        )
     return None, "Unauthorized.", None
 
 
@@ -419,7 +535,9 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         role = "customer"
     if not email or not password:
         raise ValueError("email and password are required.")
-    if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
+    if not _cognito_configured():
+        if _production_auth_required():
+            raise ValueError("Authentication service is not configured for production.")
         user_id = str(uuid.uuid4())
         put_entity(
             tenant_id,
@@ -468,7 +586,9 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     password = body.get("password") or ""
     if not email or not password:
         raise ValueError("email and password are required.")
-    if not COGNITO_POOL_ID or not COGNITO_CLIENT_ID:
+    if not _cognito_configured():
+        if _production_auth_required():
+            raise ValueError("Authentication service is not configured for production.")
         return _local_signin_response(tenant_id, email, password)
 
     client = boto3.client("cognito-idp")
@@ -498,7 +618,10 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "role": normalize_role(role),
             "mode": "cognito",
         }
-    except ClientError:
+    except ClientError as exc:
+        if _production_auth_required():
+            message = exc.response.get("Error", {}).get("Message", "Invalid email or password.")
+            raise ValueError(message) from exc
         try:
             return _local_signin_response(tenant_id, email, password)
         except ValueError:
@@ -545,7 +668,7 @@ def dispatch_tenant_request(
         and method == "POST"
     )
     if not public_read and not public_booking and not public_auth and not public_webhook:
-        tenant, error, caller_role = _validate_tenant_access(tenant_id, headers)
+        tenant, error, caller_role = _validate_tenant_access(tenant_id, headers, method=method, sub_path=sub_path)
         if error:
             return 401, {"error": error}
     else:
@@ -648,6 +771,74 @@ def dispatch_tenant_request(
                 return 200, {"apiKeys": extended_api.list_api_keys(tenant_id)}
             if method == "POST":
                 return 201, extended_api.create_api_key(tenant_id, body)
+        if resource == "ai" and method == "POST":
+            return 200, ai_assistant.ask(tenant_id, body)
+        if resource == "roles":
+            if method == "GET":
+                return 200, {"team": role_management.list_team(tenant_id)}
+            if method == "PATCH" and len(segments) > 1:
+                return 200, role_management.update_role(tenant_id, segments[1], body)
+        if resource == "cart":
+            if method == "GET":
+                return 200, vertical_modules.get_cart(tenant_id, body.get("customerId") or "guest")
+            if method == "POST" and len(segments) > 1 and segments[1] == "checkout":
+                return 201, vertical_modules.checkout_cart(tenant_id, body)
+            if method == "POST":
+                return 201, vertical_modules.add_to_cart(tenant_id, body)
+        if resource == "orders":
+            if method == "GET":
+                return 200, {"orders": vertical_modules.list_orders(tenant_id)}
+            if method == "POST":
+                return 201, vertical_modules.create_order(tenant_id, body)
+        if resource == "kitchen" and len(segments) > 1 and method in ("PATCH", "POST"):
+            return 200, vertical_modules.update_kitchen_status(tenant_id, segments[1], body)
+        if resource == "enrollments":
+            if method == "GET":
+                return 200, {"enrollments": vertical_modules.list_enrollments(tenant_id)}
+            if method == "POST":
+                return 201, vertical_modules.create_enrollment(tenant_id, body)
+        if resource == "jobs":
+            if method == "GET":
+                return 200, {"jobs": vertical_modules.list_jobs(tenant_id)}
+            if method == "POST" and len(segments) > 2 and segments[1] == "dispatch":
+                return 200, vertical_modules.dispatch_job(tenant_id, segments[2], body)
+            if method == "POST":
+                return 201, vertical_modules.create_job(tenant_id, body)
+        if resource == "consent":
+            if method == "GET":
+                return 200, {"consents": vertical_modules.list_patient_consents(tenant_id)}
+            if method == "POST" and len(segments) > 1 and segments[1] == "withdraw":
+                return 200, vertical_modules.withdraw_patient_consent(tenant_id, segments[2] if len(segments) > 2 else body.get("consentId", ""), body)
+            if method == "POST":
+                return 201, vertical_modules.record_patient_consent(tenant_id, body)
+        if resource == "patients":
+            if method == "GET":
+                return 200, {"patients": vertical_modules.list_patients(tenant_id)}
+            if method == "POST":
+                return 201, vertical_modules.create_patient(tenant_id, body)
+        if resource == "encounters":
+            if method == "GET":
+                patient_id = query.get("patientId") or body.get("patientId")
+                return 200, {"encounters": vertical_modules.list_encounters(tenant_id, patient_id)}
+            if method == "POST":
+                return 201, vertical_modules.create_encounter(tenant_id, body)
+        if resource == "baa":
+            from compliance.baa import accept_baa, get_baa_status, update_counterparty_status
+
+            if method == "GET":
+                return 200, get_baa_status(tenant_id)
+            if method == "POST" and len(segments) > 1 and segments[1] == "counterparty":
+                return 200, update_counterparty_status(
+                    tenant_id,
+                    segments[2] if len(segments) > 2 else body.get("counterpartyId", ""),
+                    body.get("status", "accepted"),
+                    reference=body.get("reference"),
+                )
+            if method == "POST":
+                actor = _resolve_actor(tenant_id, headers)
+                return 201, accept_baa(tenant_id, body, actor=actor)
+        if resource == "account" and len(segments) > 1 and segments[1] == "delete" and method == "POST":
+            return 200, extended_api.delete_user_account(tenant_id, body, headers)
         return 404, {"error": f"No route for {method} /{path}"}
     except KeyError as exc:
         return 404, {"error": str(exc)}

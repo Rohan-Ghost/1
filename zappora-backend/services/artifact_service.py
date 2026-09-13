@@ -260,6 +260,53 @@ def ensure_mobile_artifacts(
     return artifacts
 
 
+def discover_mobile_artifacts(project_id: str) -> Dict[str, str]:
+    """Locate uploaded mobile artifacts in S3 when Step Functions output omitted s3:// URIs."""
+    if not project_id:
+        return {}
+    client = _s3()
+    artifacts: Dict[str, str] = {}
+    prefixes = [
+        f"artifacts/{project_id}/mobile/",
+        f"artifacts/{project_id}/android/",
+    ]
+    for prefix in prefixes:
+        try:
+            response = client.list_objects_v2(Bucket=ARTIFACT_BUCKET, Prefix=prefix, MaxKeys=20)
+        except ClientError:
+            continue
+        for item in response.get("Contents", []):
+            key = item.get("Key", "")
+            if key.endswith("-expo-source.zip"):
+                artifacts["expoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts.setdefault("androidBuildStatus", "source_only")
+            elif key.endswith(".apk"):
+                artifacts["androidApkUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["androidBuildStatus"] = "SUCCEEDED"
+            elif key.endswith(".aab"):
+                artifacts["androidAabUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+            elif key.endswith("-expo-source-ios.zip"):
+                artifacts["iosSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["iosBuildStatus"] = "source_only"
+            elif key.endswith(".ipa"):
+                artifacts["iosBuildUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+    return artifacts
+
+
+def merge_deployment_artifacts(
+    artifacts: Dict[str, Any],
+    *,
+    project_id: str = "",
+    app_name: str = "app",
+) -> Dict[str, Any]:
+    merged = dict(artifacts or {})
+    if project_id:
+        for key, value in discover_mobile_artifacts(project_id).items():
+            if not merged.get(key) or str(merged.get(key)).startswith("[omitted"):
+                merged[key] = value
+    return resolve_public_artifacts(merged, app_name=app_name)
+
+
 def resolve_public_artifacts(artifacts: Dict[str, Any], app_name: str = "app") -> Dict[str, Any]:
     """Convert internal s3:// artifact URLs to browser-downloadable HTTPS URLs."""
     if not isinstance(artifacts, dict):

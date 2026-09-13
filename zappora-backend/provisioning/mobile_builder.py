@@ -24,25 +24,44 @@ APP_JSON_TEMPLATE = """{
     "orientation": "portrait",
     "scheme": "%(scheme)s",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "%(iosBundle)s", "supportsTablet": true },
-    "android": { "package": "%(androidPackage)s", "adaptiveIcon": { "backgroundColor": "#6d28d9" } },
-    "extra": { "apiUrl": "%(apiUrl)s", "tenantId": "%(tenantId)s", "apiKey": "%(apiKey)s" }
+    "ios": {
+      "bundleIdentifier": "%(iosBundle)s",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "%(androidPackage)s",
+      "adaptiveIcon": { "backgroundColor": "#6d28d9" }
+    },
+    "extra": {
+      "apiUrl": "%(apiUrl)s",
+      "tenantId": "%(tenantId)s",
+      "apiKey": "%(apiKey)s",
+      "privacyPolicyUrl": "%(privacyUrl)s",
+      "termsUrl": "%(termsUrl)s",
+      "refundPolicyUrl": "%(refundUrl)s"
+    }
   }
 }
 """
 
 APP_TSX_TEMPLATE = """import { useEffect, useState, useCallback } from 'react';
-import { SafeAreaView, Text, FlatList, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { SafeAreaView, Text, FlatList, StyleSheet, RefreshControl, ActivityIndicator, Linking, TouchableOpacity, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
 
-const API_URL = Constants.expoConfig?.extra?.apiUrl || '%(apiUrl)s';
-const API_KEY = Constants.expoConfig?.extra?.apiKey || '%(apiKey)s';
+const extra = Constants.expoConfig?.extra || {};
+const API_URL = extra.apiUrl || '%(apiUrl)s';
+const API_KEY = extra.apiKey || '%(apiKey)s';
+const PRIVACY_URL = extra.privacyPolicyUrl || '%(privacyUrl)s';
+const TERMS_URL = extra.termsUrl || '%(termsUrl)s';
+const REFUND_URL = extra.refundPolicyUrl || '%(refundUrl)s';
 
 export default function App() {
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState('home');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +84,26 @@ export default function App() {
 
   useEffect(() => { load(); }, [load]);
 
+  const LegalLinks = () => (
+    <View style={styles.legalBox}>
+      <Text style={styles.legalTitle}>Terms & Legal</Text>
+      <Text style={styles.legalText}>By using this app you agree to our Terms & Conditions and Privacy Policy.</Text>
+      <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)}><Text style={styles.link}>Terms & Conditions</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_URL)}><Text style={styles.link}>Privacy Policy</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => Linking.openURL(REFUND_URL)}><Text style={styles.link}>Refund Policy</Text></TouchableOpacity>
+    </View>
+  );
+
+  if (tab === 'legal') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.title}>%(name)s</Text>
+        <ScrollView><LegalLinks /></ScrollView>
+        <TouchableOpacity style={styles.tabBtn} onPress={() => setTab('home')}><Text>← Back</Text></TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>%(name)s</Text>
@@ -73,13 +112,14 @@ export default function App() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <FlatList
         data={services}
-        keyExtractor={(i) => i.id}
+        keyExtractor={(i) => String(i.id || i.name)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         renderItem={({ item }) => (
           <Text style={styles.row}>{item.name} — ₹{item.price}</Text>
         )}
       />
       <Text style={styles.meta}>Bookings: {bookings.length}</Text>
+      <TouchableOpacity style={styles.tabBtn} onPress={() => setTab('legal')}><Text style={styles.link}>Terms & Conditions</Text></TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -91,6 +131,11 @@ const styles = StyleSheet.create({
   row: { paddingVertical: 8, fontSize: 16 },
   meta: { marginTop: 12, color: '#475569' },
   error: { color: '#dc2626', marginBottom: 8 },
+  link: { color: '#6d28d9', marginTop: 8, fontSize: 14 },
+  legalBox: { marginTop: 16, padding: 12, backgroundColor: '#f8fafc', borderRadius: 8 },
+  legalTitle: { fontWeight: '700', marginBottom: 8 },
+  legalText: { color: '#475569', marginBottom: 8, fontSize: 13 },
+  tabBtn: { marginTop: 16, padding: 12 },
 });
 """
 
@@ -104,6 +149,9 @@ def build_expo_project_zip(
     identity = ir.get("identity") or {}
     name = ir.get("appName", "App")
     slug = identity.get("appSlug", "app")
+    privacy = tenant_config.get("privacyPolicyUrl") or identity.get("privacyPolicyUrl") or ""
+    terms = tenant_config.get("termsUrl") or identity.get("termsUrl") or ""
+    refund = tenant_config.get("refundPolicyUrl") or identity.get("refundPolicyUrl") or ""
     context = {
         "name": name.replace('"', "'"),
         "slug": slug,
@@ -113,21 +161,39 @@ def build_expo_project_zip(
         "apiUrl": tenant_config.get("apiUrl", ""),
         "tenantId": tenant_config.get("tenantId", ""),
         "apiKey": tenant_config.get("apiKey", ""),
+        "privacyUrl": privacy.replace('"', ""),
+        "termsUrl": terms.replace('"', ""),
+        "refundUrl": refund.replace('"', ""),
     }
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("app.json", APP_JSON_TEMPLATE % context)
         archive.writestr("App.tsx", app_tsx or (APP_TSX_TEMPLATE % context))
         archive.writestr(
+            "LEGAL.md",
+            f"# Legal\n\n- [Terms & Conditions]({context['termsUrl']})\n"
+            f"- [Privacy Policy]({context['privacyUrl']})\n"
+            f"- [Refund Policy]({context['refundUrl']})\n",
+        )
+        archive.writestr(
             "README.md",
             f"# {name} — Zappora Production Mobile App\n\n"
             f"API: {context['apiUrl']}\n\n"
+            "Legal URLs are required for App Store and Play Store submission.\n\n"
             "Run: npx expo start\nBuild APK: eas build --platform android\n",
         )
         archive.writestr(
             "zappora-manifest.json",
             json.dumps(
-                {"ir": {"projectId": ir.get("projectId"), "platforms": ir.get("platforms")}, "tenant": tenant_config},
+                {
+                    "ir": {"projectId": ir.get("projectId"), "platforms": ir.get("platforms")},
+                    "tenant": tenant_config,
+                    "legal": {
+                        "privacyPolicyUrl": context["privacyUrl"],
+                        "termsUrl": context["termsUrl"],
+                        "refundPolicyUrl": context["refundUrl"],
+                    },
+                },
                 indent=2,
             ),
         )

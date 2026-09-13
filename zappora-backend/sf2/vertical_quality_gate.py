@@ -1,0 +1,207 @@
+"""Per-vertical production smoke tests — run after tenant provision."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Tuple
+
+from sf2.feature_quality_gate import _get_json, _post_json
+
+
+def _vertical_from_ir(ir: Dict[str, Any], tenant_config: Dict[str, Any] | None) -> str:
+    cfg = tenant_config or {}
+    compliance = ir.get("compliance") or cfg.get("compliance") or {}
+    vertical = (
+        compliance.get("vertical")
+        or cfg.get("vertical")
+        or ir.get("businessCategory")
+        or ir.get("business_category")
+        or "allowed"
+    )
+    return str(vertical).lower()
+
+
+def _headers(api_key: str) -> Dict[str, str]:
+    return {"X-Tenant-Api-Key": api_key} if api_key else {}
+
+
+def validate_food_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    h = _headers(api_key)
+    status, body = _post_json(
+        f"{base}/orders",
+        {"items": [{"name": "Quality Gate Thali", "price": 299, "qty": 1}], "table": "T1"},
+        h,
+    )
+    if status not in (200, 201):
+        issues.append(f"Food order create failed: HTTP {status}")
+        return issues, warnings
+    order_id = body.get("orderId") or body.get("id") or ""
+    if not order_id:
+        warnings.append("Food order created but no orderId returned")
+        return issues, warnings
+    k_status, _ = _post_json(f"{base}/kitchen/{order_id}", {"kitchenStatus": "preparing"}, h)
+    if k_status not in (200, 201):
+        issues.append(f"Food kitchen update failed: HTTP {k_status}")
+    return issues, warnings
+
+
+def validate_retail_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    h = _headers(api_key)
+    status, _ = _post_json(
+        f"{base}/cart",
+        {"sku": "SKU-QG01", "name": "Gate Test Tee", "price": 499, "qty": 1},
+        h,
+    )
+    if status not in (200, 201):
+        issues.append(f"Retail cart add failed: HTTP {status}")
+        return issues, warnings
+    co_status, co_body = _post_json(f"{base}/cart/checkout", {"customerId": "guest"}, h)
+    if co_status not in (200, 201):
+        issues.append(f"Retail checkout failed: HTTP {co_status}")
+    elif not co_body.get("orderId"):
+        warnings.append("Retail checkout succeeded without orderId")
+    inv_status, _ = _get_json(f"{base}/inventory", h)
+    if inv_status != 200:
+        issues.append(f"Retail inventory list failed: HTTP {inv_status}")
+    return issues, warnings
+
+
+def validate_education_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    h = _headers(api_key)
+    status, body = _post_json(
+        f"{base}/enrollments",
+        {"studentName": "Gate Test Student", "email": "gate@zappora.co", "courseId": "svc-batch"},
+        h,
+    )
+    if status not in (200, 201):
+        issues.append(f"Education enrollment failed: HTTP {status}")
+    elif not body.get("enrollmentId") and not body.get("id"):
+        issues.append("Education enrollment missing enrollmentId")
+    return issues, []
+
+
+def validate_field_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    h = _headers(api_key)
+    status, body = _post_json(
+        f"{base}/jobs",
+        {"serviceType": "Inspection", "address": "Gate Test Site, Mumbai"},
+        h,
+    )
+    if status not in (200, 201):
+        issues.append(f"Field job create failed: HTTP {status}")
+        return issues, []
+    job_id = body.get("jobId") or body.get("id") or ""
+    if job_id:
+        d_status, _ = _post_json(f"{base}/jobs/dispatch/{job_id}", {"technicianId": "tech-1"}, h)
+        if d_status not in (200, 201):
+            issues.append(f"Field dispatch failed: HTTP {d_status}")
+    return issues, []
+
+
+def validate_healthcare_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    h = _headers(api_key)
+    status, body = _post_json(
+        f"{base}/consent",
+        {"patientName": "Gate Test Patient", "consentGiven": True, "purpose": "treatment"},
+        h,
+    )
+    if status not in (200, 201):
+        issues.append(f"Healthcare consent failed: HTTP {status}")
+    elif not body.get("consentId") and not body.get("id"):
+        issues.append("Healthcare consent missing consentId")
+    pat_status, pat_body = _post_json(
+        f"{base}/patients",
+        {"name": "Gate Test Patient", "email": "patient@zappora.co", "phone": "+910000000000"},
+        h,
+    )
+    if pat_status not in (200, 201):
+        issues.append(f"Healthcare patient create failed: HTTP {pat_status}")
+        return issues, warnings
+    patient_id = pat_body.get("patientId") or pat_body.get("id") or ""
+    if not patient_id:
+        warnings.append("Healthcare patient created without patientId")
+        return issues, warnings
+    enc_status, enc_body = _post_json(
+        f"{base}/encounters",
+        {
+            "patientId": patient_id,
+            "encounterType": "consultation",
+            "chiefComplaint": "Quality gate checkup",
+            "clinicalNotes": "Gate test encounter",
+        },
+        h,
+    )
+    if enc_status not in (200, 201):
+        issues.append(f"Healthcare encounter create failed: HTTP {enc_status}")
+    elif not enc_body.get("encounterId") and not enc_body.get("id"):
+        issues.append("Healthcare encounter missing encounterId")
+    baa_status, baa_body = _get_json(f"{base}/baa", h)
+    if baa_status != 200:
+        warnings.append(f"Healthcare BAA status unavailable: HTTP {baa_status}")
+    elif baa_body.get("hipaaCertified"):
+        issues.append("Healthcare BAA must not claim HIPAA certification")
+    return issues, warnings
+
+
+def validate_real_estate_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    h = _headers(api_key)
+    lead_status, _ = _post_json(
+        f"{base}/crm/leads",
+        {"name": "Gate Buyer", "email": "buyer@zappora.co", "source": "quality-gate"},
+        h,
+    )
+    if lead_status not in (200, 201):
+        issues.append(f"Real estate CRM lead failed: HTTP {lead_status}")
+    book_status, _ = _post_json(
+        f"{base}/bookings",
+        {"serviceName": "Site Visit", "customer": "Gate Buyer", "amount": 0, "status": "pending"},
+    )
+    if book_status not in (200, 201):
+        issues.append(f"Real estate site visit booking failed: HTTP {book_status}")
+    return issues, []
+
+
+VERTICAL_VALIDATORS = {
+    "food": validate_food_vertical,
+    "restaurant": validate_food_vertical,
+    "retail": validate_retail_vertical,
+    "education": validate_education_vertical,
+    "field": validate_field_vertical,
+    "field_services": validate_field_vertical,
+    "healthcare": validate_healthcare_vertical,
+    "clinic": validate_healthcare_vertical,
+    "real_estate": validate_real_estate_vertical,
+    "realestate": validate_real_estate_vertical,
+}
+
+
+def validate_vertical_features(
+    api_url: str,
+    api_key: str,
+    *,
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[List[str], List[str], Dict[str, Any]]:
+    """Run vertical-specific smoke after generic feature gate."""
+    vertical = _vertical_from_ir(ir, tenant_config)
+    base = (api_url or "").rstrip("/")
+    checks: Dict[str, Any] = {"vertical": vertical, "ran": False}
+    if not base or not api_key:
+        return ["Vertical gate skipped: missing api_url or api_key"], [], checks
+    validator = VERTICAL_VALIDATORS.get(vertical)
+    if not validator:
+        checks["ran"] = False
+        checks["reason"] = "no_vertical_validator"
+        return [], [f"No vertical smoke for '{vertical}' (booking-only vertical)"], checks
+    issues, warnings = validator(base, api_key)
+    checks["ran"] = True
+    checks["passed"] = not issues
+    return issues, warnings, checks

@@ -56,11 +56,26 @@ def segregate_by_plan_and_features(project: Dict[str, Any]) -> Dict[str, Any]:
 
     prompt = project.get("prompt", "")
     category = project.get("businessCategory") or project.get("business_category", "")
-    compliance = route_compliance(
-        prompt,
-        plan.get("maxComplianceZone", "A"),
-        category,
-    )
+    try:
+        compliance = route_compliance(
+            prompt,
+            plan.get("maxComplianceZone", "A"),
+            category,
+            plan_id,
+        )
+    except Exception as exc:
+        from compliance.domain_packs import VerticalNotSupportedError
+
+        if isinstance(exc, VerticalNotSupportedError):
+            compliance = {
+                "vertical": exc.vertical,
+                "zone": "unsupported",
+                "error": exc.message,
+                "packs": [],
+                "controls": [],
+            }
+        else:
+            raise
 
     return {
         "plan": plan,

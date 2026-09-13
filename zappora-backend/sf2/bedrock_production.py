@@ -69,7 +69,7 @@ def generate_production_frontend(
             )
         return {
             "html": html,
-            "source": "preview_only",
+            "source": "preview_finalized",
             "enhanced": False,
         }
 
@@ -117,7 +117,7 @@ def generate_production_frontend(
                 logger.warning("Preview fallback post-process failed: %s", post_exc)
         return {
             "html": fallback_html,
-            "source": "preview_fallback",
+            "source": "preview_finalized",
             "enhanced": False,
             "warning": str(exc),
         }

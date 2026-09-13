@@ -49,6 +49,16 @@ class TestResponseTrimming(unittest.TestCase):
         self.assertLess(len(encoded), 260_000)
         self.assertNotIn("z" * 1000, encoded.decode("utf-8"))
 
+    def test_s3_artifact_urls_are_preserved(self):
+        payload = {
+            "success": True,
+            "artifacts": {
+                "expoSourceZipUrl": "s3://zappora-previews-prod-sf1/artifacts/app_test/mobile/abc-expo-source.zip",
+            },
+        }
+        trimmed = trim_pipeline_response(payload)
+        self.assertTrue(trimmed["artifacts"]["expoSourceZipUrl"].startswith("s3://"))
+
 
 if __name__ == "__main__":
     unittest.main()

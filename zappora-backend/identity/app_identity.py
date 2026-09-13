@@ -25,12 +25,15 @@ def generate_app_identity(
     project: Dict[str, Any],
     plan: Dict[str, Any],
     base_domain: str = "zappora.app",
+    *,
+    project_id: str = "",
+    cloudfront_domain: str = "",
 ) -> Dict[str, Any]:
     """
     Generate unique bundle IDs, URLs, and signing profile for store-safe apps.
     """
     app_name = project.get("appName") or project.get("app_name") or "ZapporaApp"
-    project_id = project.get("project_id") or project.get("projectId") or uuid.uuid4().hex[:12]
+    project_id = project_id or project.get("project_id") or project.get("projectId") or uuid.uuid4().hex[:12]
     user_id = project.get("user_id") or project.get("userId") or "user"
     tenant_slug = _slugify(app_name)
     short_id = hashlib.sha256(f"{user_id}:{project_id}".encode()).hexdigest()[:8]
@@ -43,15 +46,28 @@ def generate_app_identity(
     icon_set_id = f"icon-{short_id}"
     splash_set_id = f"splash-{short_id}"
 
-    base_url = f"https://{web_subdomain}"
+    cdn = cloudfront_domain or ""
+    if cdn and project_id:
+        base_url = f"https://{cdn}/live/{project_id}"
+        privacy_url = f"{base_url}/legal/privacy.html"
+        terms_url = f"{base_url}/legal/terms.html"
+        refund_url = f"{base_url}/legal/refund.html"
+        support_url = f"{base_url}/index.html#contact"
+    else:
+        base_url = f"https://{web_subdomain}"
+        privacy_url = f"{base_url}/legal/privacy"
+        terms_url = f"{base_url}/legal/terms"
+        refund_url = f"{base_url}/legal/refund"
+        support_url = f"{base_url}/support"
     return {
         "iosBundleId": ios_bundle,
         "androidPackageName": android_package,
         "webSubdomain": web_subdomain,
-        "webUrl": base_url,
-        "privacyPolicyUrl": f"{base_url}/legal/privacy",
-        "termsUrl": f"{base_url}/legal/terms",
-        "supportUrl": f"{base_url}/support",
+        "webUrl": base_url if cdn else base_url,
+        "privacyPolicyUrl": privacy_url,
+        "termsUrl": terms_url,
+        "refundPolicyUrl": refund_url,
+        "supportUrl": support_url,
         "iconSetId": icon_set_id,
         "splashSetId": splash_set_id,
         "signingProfile": signing_profile,

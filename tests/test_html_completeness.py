@@ -18,6 +18,8 @@ from services.html_completeness import (
     repair_script_corruption,
     sanitize_production_html,
     validate_production_html,
+    _repair_truncated_tail,
+    _strip_dashboard_widgets,
 )
 
 
@@ -139,6 +141,28 @@ class TestHtmlCompleteness(unittest.TestCase):
         self.assertIn("apiUrl", summary)
         self.assertIn("auth", summary)
         self.assertNotEqual(summary.strip(), "{}")
+
+    def test_dashboard_widgets_are_stripped(self):
+        html = """<html><body>
+        <!-- LIVE DASHBOARD WIDGETS -->
+        <section class="py-16"><div data-zp-bind="dashboard-bookings-today">24</div></section>
+        <section id="hero"><h1>Salon</h1></section>
+        </body></html>"""
+        cleaned = _strip_dashboard_widgets(html)
+        self.assertNotIn("dashboard-bookings-today", cleaned)
+        self.assertIn('id="hero"', cleaned)
+
+    def test_truncated_pricing_tail_is_repaired(self):
+        broken = """<html><body><section id="pricing"><div class="grid"><div class="card"""
+        fixed = _repair_truncated_tail(broken)
+        self.assertNotIn('class="card', fixed)
+        finalized = finalize_production_html(
+            fixed,
+            project={"appName": "Salon", "organization": {"phone": "+918668545216", "address": "Pune"}},
+            tenant_config={},
+        )
+        self.assertIn('id="reviews"', finalized)
+        self.assertNotIn("bg-brand-950", finalized)
 
 
 if __name__ == "__main__":

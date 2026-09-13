@@ -173,7 +173,8 @@
             "SF2_BEDROCK_AGENTS_ENABLED": "true",
             "BEDROCK_MODEL_ID": "global.anthropic.claude-opus-4-6-v1",
             "MOBILE_CODEBUILD_PROJECT": "zappora-mobile-apk-build",
-            "SF2_QUALITY_GATE_STRICT": "false"
+            "SF2_QUALITY_GATE_STRICT": "true",
+            "ZAPPORA_PRODUCTION_AUTH": "true"
           }
         },
         "Code": {

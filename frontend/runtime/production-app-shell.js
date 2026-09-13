@@ -65,6 +65,7 @@
       this.state = this.runtime.loadState();
       this.pack = getPack(this.state);
       this.session = this.runtime.getSession();
+      await this.loadVerticalData();
       this.render();
       this.bind();
     }
@@ -98,6 +99,15 @@
         attendance: () => this.renderAttendance(),
         membership: () => this.renderMembership(),
         profile: () => this.renderProfile(),
+        orders: () => this.renderOrders(),
+        kitchen: () => this.renderKitchen(),
+        cart: () => this.renderCart(),
+        inventory: () => this.renderInventory(),
+        enrollments: () => this.renderEnrollments(),
+        jobs: () => this.renderJobs(),
+        consent: () => this.renderConsent(),
+        crm: () => this.renderCrm(),
+        maps: () => this.renderMaps(),
       };
       main.innerHTML = (views[this.view] || views.dashboard)();
     }
@@ -337,6 +347,8 @@
     renderProfile() {
       const user = this.runtime.getSession().user || {};
       const avatar = user.avatarUrl || '';
+      const config = this.runtime.getConfig();
+      const legal = config.privacyPolicyUrl ? `<p class="app-shell__muted"><a href="${escapeHtml(config.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy</a> · <a href="${escapeHtml(config.termsUrl || '#')}" target="_blank" rel="noopener">Terms</a></p>` : '';
       return `<section class="app-shell__page"><div class="app-shell__panel"><h3>My profile</h3>
         <form data-form="profile-edit" class="app-shell__form-grid">
           <label>Profile photo URL<input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." /></label>
@@ -347,7 +359,139 @@
           <label>Role<input value="${escapeHtml(user.role || '')}" disabled /></label>
           <button type="submit" class="app-shell__btn app-shell__btn--primary">Save profile</button>
         </form>
+        ${legal}
+        <button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="delete-account" style="margin-top:12px">Delete my account</button>
       </div></section>`;
+    }
+
+    renderOrders() {
+      const orders = this._verticalOrders || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Orders (POS)</h3>
+        <form data-form="new-order" class="app-shell__form-grid">
+          <label>Table<input name="table" placeholder="T1" /></label>
+          <label>Item<input name="item" placeholder="Menu item" required /></label>
+          <label>Price (INR)<input name="price" type="number" value="299" /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Create order</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>Order</th><th>Table</th><th>Total</th><th>Kitchen</th></tr></thead><tbody>
+        ${orders.map((o) => `<tr><td>${escapeHtml(o.orderId || o.id)}</td><td>${escapeHtml(o.table || '')}</td><td>${formatCurrency(o.total)}</td><td>${escapeHtml(o.kitchenStatus || o.status)}</td></tr>`).join('') || '<tr><td colspan="4">No orders yet.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderKitchen() {
+      const orders = (this._verticalOrders || []).filter((o) => o.type === 'food' || o.kitchenStatus);
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Kitchen (KOT)</h3>
+        <table class="app-shell__table"><thead><tr><th>Order</th><th>Items</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        ${orders.map((o) => `<tr><td>${escapeHtml(o.orderId || o.id)}</td><td>${(o.items || []).map((i) => escapeHtml(i.name)).join(', ') || '—'}</td>
+          <td>${escapeHtml(o.kitchenStatus || 'queued')}</td>
+          <td><button type="button" class="app-shell__btn app-shell__btn--secondary" data-kitchen-advance="${escapeHtml(o.orderId || o.id)}">Mark preparing</button></td></tr>`).join('') || '<tr><td colspan="4">No kitchen tickets.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderCart() {
+      const cart = this._verticalCart || { items: [], total: 0 };
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Cart & Checkout</h3>
+        <form data-form="add-cart" class="app-shell__form-grid">
+          <label>Product<input name="name" required placeholder="Product name" /></label>
+          <label>SKU<input name="sku" placeholder="SKU-001" /></label>
+          <label>Price<input name="price" type="number" value="499" /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Add to cart</button>
+        </form>
+        <p style="margin-top:12px">Total: <strong>${formatCurrency(cart.total)}</strong></p>
+        <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="checkout-cart">Checkout</button>
+        <ul>${(cart.items || []).map((i) => `<li>${escapeHtml(i.name)} × ${i.qty || 1} — ${formatCurrency(i.price)}</li>`).join('') || '<li>Cart empty</li>'}</ul>
+      </div></section>`;
+    }
+
+    renderInventory() {
+      const items = this._verticalInventory || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Inventory</h3>
+        <form data-form="upsert-inventory" class="app-shell__form-grid">
+          <label>SKU<input name="sku" required /></label><label>Name<input name="name" required /></label>
+          <label>Qty<input name="quantity" type="number" value="10" /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Save SKU</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>SKU</th><th>Name</th><th>Qty</th></tr></thead><tbody>
+        ${items.map((i) => `<tr><td>${escapeHtml(i.sku)}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.quantity)}</td></tr>`).join('') || '<tr><td colspan="3">No inventory.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderEnrollments() {
+      const rows = this._verticalEnrollments || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Enrollments</h3>
+        <form data-form="new-enrollment" class="app-shell__form-grid">
+          <label>Student name<input name="studentName" required /></label>
+          <label>Email<input name="email" type="email" required /></label>
+          <label>Course ID<input name="courseId" placeholder="svc-batch" /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Enroll</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>Student</th><th>Batch</th><th>Status</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${escapeHtml(r.studentName)}</td><td>${escapeHtml(r.batch)}</td><td>${escapeHtml(r.status)}</td></tr>`).join('') || '<tr><td colspan="3">No enrollments.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderJobs() {
+      const jobs = this._verticalJobs || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Dispatch board</h3>
+        <form data-form="new-job" class="app-shell__form-grid">
+          <label>Service<input name="serviceType" required /></label>
+          <label>Address<input name="address" required /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Create job</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>Job</th><th>Address</th><th>Status</th><th></th></tr></thead><tbody>
+        ${jobs.map((j) => `<tr><td>${escapeHtml(j.jobId || j.id)}</td><td>${escapeHtml(j.address)}</td><td>${escapeHtml(j.status)}</td>
+          <td>${j.status === 'open' ? `<button type="button" data-dispatch-job="${escapeHtml(j.jobId || j.id)}" class="app-shell__btn app-shell__btn--secondary">Dispatch</button>` : '—'}</td></tr>`).join('') || '<tr><td colspan="4">No jobs.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderConsent() {
+      const rows = this._verticalConsents || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Patient consent (HIPAA-ready)</h3>
+        <form data-form="record-consent" class="app-shell__form-grid">
+          <label>Patient name<input name="patientName" required /></label>
+          <label><input type="checkbox" name="consentGiven" checked /> I consent to treatment data processing</label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Record consent</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>Patient</th><th>Purpose</th><th>Recorded</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${escapeHtml(r.patientName)}</td><td>${escapeHtml(r.purpose)}</td><td>${escapeHtml(r.recordedAt || r.createdAt)}</td></tr>`).join('') || '<tr><td colspan="3">No consents recorded.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderCrm() {
+      const leads = this._verticalLeads || [];
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Leads (CRM)</h3>
+        <form data-form="new-lead" class="app-shell__form-grid">
+          <label>Name<input name="name" required /></label>
+          <label>Email<input name="email" type="email" /></label>
+          <label>Phone<input name="phone" /></label>
+          <button type="submit" class="app-shell__btn app-shell__btn--primary">Add lead</button>
+        </form>
+        <table class="app-shell__table" style="margin-top:16px"><thead><tr><th>Name</th><th>Email</th><th>Source</th></tr></thead><tbody>
+        ${leads.map((l) => `<tr><td>${escapeHtml(l.name)}</td><td>${escapeHtml(l.email)}</td><td>${escapeHtml(l.source || 'web')}</td></tr>`).join('') || '<tr><td colspan="3">No leads.</td></tr>'}
+        </tbody></table></div></section>`;
+    }
+
+    renderMaps() {
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Live map</h3>
+        <p>Field operations map integrates with Amazon Location when Maps feature is enabled on your plan.</p>
+        <p class="app-shell__muted">Technician GPS tracking requires Scale plan + mobile app location permissions.</p></div></section>`;
+    }
+
+    async loadVerticalData() {
+      const packId = (this.pack.id || '').toLowerCase();
+      try {
+        if (packId === 'food') {
+          this._verticalOrders = await this.runtime.getOrders();
+        }
+        if (packId === 'retail') {
+          this._verticalCart = await this.runtime.getCart();
+          this._verticalInventory = await this.runtime.getInventory();
+        }
+        if (packId === 'education') this._verticalEnrollments = await this.runtime.getEnrollments();
+        if (packId === 'field') this._verticalJobs = await this.runtime.getJobs();
+        if (packId === 'healthcare') this._verticalConsents = await this.runtime.getConsents();
+        if (packId === 'real_estate' || packId === 'business') this._verticalLeads = await this.runtime.getCrmLeads();
+      } catch { /* vertical APIs optional until tenant provisioned */ }
     }
 
     renderWizard() {
@@ -405,9 +549,15 @@
 
     bind() {
       this.root.onclick = async (e) => {
-        const el = e.target.closest('[data-view],[data-action],[data-role],[data-wizard-service],[data-plan-id]');
+        const el = e.target.closest('[data-view],[data-action],[data-role],[data-wizard-service],[data-plan-id],[data-kitchen-advance],[data-dispatch-job]');
         if (!el) return;
-        if (el.dataset.view) { this.view = el.dataset.view; this.render(); this.bind(); return; }
+        if (el.dataset.view) {
+          this.view = el.dataset.view;
+          await this.loadVerticalData();
+          this.render();
+          this.bind();
+          return;
+        }
         if (el.dataset.role) { this.loginRole = el.dataset.role; this.render(); this.bind(); return; }
         if (el.dataset.action === 'logout') { this.runtime.logout(); this.view = 'dashboard'; this.render(); this.bind(); global.ZapporaProductionSiteBridge?.updateAuthUi?.(); return; }
         if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
@@ -439,7 +589,47 @@
           catch (err) { this.toast(err.message || 'Payment failed', 'error'); }
           return;
         }
-        if (el.dataset.action === 'wizard-pay') {
+        if (el.dataset.kitchenAdvance) {
+          try {
+            await this.runtime.updateKitchen(el.dataset.kitchenAdvance, 'preparing');
+            this.toast('Kitchen status updated', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (el.dataset.dispatchJob) {
+          try {
+            await this.runtime.dispatchJob(el.dataset.dispatchJob, { technicianId: 'tech-1' });
+            this.toast('Job dispatched', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (el.dataset.action === 'checkout-cart') {
+          try {
+            await this.runtime.checkoutCart('guest');
+            this.toast('Checkout complete', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (el.dataset.action === 'delete-account') {
+          if (!global.confirm('Delete your account and data? This cannot be undone.')) return;
+          try {
+            await this.runtime.deleteAccount();
+            this.runtime.logout();
+            this.toast('Account deleted', 'success');
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
           try {
             await this.runtime.createBooking({ serviceName: this.wizardDraft.serviceName, customer: this.wizardDraft.name, amount: this.wizardDraft.price, start: this.wizardDraft.date, status: 'confirmed' });
             this.toast('Booking confirmed!', 'success');
@@ -527,6 +717,99 @@
           e.preventDefault();
           this.runtime.setTheme(form.theme.value);
           this.toast('Preferences saved', 'success');
+          return;
+        }
+        if (form.dataset.form === 'new-order') {
+          e.preventDefault();
+          try {
+            await this.runtime.createOrder({
+              table: form.table.value,
+              items: [{ name: form.item.value, price: Number(form.price.value), qty: 1 }],
+            });
+            this.toast('Order created', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'add-cart') {
+          e.preventDefault();
+          try {
+            await this.runtime.addToCart({ name: form.name.value, sku: form.sku.value, price: Number(form.price.value), qty: 1 });
+            this.toast('Added to cart', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'upsert-inventory') {
+          e.preventDefault();
+          try {
+            await this.runtime.upsertInventory({ sku: form.sku.value, name: form.name.value, quantity: Number(form.quantity.value) });
+            this.toast('Inventory saved', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'new-enrollment') {
+          e.preventDefault();
+          try {
+            await this.runtime.createEnrollment({
+              studentName: form.studentName.value,
+              email: form.email.value,
+              courseId: form.courseId.value,
+            });
+            this.toast('Enrolled', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'new-job') {
+          e.preventDefault();
+          try {
+            await this.runtime.createJob({ serviceType: form.serviceType.value, address: form.address.value });
+            this.toast('Job created', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'record-consent') {
+          e.preventDefault();
+          try {
+            await this.runtime.recordConsent({
+              patientName: form.patientName.value,
+              consentGiven: form.consentGiven.checked,
+              purpose: 'treatment',
+            });
+            this.toast('Consent recorded', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'new-lead') {
+          e.preventDefault();
+          try {
+            await this.runtime.createCrmLead({
+              name: form.name.value,
+              email: form.email.value,
+              phone: form.phone.value,
+              source: 'dashboard',
+            });
+            this.toast('Lead added', 'success');
+            await this.loadVerticalData();
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
           return;
         }
         if (form.dataset.form === 'branding-settings') {

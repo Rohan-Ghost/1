@@ -243,13 +243,40 @@ def run_quality_gate(
         warnings.extend(feature_issues)
     warnings.extend(feature_warnings)
 
+    from sf2.vertical_quality_gate import validate_vertical_features
+
+    vert_issues, vert_warnings, vert_checks = validate_vertical_features(
+        api_url,
+        api_key,
+        ir=ir,
+        tenant_config=tenant_config,
+    )
+    if _strict_mode():
+        issues.extend(vert_issues)
+    else:
+        warnings.extend(vert_issues)
+    warnings.extend(vert_warnings)
+
     mobile_issues, mobile_warnings = validate_mobile_artifacts(artifacts)
-    issues.extend(mobile_issues)
+    if _strict_mode():
+        issues.extend(mobile_issues)
+        platforms = [str(p).lower() for p in (ir.get("platforms") or [])]
+        if "android" in platforms:
+            if not artifacts.get("expoSourceZipUrl") and not artifacts.get("androidApkUrl"):
+                issues.append("Android platform selected but no mobile artifacts (expo source or APK)")
+            elif not artifacts.get("androidApkUrl") and artifacts.get("androidBuildStatus") != "SUCCEEDED":
+                warnings.append("Installable APK not ready — Expo source available for download")
+    else:
+        warnings.extend(mobile_issues)
     warnings.extend(mobile_warnings)
 
     platforms = ir.get("platforms") or []
     if "android" in platforms and not artifacts.get("androidApkUrl") and not artifacts.get("expoSourceZipUrl"):
-        warnings.append("Android platform selected but no mobile artifacts")
+        msg = "Android platform selected but no mobile artifacts"
+        if _strict_mode():
+            issues.append(msg)
+        else:
+            warnings.append(msg)
 
     passed = len(issues) == 0
     return {
@@ -264,6 +291,7 @@ def run_quality_gate(
             "featuresWorking": len(feature_issues) == 0,
             "featureModules": feature_checks.get("modules", {}),
             "providers": feature_checks.get("providers", {}),
+            "verticalGate": vert_checks,
             "mobileArtifacts": len(mobile_issues) == 0,
         },
     }

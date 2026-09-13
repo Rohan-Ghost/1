@@ -86,4 +86,7 @@ def get_deployment(deployment_id: str) -> Optional[Dict[str, Any]]:
         "stages": item.get("stages", []),
         "domain": item.get("domain", {}),
         "artifacts": item.get("artifacts", {}),
+        "payload": item.get("payload", ""),
+        "preview": item.get("preview", {}),
+        "workspace": item.get("workspace", {}),
     }

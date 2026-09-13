@@ -126,6 +126,18 @@ def deploy_production_web(
 
     dest_key = f"live/{project_id}/index.html"
     try:
+        from services.legal_pages_service import publish_legal_pages
+
+        org = (project or {}).get("organization") or {}
+        vertical = (project or {}).get("businessCategory") or (project or {}).get("business_category") or ""
+        legal_urls = publish_legal_pages(
+            project_id=project_id,
+            app_name=app_name,
+            organization=org,
+            vertical=vertical,
+            category=vertical,
+        )
+        tenant_config = {**tenant_config, **legal_urls}
         _s3().put_object(
             Bucket=PREVIEW_BUCKET,
             Key=dest_key,

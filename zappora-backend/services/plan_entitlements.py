@@ -70,6 +70,8 @@ PLAN_API_MODULES: Dict[str, List[str]] = {
         "crm",
         "whatsapp",
         "maps",
+        "ai_assistant",
+        "role_management",
     ],
     "scale": [
         "core",

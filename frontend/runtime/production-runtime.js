@@ -524,6 +524,67 @@
         }),
       });
     },
+
+    async getOrders() {
+      const data = await request(readConfig(), '/orders', { method: 'GET' });
+      return data.orders || [];
+    },
+    async createOrder(payload) {
+      return request(readConfig(), '/orders', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    async updateKitchen(orderId, status) {
+      return request(readConfig(), `/kitchen/${orderId}`, { method: 'POST', body: JSON.stringify({ kitchenStatus: status }) });
+    },
+    async getCart() {
+      return request(readConfig(), '/cart', { method: 'GET' });
+    },
+    async addToCart(item) {
+      return request(readConfig(), '/cart', { method: 'POST', body: JSON.stringify(item) });
+    },
+    async checkoutCart(customerId) {
+      return request(readConfig(), '/cart/checkout', { method: 'POST', body: JSON.stringify({ customerId: customerId || 'guest' }) });
+    },
+    async getInventory() {
+      const data = await request(readConfig(), '/inventory', { method: 'GET' });
+      return data.inventory || [];
+    },
+    async upsertInventory(item) {
+      return request(readConfig(), '/inventory', { method: 'POST', body: JSON.stringify(item) });
+    },
+    async getEnrollments() {
+      const data = await request(readConfig(), '/enrollments', { method: 'GET' });
+      return data.enrollments || [];
+    },
+    async createEnrollment(payload) {
+      return request(readConfig(), '/enrollments', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    async getJobs() {
+      const data = await request(readConfig(), '/jobs', { method: 'GET' });
+      return data.jobs || [];
+    },
+    async createJob(payload) {
+      return request(readConfig(), '/jobs', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    async dispatchJob(jobId, payload) {
+      return request(readConfig(), `/jobs/dispatch/${jobId}`, { method: 'POST', body: JSON.stringify(payload || {}) });
+    },
+    async getConsents() {
+      const data = await request(readConfig(), '/consent', { method: 'GET' });
+      return data.consents || [];
+    },
+    async recordConsent(payload) {
+      return request(readConfig(), '/consent', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    async getCrmLeads() {
+      const data = await request(readConfig(), '/crm/leads', { method: 'GET' });
+      return data.leads || [];
+    },
+    async createCrmLead(payload) {
+      return request(readConfig(), '/crm/leads', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    async deleteAccount() {
+      return request(readConfig(), '/account/delete', { method: 'POST', body: JSON.stringify({ confirm: true }) });
+    },
   };
 
   ProductionRuntime._cache = null;

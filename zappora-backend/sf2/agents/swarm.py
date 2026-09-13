@@ -6,8 +6,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, extract_html
-from services.html_completeness import html_review_excerpt, validate_production_html
-from services.html_completeness import build_backend_security_summary
+from services.html_completeness import build_backend_security_summary, html_review_excerpt, validate_production_html
 from services.preview_proxy_service import fetch_clean_preview_html, fetch_preview_html
 from services.web_deploy_service import post_process_production_html
 from sf2.agents.base import run_agent
@@ -116,6 +115,32 @@ def run_supervisor_plan(
     return data
 
 
+def _live_url_for_project(project: Dict[str, Any]) -> str:
+    project_id = project.get("projectId") or project.get("project_id") or "app"
+    return f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+
+
+def _finalize_preview_html(
+    preview_html: str,
+    project: Dict[str, Any],
+    tenant_config: Optional[Dict[str, Any]],
+) -> str:
+    if not preview_html:
+        return preview_html
+    return post_process_production_html(
+        preview_html,
+        project=project,
+        tenant_config=tenant_config or project.get("tenant_config") or {},
+        live_url=_live_url_for_project(project),
+    )
+
+
+def _html_quality_score(html: str) -> int:
+    issues, _ = validate_production_html(html)
+    penalty = sum(30 if "Missing" in issue or "Duplicate" in issue else 15 for issue in issues)
+    return max(0, 100 - penalty)
+
+
 def run_frontend_agent(
     project: Dict[str, Any],
     *,
@@ -134,8 +159,13 @@ def run_frontend_agent(
         except Exception as exc:
             logger.warning("Preview fetch failed: %s", exc)
 
+    finalized_preview = _finalize_preview_html(preview_html, project, tenant_config)
     if not agents_enabled() or not bedrock_enabled():
-        return {"html": preview_html, "source": "preview_only", "enhanced": False}
+        return {
+            "html": finalized_preview or preview_html,
+            "source": "preview_finalized",
+            "enhanced": False,
+        }
 
     brief = supervisor_plan.get("frontendBrief") or project.get("prompt", "")
     design_md = kiro_spec.get("design", "")
@@ -149,17 +179,32 @@ def run_frontend_agent(
     )
     raw = result.get("raw", "")
     try:
-        html = extract_html(raw)
-        if "<html" not in html.lower():
+        candidate = extract_html(raw)
+        if "<html" not in candidate.lower():
             raise ValueError("Invalid HTML from frontend agent")
-        html = post_process_production_html(
-            html,
+        candidate = post_process_production_html(
+            candidate,
             project=project,
             tenant_config=tenant_config or {},
-            live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project.get('projectId') or project.get('project_id') or 'app'}/index.html",
+            live_url=_live_url_for_project(project),
         )
+        candidate_score = _html_quality_score(candidate)
+        preview_score = _html_quality_score(finalized_preview) if finalized_preview else 0
+        if finalized_preview and (candidate_score < preview_score or candidate_score < 70):
+            logger.info(
+                "Using finalized preview over agent HTML (scores preview=%s agent=%s)",
+                preview_score,
+                candidate_score,
+            )
+            return {
+                "html": finalized_preview,
+                "source": "preview_finalized",
+                "enhanced": False,
+                "agentRole": "frontend",
+                "warning": "Agent HTML failed quality gate; preview used",
+            }
         return {
-            "html": html,
+            "html": candidate,
             "source": result.get("source", "agent_frontend"),
             "enhanced": True,
             "agentRole": "frontend",
@@ -167,19 +212,8 @@ def run_frontend_agent(
         }
     except Exception as exc:
         logger.warning("Frontend agent degraded: %s", exc)
-        fallback_html = preview_html
-        if preview_html:
-            try:
-                fallback_html = post_process_production_html(
-                    preview_html,
-                    project=project,
-                    tenant_config=tenant_config or {},
-                    live_url=f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project.get('projectId') or project.get('project_id') or 'app'}/index.html",
-                )
-            except Exception as post_exc:
-                logger.warning("Preview fallback post-process failed: %s", post_exc)
         return {
-            "html": fallback_html,
+            "html": finalized_preview or preview_html,
             "source": "preview_fallback",
             "enhanced": False,
             "warning": str(exc),

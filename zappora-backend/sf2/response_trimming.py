@@ -88,14 +88,22 @@ def _omit_large_strings(node: Any, parent_key: str = "") -> Any:
         cleaned: Dict[str, Any] = {}
         for key, value in node.items():
             value = _omit_large_value(key, value)
-            if isinstance(value, str) and len(value) > _STRING_OMIT_THRESHOLD and not value.startswith("http"):
+            if (
+                isinstance(value, str)
+                and len(value) > _STRING_OMIT_THRESHOLD
+                and not value.startswith(("http", "s3://"))
+            ):
                 cleaned[key] = f"[omitted {len(value)} chars]"
                 continue
             cleaned[key] = _omit_large_strings(value, key)
         return cleaned
     if isinstance(node, list):
         return [_omit_large_strings(item, parent_key) for item in node]
-    if isinstance(node, str) and len(node) > _STRING_OMIT_THRESHOLD and not node.startswith("http"):
+    if (
+        isinstance(node, str)
+        and len(node) > _STRING_OMIT_THRESHOLD
+        and not node.startswith(("http", "s3://"))
+    ):
         return f"[omitted {len(node)} chars]"
     return node
 

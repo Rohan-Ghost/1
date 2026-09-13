@@ -33,6 +33,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     'Professional Services',
     'Retail',
     'Education',
+    'Field Services',
     'Real Estate',
   ];
   const DOMAIN_SELLERS = [
@@ -1160,7 +1161,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   function getArtifactDownloadUrl(deployment, field) {
     const artifacts = deployment?.artifacts || {};
     const direct = artifacts[field];
-    if (typeof direct === 'string' && direct.startsWith('https://')) {
+    if (typeof direct === 'string' && (direct.startsWith('https://') || direct.startsWith('http://'))) {
       return direct;
     }
     return '';
@@ -1217,18 +1218,6 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
       window.open(directUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    const fallbackMap = {
-      'android-apk': 'expoSourceZipUrl',
-      'android-aab': 'expoSourceZipUrl',
-      ios: 'iosSourceZipUrl',
-    };
-    const fallbackField = fallbackMap[artifactType];
-    const fallbackUrl = fallbackField ? getArtifactDownloadUrl(deployment, fallbackField) : '';
-    if (fallbackUrl) {
-      notify('Installable APK is still building. Downloading mobile source project instead.', 'info');
-      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
     if (!deploymentId) {
       notify('Deployment is not ready yet.', 'error');
       return;
@@ -1236,10 +1225,13 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     try {
       const result = await global.ZapporaDeployAPI.getArtifactDownloadUrl(deploymentId, artifactType);
       if (result.downloadUrl) {
+        if ((artifactType === 'android-apk' || artifactType === 'android-aab') && !androidReady) {
+          notify('Installable APK is still building. Downloading Expo mobile source project instead.', 'info');
+        }
         window.open(result.downloadUrl, '_blank', 'noopener,noreferrer');
         return;
       }
-      notify('Download is not available yet.', 'error');
+      notify(result.error || 'Download is not available yet.', 'error');
     } catch (error) {
       notify(error.message || 'Download failed.', 'error');
     }

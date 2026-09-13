@@ -78,11 +78,15 @@ def verify_payment(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("orderId and paymentId are required.")
 
     verified = razorpay_client.verify_checkout_signature(order_id, payment_id, signature or "")
-    if not verified and razorpay_client.is_test_mode() and str(order_id).startswith("order_test_"):
-        verified = True
-        payment_id = payment_id or f"pay_test_{secrets.token_hex(8)}"
-        signature = signature or f"test_sig_{secrets.token_hex(8)}"
-    if not verified and os.environ.get("SF2_SKIP_PAYMENT_VERIFY", "").lower() == "true":
+    production = os.environ.get("ZAPPORA_PRODUCTION_AUTH", "").lower() in ("1", "true", "yes") or os.environ.get(
+        "SF2_QUALITY_GATE_STRICT", ""
+    ).lower() in ("1", "true", "yes")
+    if not verified and razorpay_client.is_test_mode() and not production:
+        if str(order_id).startswith("order_test_"):
+            verified = True
+            payment_id = payment_id or f"pay_test_{secrets.token_hex(8)}"
+            signature = signature or f"test_sig_{secrets.token_hex(8)}"
+    if not verified and os.environ.get("SF2_SKIP_PAYMENT_VERIFY", "").lower() == "true" and not production:
         verified = True
     if not verified:
         raise ValueError("Payment signature verification failed.")
@@ -261,16 +265,28 @@ def register_push_device(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]
 
 
 def send_push(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    from tenant_runtime.integrations import push_service
+
     title = body.get("title") or "Notification"
     message = body.get("body") or body.get("message") or ""
+    devices = list_entities(tenant_id, "PUSH_DEVICE", limit=100)
+    tokens = [d.get("deviceToken") for d in devices if d.get("deviceToken")]
+    result = push_service.send_to_devices(title=title, message=message, device_tokens=tokens)
     push_id = f"push_{uuid.uuid4().hex[:10]}"
     put_entity(
         tenant_id,
         "PUSH",
-        {"pushId": push_id, "title": title, "body": message, "status": "queued", "target": body.get("target", "all")},
+        {
+            "pushId": push_id,
+            "title": title,
+            "body": message,
+            "status": result.get("status", "queued"),
+            "target": body.get("target", "all"),
+            "provider": result.get("provider", "sns"),
+        },
         entity_id=push_id,
     )
-    return {"pushId": push_id, "status": "queued", "queuedAt": _now_iso()}
+    return {"pushId": push_id, **result, "queuedAt": _now_iso()}
 
 
 def list_crm_leads(tenant_id: str) -> List[Dict[str, Any]]:
@@ -335,6 +351,18 @@ def get_branding(tenant_id: str) -> Dict[str, Any]:
 
 
 def update_branding(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    custom_domain = body.get("customDomain", "")
+    domain_result: Dict[str, Any] = {}
+    if custom_domain:
+        from services.domain_provisioner import provision_custom_domain
+
+        tenant_meta = list_entities(tenant_id, "TENANT_META", limit=1)
+        project_id = (tenant_meta[0].get("projectId") if tenant_meta else "") or ""
+        domain_result = provision_custom_domain(
+            tenant_id=tenant_id,
+            custom_domain=custom_domain,
+            project_id=project_id,
+        )
     item = put_entity(
         tenant_id,
         "BRANDING",
@@ -343,11 +371,15 @@ def update_branding(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "primaryColor": body.get("primaryColor", "#2563eb"),
             "secondaryColor": body.get("secondaryColor", "#1e40af"),
             "appName": body.get("appName", ""),
-            "customDomain": body.get("customDomain", ""),
+            "customDomain": custom_domain,
+            "domainProvisioning": domain_result,
         },
         entity_id="branding",
     )
-    return _public(item)
+    result = _public(item)
+    if domain_result:
+        result["domainProvisioning"] = domain_result
+    return result
 
 
 def list_api_keys(tenant_id: str) -> List[Dict[str, Any]]:
@@ -384,4 +416,65 @@ def provider_status() -> Dict[str, bool]:
         "email": email_service.is_configured(),
         "whatsapp": whatsapp_service.is_configured(),
         "maps": location_service.is_configured(),
+    }
+
+
+def delete_user_account(tenant_id: str, body: Dict[str, Any], headers: Dict[str, Any]) -> Dict[str, Any]:
+    """Google Play / App Store account deletion — anonymize user, disable Cognito, wipe PHI."""
+    if not body.get("confirm"):
+        raise ValueError("confirm=true is required to delete account.")
+    from tenant_runtime.repository import get_entity, put_entity
+    from tenant_runtime import vertical_modules
+
+    auth_hdr = headers.get("authorization") or headers.get("Authorization") or ""
+    email = body.get("email") or ""
+    users = list_entities(tenant_id, "USER", limit=200)
+    target = None
+    for u in users:
+        if email and (u.get("email") or "").lower() == email.lower():
+            target = u
+            break
+    if not target and auth_hdr.startswith("Bearer "):
+        token = auth_hdr[7:].strip()
+        if token.startswith("local_"):
+            session = get_entity(tenant_id, f"SESSION#{token}")
+            if session:
+                session_email = session.get("email") or ""
+                target = next((u for u in users if (u.get("email") or "").lower() == session_email.lower()), None)
+    if not target:
+        raise ValueError("Could not identify user for deletion. Provide email or authenticate.")
+    uid = target.get("entity_id") or target.get("id")
+    user_email = target.get("email") or email
+    put_entity(
+        tenant_id,
+        "USER",
+        {
+            **{k: v for k, v in target.items() if k not in ("entity_type", "entity_id", "tenant_id", "passwordHash")},
+            "active": False,
+            "email": f"deleted_{uid}@anonymized.local",
+            "name": "Deleted User",
+            "deletedAt": _now_iso(),
+        },
+        entity_id=uid,
+    )
+    phi_count = 0
+    if user_email:
+        phi_count = vertical_modules.anonymize_phi_for_user(tenant_id, user_email)
+    cognito_disabled = False
+    pool_id = os.environ.get("COGNITO_USER_POOL_ID", "")
+    if pool_id and user_email and auth_hdr.startswith("Bearer "):
+        try:
+            import boto3
+
+            client = boto3.client("cognito-idp")
+            client.admin_disable_user(UserPoolId=pool_id, Username=user_email)
+            cognito_disabled = True
+        except Exception as exc:
+            logger.warning("Cognito disable failed for %s: %s", user_email, exc)
+    return {
+        "status": "deleted",
+        "message": "Account deactivated and personal data anonymized.",
+        "deletedAt": _now_iso(),
+        "phiRecordsAnonymized": phi_count,
+        "cognitoDisabled": cognito_disabled,
     }

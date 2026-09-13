@@ -93,7 +93,7 @@ OUTPUT RULES (strict):
 - Required sections with stable ids: hero, services, pricing (#pricing), reviews (#reviews), FAQ (#faq), contact (#contact), legal footer (#legal).
 - Header buttons: data-zp-action="login", data-zp-action="dashboard", data-zp-action="book"
 - Pricing cards: each CTA button must have data-zp-plan-id="starter|pro|enterprise" and data-zp-action="plan-select"
-- Live dashboard widgets: use data-zp-bind="bookings.today", data-zp-bind="revenue.monthly", data-zp-bind-list="bookings"
+- Do NOT add admin dashboard widgets or fake KPI counters on the public marketing page.
 - Do NOT implement auth/booking JS — Zappora production runtime handles Layer 2.
 - Do NOT inject preview-runtime-loader.js or production API keys in HTML.
 - Do NOT use {{template}} placeholders — use data-zp-bind attributes instead.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Dict
 
@@ -9,9 +10,9 @@ from api.domains import validate_domain
 from api.payment_confirm import confirm_and_queue_deploy_from_checkout, payment_already_deployed
 from api.projects import create_deployment, create_workspace
 from router import parse_body, register, response
-from services.deployments_service import get_deployment, save_deployment
+from services.deployments_service import get_deployment, save_deployment, update_deployment
 from services.onboarding_service import save_onboarding
-from services.artifact_service import presign_s3_uri, resolve_public_artifacts
+from services.artifact_service import presign_s3_uri, resolve_public_artifacts, merge_deployment_artifacts
 from services.step_functions_service import describe_deployment, resolve_execution_arn
 
 
@@ -71,6 +72,47 @@ def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any])
     return deployment
 
 
+def _project_id_from_stored(stored: Dict[str, Any] | None) -> str:
+    if not stored:
+        return ""
+    payload_raw = stored.get("payload")
+    if isinstance(payload_raw, str):
+        try:
+            payload = json.loads(payload_raw)
+        except json.JSONDecodeError:
+            payload = {}
+    else:
+        payload = payload_raw or {}
+    return (
+        payload.get("project_id")
+        or payload.get("projectId")
+        or ((payload.get("workspace") or {}).get("primaryApp") or {}).get("appId")
+        or ""
+    )
+
+
+def _resolve_deployment_artifacts(stored: Dict[str, Any] | None, deployment: Dict[str, Any]) -> Dict[str, Any]:
+    stored = stored or {}
+    merged_artifacts = {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})}
+    preview_url = (
+        merged_artifacts.get("previewUrl")
+        or (stored.get("preview") or {}).get("previewUrl")
+        or ""
+    )
+    app_name = (
+        (stored.get("preview") or {}).get("appName")
+        or (stored.get("workspace") or {}).get("workspaceName")
+        or deployment.get("appName")
+        or "app"
+    )
+    project_id = _project_id_from_stored(stored) or deployment.get("projectId") or ""
+    return merge_deployment_artifacts(
+        {**merged_artifacts, "previewUrl": preview_url},
+        project_id=project_id,
+        app_name=app_name,
+    )
+
+
 def _handle_onboarding(event: Dict[str, Any], context) -> Dict[str, Any]:
     body = parse_body(event)
     result = create_workspace(body)
@@ -118,19 +160,18 @@ def _handle_deploy_status(event: Dict[str, Any], context) -> Dict[str, Any]:
             merged_domain["liveDomain"] = (
                 nested.get("liveDomain") or nested.get("customDomain") or nested.get("purchasedDomain") or ""
             )
-        merged_artifacts = {**(stored.get("artifacts") or {}), **(deployment.get("artifacts") or {})}
-        preview_url = (
-            merged_artifacts.get("previewUrl")
-            or (stored.get("preview") or {}).get("previewUrl")
-            or ""
-        )
-        app_name = (stored.get("preview") or {}).get("appName") or (stored.get("workspace") or {}).get("workspaceName") or "app"
         deployment = {
             **stored,
             **deployment,
             "domain": merged_domain,
-            "artifacts": resolve_public_artifacts({**merged_artifacts, "previewUrl": preview_url}, app_name=app_name),
+            "artifacts": _resolve_deployment_artifacts(stored, deployment),
         }
+        try:
+            update_deployment(route_param, {"artifacts": deployment["artifacts"], "status": deployment.get("status")})
+        except Exception:
+            pass
+    elif deployment.get("status") == "ready":
+        deployment["artifacts"] = _resolve_deployment_artifacts(None, deployment)
     return response(200, {"success": True, "deployment": deployment})
 
 
@@ -143,7 +184,7 @@ def _handle_deploy_artifact(event: Dict[str, Any], context) -> Dict[str, Any]:
     stored = get_deployment(deployment_id)
     execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(deployment_id)
     deployment = describe_deployment(execution_arn)
-    artifacts = deployment.get("artifacts") or {}
+    artifacts = _resolve_deployment_artifacts(stored, deployment)
 
     field_map = {
         "android-apk": "androidApkUrl",
@@ -161,7 +202,14 @@ def _handle_deploy_artifact(event: Dict[str, Any], context) -> Dict[str, Any]:
 
     download_url = artifacts.get(field, "")
     if download_url.startswith("s3://"):
-        app_name = (stored or {}).get("preview", {}).get("appName", "app")
+        payload_raw = (stored or {}).get("payload") or ""
+        app_name = "app"
+        if isinstance(payload_raw, str) and payload_raw:
+            try:
+                payload = json.loads(payload_raw)
+                app_name = payload.get("appName") or (payload.get("preview") or {}).get("appName") or app_name
+            except json.JSONDecodeError:
+                pass
         if field == "expoSourceZipUrl":
             filename = f"{app_name}-expo-source.zip"
             content_type = "application/zip"

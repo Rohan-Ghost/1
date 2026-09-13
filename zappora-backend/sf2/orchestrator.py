@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -253,6 +254,22 @@ def run_pipeline(
     compliance = segregation["compliance"]
     emit("ComplianceZoneRouter", compliance)
     context["compliance"] = compliance
+    try:
+        from compliance.domain_packs import assert_vertical_deployable
+
+        assert_vertical_deployable(compliance.get("vertical", "allowed"), compliance.get("zone", "A"))
+    except Exception as exc:
+        from compliance.domain_packs import ComplianceNotImplementedError, VerticalNotSupportedError
+
+        if isinstance(exc, (ComplianceNotImplementedError, VerticalNotSupportedError)):
+            return {
+                "success": False,
+                "status": "failed",
+                "error": exc.message,
+                "compliance": compliance,
+                "stages": stages,
+            }
+        raise
 
     plan = segregation["plan"]
     scale_profile = plan_architecture.get("scaleProfile") or plan.get("scaleProfile", "SP-100K")
@@ -286,7 +303,13 @@ def run_pipeline(
     })
     context["agentSwarm"] = agent_swarm
 
-    identity = generate_app_identity(project, plan)
+    identity = generate_app_identity(
+        project,
+        plan,
+        project_id=project.get("project_id") or project.get("projectId") or "",
+        cloudfront_domain=plan_architecture.get("hosting", {}).get("cloudFrontDomain")
+        or os.environ.get("PREVIEW_CLOUDFRONT_DOMAIN", "d1m9w6nt5ms7rk.cloudfront.net"),
+    )
     emit("GenerateUniqueAppIdentity", identity)
     context["identity"] = identity
 

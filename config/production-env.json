@@ -1,0 +1,30 @@
+{
+  "description": "Production environment variables for Zappora SF2 platform (account 386441242657, us-east-1)",
+  "alwaysSet": {
+    "SF2_QUALITY_GATE_STRICT": "true",
+    "ZAPPORA_PRODUCTION_AUTH": "true",
+    "SF2_COMPLIANCE_AUDIT": "true",
+    "RAZORPAY_MODE": "test",
+    "ROUTE53_HOSTED_ZONE_ID": "Z03371671AGZU0W8II65W",
+    "ZAPPORA_PLATFORM_DOMAIN": "zappora.co",
+    "ZAPPORA_COMPLIANCE_LOG_GROUP": "/zappora/compliance/audit"
+  },
+  "doNotSetUntilInfraReady": {
+    "SF2_HEALTHCARE_DISABLED": "Set to true only to temporarily block healthcare deploys",
+    "RAZORPAY_MODE_live": "Set RAZORPAY_MODE=live only with live rzp_live_* keys"
+  },
+  "unsupportedVerticals": ["finance", "government", "gaming", "legal"],
+  "optionalIntegrations": {
+    "SNS_PUSH_TOPIC_ARN": "Scale push notifications via SNS (created by setup-production-env.ps1)",
+    "WHATSAPP_ACCESS_TOKEN": "WhatsApp Cloud API — required for strict WhatsApp quality gate",
+    "WHATSAPP_PHONE_NUMBER_ID": "WhatsApp sender phone number ID",
+    "WHATSAPP_QUALITY_GATE_PHONE": "E.164 phone for strict gate live send proof (e.g. +918668545216)",
+    "SES_FROM_EMAIL": "Transactional email sender (verified in SES)",
+    "AMAZON_LOCATION_PLACE_INDEX": "Geocoding place index name"
+  },
+  "lambdaTargets": [
+    "Order-Creation-Lambda",
+    "zappora-deploy-api",
+    "sf2-hybrid-pipeline"
+  ]
+}

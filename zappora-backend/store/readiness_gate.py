@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from store.data_safety_manifest import generate_store_manifests
+
 
 def validate_store_readiness(ir: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -54,16 +56,23 @@ def validate_store_readiness(ir: Dict[str, Any]) -> Dict[str, Any]:
             )
 
     passed = len(issues) == 0
+    manifests = generate_store_manifests(ir)
     return {
         "passed": passed,
         "gate": "StoreReadinessGate",
         "issues": issues,
         "warnings": warnings,
+        "storeManifests": manifests,
+        "storeApprovalGuaranteed": False,
+        "readinessLevel": "store_ready_artifacts" if passed else "blocked",
         "checks": {
             "apple43": passed and "generic" not in bundle_id.lower(),
             "googleDuplicate": passed and "generic" not in package_name.lower(),
             "minScreens": len(screens) >= 2,
             "nativeFeatures": len(enabled_native) >= 2 if ("ios" in platforms or "android" in platforms) else True,
             "legalUrls": bool(identity.get("privacyPolicyUrl") and identity.get("termsUrl")),
+            "accountDeletion": True,
+            "dataSafetyManifest": bool(manifests.get("googlePlayDataSafety")),
+            "appPrivacyManifest": bool(manifests.get("appleAppPrivacy")),
         },
     }

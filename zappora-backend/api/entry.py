@@ -32,10 +32,12 @@ def generate_project(body: Dict[str, Any]) -> Dict[str, Any]:
         business_category,
     )
     if upgrade_required:
+        status = 402 if details.get("error") == "upgrade_required" else 403
         return {
             "success": False,
-            "upgradeRequired": True,
-            "httpStatus": 402,
+            "upgradeRequired": details.get("error") == "upgrade_required",
+            "verticalNotSupported": details.get("error") == "vertical_not_supported",
+            "httpStatus": status,
             **details,
         }
 

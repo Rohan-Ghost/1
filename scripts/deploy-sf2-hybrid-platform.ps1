@@ -129,7 +129,8 @@ if ($sf2Exists) {
     $sf2Vars["MOBILE_CODEBUILD_MIN_WAIT"] = "60"
     $sf2Vars["SF2_BEDROCK_ENABLED"] = "true"
     $sf2Vars["SF2_BEDROCK_AGENTS_ENABLED"] = "true"
-    $sf2Vars["SF2_QUALITY_GATE_STRICT"] = "false"
+    $sf2Vars["SF2_QUALITY_GATE_STRICT"] = "true"
+    $sf2Vars["ZAPPORA_PRODUCTION_AUTH"] = "true"
     $sf2EnvPath = Join-Path $env:TEMP "zappora-sf2-lambda-env-update.json"
     $sf2Payload = @{
         FunctionName = $Sf2Lambda

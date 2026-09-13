@@ -1,0 +1,44 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Order-Creation-Lambda Errors",
+        "metrics": [
+          ["AWS/Lambda", "Errors", "FunctionName", "Order-Creation-Lambda", {"stat": "Sum", "period": 300}]
+        ],
+        "view": "timeSeries",
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "SF2 Deploy Failures",
+        "metrics": [
+          ["AWS/States", "ExecutionsFailed", "StateMachineArn", "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment", {"stat": "Sum", "period": 300}]
+        ],
+        "view": "timeSeries",
+        "region": "us-east-1"
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 6,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "markdown": "# Zappora SLO Dashboard\n- Target: 99.9% tenant API availability, p95 health < 800ms\n- Load test: k6 run scripts/load-test-k6.js -e TENANT_ID=<id>\n- Do not publish SLA until 30 days green\n- See docs/ZAPPORA_SLA_FRAMEWORK.md"
+      }
+    }
+  ]
+}

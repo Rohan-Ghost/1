@@ -49,11 +49,13 @@ class TestComplianceRouting(unittest.TestCase):
         self.assertEqual(compliance["zone"], "A")
         self.assertIn("SOC2", compliance["packs"])
 
-    def test_finance_on_scale_zone_b(self):
-        compliance = route_compliance("Crypto trading platform", "B", "finance")
-        self.assertEqual(compliance["zone"], "B")
+    def test_finance_not_supported(self):
+        from compliance.domain_packs import VerticalNotSupportedError, assert_vertical_supported
 
-    def test_government_on_launch_requires_upgrade(self):
+        with self.assertRaises(VerticalNotSupportedError):
+            assert_vertical_supported("finance")
+
+    def test_government_not_supported(self):
         upgrade, details = check_plan_upgrade_required(
             "Government portal for citizens",
             "launch",
@@ -61,8 +63,17 @@ class TestComplianceRouting(unittest.TestCase):
             "government",
         )
         self.assertTrue(upgrade)
-        self.assertEqual(details["requiredZone"], "C")
-        self.assertEqual(details["suggestedPlan"], "enterprise")
+        self.assertEqual(details.get("error"), "vertical_not_supported")
+
+    def test_healthcare_requires_scale_on_launch(self):
+        upgrade, details = check_plan_upgrade_required(
+            "Clinic appointment booking",
+            "launch",
+            "A",
+            "Healthcare",
+        )
+        self.assertTrue(upgrade)
+        self.assertEqual(details.get("requiredZone"), "B")
 
 
 class TestAppIdentity(unittest.TestCase):
@@ -133,22 +144,21 @@ class TestFullPipeline(unittest.TestCase):
             or result["artifacts"].get("expoSourceZipUrl")
         )
 
-    def test_finance_scale_zone_b_dedicated_signing(self):
+    def test_finance_pipeline_blocked(self):
         payload = {
             "paymentVerified": True,
             "source": "test",
             "planId": "scale",
             "platforms": ["web", "android"],
-            "features": ["auth", "payments", "analytics", "booking"],
+            "features": ["auth", "payments"],
             "prompt": "Stock trading dashboard",
             "appName": "TradeHub",
             "project_id": "proj_fin001",
             "user_id": "user_fin001",
         }
         result = run_pipeline(payload)
-        self.assertTrue(result["success"])
-        self.assertEqual(result["compliance"]["zone"], "B")
-        self.assertEqual(result["ir"]["identity"]["signingProfile"], "dedicated")
+        self.assertFalse(result["success"])
+        self.assertIn("not supported", result.get("error", "").lower())
 
     def test_payment_gate_blocks_unpaid(self):
         from sf2.handler import handler

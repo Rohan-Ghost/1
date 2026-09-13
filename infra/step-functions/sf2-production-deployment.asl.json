@@ -116,23 +116,14 @@
       "End": true
     },
     "PipelineFailed": {
-      "Type": "Pass",
-      "Parameters": {
-        "success": false,
-        "status": "failed",
-        "error.$": "$.pipeline.result.error"
-      },
-      "End": true
+      "Type": "Fail",
+      "Error": "PipelineFailed",
+      "Cause": "SF2 hybrid pipeline returned success=false. Check sf2-hybrid-pipeline CloudWatch logs."
     },
     "PipelineInvokeFailed": {
-      "Type": "Pass",
-      "Parameters": {
-        "success": false,
-        "status": "failed",
-        "error.$": "$.invokeError.Cause",
-        "errorType.$": "$.invokeError.Error"
-      },
-      "End": true
+      "Type": "Fail",
+      "ErrorPath": "$.invokeError.Error",
+      "CausePath": "$.invokeError.Cause"
     }
   }
 }

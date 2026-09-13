@@ -38,5 +38,28 @@ Write-Host "Updating Lambda $LambdaFunctionName ..."
 aws lambda update-function-code --function-name $LambdaFunctionName --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile
 aws lambda wait function-updated --function-name $LambdaFunctionName --region $Region --profile $Profile
 
+$SplitLambdas = @("zappora-deploy-api", "sf2-hybrid-pipeline")
+foreach ($splitName in $SplitLambdas) {
+    Write-Host "Updating split Lambda $splitName ..."
+    aws lambda update-function-code --function-name $splitName --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile | Out-Null
+    aws lambda wait function-updated --function-name $splitName --region $Region --profile $Profile
+}
+
+Write-Host "Setting production auth env on platform Lambdas ..."
+$ProdEnvKeys = @{
+    "ZAPPORA_PRODUCTION_AUTH" = "true"
+    "SF2_QUALITY_GATE_STRICT" = "true"
+}
+foreach ($fnName in @($LambdaFunctionName, "zappora-deploy-api", "sf2-hybrid-pipeline")) {
+    $raw = aws lambda get-function-configuration --function-name $fnName --region $Region --profile $Profile --query "Environment.Variables" --output json | ConvertFrom-Json
+    $vars = @{}
+    $raw.PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
+    foreach ($key in $ProdEnvKeys.Keys) { $vars[$key] = $ProdEnvKeys[$key] }
+    $envFile = Join-Path $env:TEMP "zappora-lambda-env-$fnName.json"
+    @{ Variables = $vars } | ConvertTo-Json -Compress | Set-Content -Encoding ascii $envFile
+    aws lambda update-function-configuration --function-name $fnName --region $Region --profile $Profile --environment "file://$($envFile.Replace('\','/'))" | Out-Null
+    aws lambda wait function-updated --function-name $fnName --region $Region --profile $Profile
+}
+
 Write-Host "Done. API base: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"
 Write-Host "Webhook: https://umb7hbo965.execute-api.us-east-1.amazonaws.com/webhooks/razorpay"

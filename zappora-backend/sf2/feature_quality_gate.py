@@ -109,7 +109,11 @@ def validate_payments_feature(
     if body.get("mode") != "test" and razorpay_client.is_test_mode():
         warnings.append("Expected payments mode=test in dev environment")
     if body.get("mock"):
-        warnings.append("Payments returned mock order — configure RAZORPAY_KEY_SECRET on Lambda for real test orders")
+        msg = "Payments returned mock order — configure RAZORPAY_KEY_SECRET for real orders"
+        if _strict_mode():
+            issues.append(msg)
+        else:
+            warnings.append(msg)
 
     bad_status, bad_body = _post_json(
         f"{base}/payments/verify",
@@ -155,7 +159,22 @@ def validate_whatsapp_feature(api_url: str, api_key: str, *, tenant: Dict[str, A
             "WhatsApp feature enabled but WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID not configured"
         )
         return issues, warnings
-    warnings.append("WhatsApp provider configured — live send skipped in quality gate (use sandbox number in CI)")
+    if _strict_mode():
+        test_phone = os.environ.get("WHATSAPP_QUALITY_GATE_PHONE", "")
+        if test_phone:
+            status, body = _post_json(
+                f"{api_url.rstrip('/')}/whatsapp",
+                {"to": test_phone, "message": "Zappora SF2 quality gate smoke test"},
+                headers={"X-Tenant-Api-Key": api_key} if api_key else {},
+            )
+            if status not in (200, 202):
+                issues.append(f"WhatsApp send failed: HTTP {status} — {body.get('error', body)}")
+            elif body.get("status") not in ("sent", "queued", "accepted"):
+                issues.append(f"WhatsApp returned unexpected status: {body.get('status')}")
+        else:
+            warnings.append("WhatsApp configured — set WHATSAPP_QUALITY_GATE_PHONE for live send proof in strict mode")
+    else:
+        warnings.append("WhatsApp provider configured — live send skipped (non-strict mode)")
     return issues, warnings
 
 
@@ -240,6 +259,47 @@ def validate_push_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any])
     )
     if status not in (200, 201):
         issues.append(f"Push device register failed: HTTP {status} — {body.get('error', body)}")
+        return issues, warnings
+    send_status, send_body = _post_json(
+        f"{api_url.rstrip('/')}/push/send",
+        {"title": "Quality Gate", "body": "Push smoke test", "target": "registered"},
+        headers=headers,
+    )
+    if send_status not in (200, 202):
+        issues.append(f"Push send failed: HTTP {send_status}")
+    elif _strict_mode() and send_body.get("status") not in ("sent", "queued"):
+        if send_body.get("status") == "failed":
+            issues.append("Push send failed in strict mode")
+        elif send_body.get("status") == "skipped":
+            warnings.append("Push send skipped — configure SNS_PUSH_TOPIC_ARN for Scale push")
+    return issues, warnings
+
+
+def validate_ai_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "ai_assistant"):
+        return issues, warnings
+    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    status, body = _post_json(
+        f"{api_url.rstrip('/')}/ai",
+        {"message": "What services do you offer?"},
+        headers=headers,
+    )
+    if status != 200 or not body.get("answer"):
+        issues.append(f"AI assistant failed: HTTP {status}")
+    return issues, warnings
+
+
+def validate_roles_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not _module_enabled(tenant, "role_management"):
+        return issues, warnings
+    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    status, body = _get_json(f"{api_url.rstrip('/')}/roles", headers=headers)
+    if status != 200 or not isinstance(body.get("team"), list):
+        issues.append(f"Role management list failed: HTTP {status}")
     return issues, warnings
 
 
@@ -296,6 +356,8 @@ def validate_tenant_features(
         ("booking", validate_booking_feature),
         ("inventory", validate_inventory_feature),
         ("push", validate_push_feature),
+        ("ai_assistant", validate_ai_feature),
+        ("role_management", validate_roles_feature),
     ]
     for name, validator in validators:
         if name not in features and not _module_enabled(tenant, name):

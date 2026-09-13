@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Union
 import boto3
 from botocore.exceptions import ClientError
 
-from services.artifact_service import resolve_public_artifacts
+from services.artifact_service import resolve_public_artifacts, merge_deployment_artifacts
 from services.aws_resources import state_machine_arn
 
 
@@ -224,6 +224,15 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     execution_input = _parse_output(response.get("input") or "")
     deployment_id = execution_arn.rsplit(":", 1)[-1]
 
+    if status in ("FAILED", "TIMED_OUT", "ABORTED") and not output.get("success"):
+        failure_error = response.get("cause") or response.get("error") or output.get("error") or "Production deployment failed."
+        output = {
+            **output,
+            "success": False,
+            "status": "failed",
+            "error": failure_error,
+        }
+
     # Use SF2 hybrid stages when output contains pipeline stages
     stage_fn = _sf2_stages if output.get("stages") or output.get("ir") else _default_stages
 
@@ -239,9 +248,20 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
     raw_artifacts = output.get("artifacts") if isinstance(output.get("artifacts"), dict) else {}
     live_url = output.get("liveUrl") or output.get("websiteUrl") or output.get("url") or ""
     app_name = ""
+    project_id = ""
     if isinstance(output.get("ir"), dict):
         app_name = output["ir"].get("appName", "")
-    resolved_artifacts = resolve_public_artifacts(raw_artifacts, app_name=app_name)
+        project_id = output["ir"].get("projectId", "")
+    if not project_id:
+        project_id = (
+            execution_input.get("project_id")
+            or execution_input.get("projectId")
+            or ((execution_input.get("workspace") or {}).get("primaryApp") or {}).get("appId")
+            or ""
+        )
+    if not app_name:
+        app_name = execution_input.get("appName") or (execution_input.get("preview") or {}).get("appName") or ""
+    resolved_artifacts = merge_deployment_artifacts(raw_artifacts, project_id=project_id, app_name=app_name or "app")
     preview_from_input = (
         (execution_input.get("preview") or {}).get("previewUrl")
         or ((execution_input.get("workspace") or {}).get("primaryApp") or {}).get("previewUrl")
@@ -285,6 +305,8 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "stages": stage_fn(status),
         "domain": domain,
         "artifacts": artifacts,
+        "projectId": project_id,
+        "appName": app_name,
         "startedAt": _isoformat(response.get("startDate")),
         "completedAt": _isoformat(response.get("stopDate")),
     }

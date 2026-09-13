@@ -47,6 +47,10 @@ def _branding_context(project: Dict[str, Any], tenant_config: Dict[str, Any]) ->
         "brandColor": tenant_config.get("brandColor") or project.get("color") or "#7c3aed",
         "category": biz.get("businessCategory") or tenant_config.get("vertical") or "Business",
         "country": (project.get("workspace") or {}).get("country") or biz.get("country") or "India",
+        "privacyPolicyUrl": tenant_config.get("privacyPolicyUrl") or "",
+        "termsUrl": tenant_config.get("termsUrl") or "",
+        "refundPolicyUrl": tenant_config.get("refundPolicyUrl") or "",
+        "projectId": project.get("project_id") or project.get("projectId") or tenant_config.get("projectId") or "",
     }
 
 
@@ -224,6 +228,70 @@ def _section_exists(html: str, section_id: str) -> bool:
     return bool(re.search(rf'id=["\']{re.escape(section_id)}["\']', html, re.IGNORECASE))
 
 
+def _infer_theme_classes(html: str, branding: Dict[str, Any]) -> Dict[str, str]:
+    """Match appended section styling to the page Tailwind palette."""
+    lower = (html or "").lower()
+    if "sage-" in lower or "midnight-" in lower or "cream-" in lower:
+        return {
+            "section_bg": "bg-midnight-950",
+            "card_border": "border-sage-700/30",
+            "heading": "font-serif text-3xl text-cream-100",
+            "body": "text-sage-200",
+            "accent": "text-cream-300",
+            "cta": "bg-sage-500 text-midnight-950",
+            "footer_bg": "bg-midnight-950 border-sage-800/40",
+            "footer_text": "text-sage-300",
+        }
+    brand = branding.get("brandColor") or "#7c3aed"
+    return {
+        "section_bg": "bg-gray-950",
+        "card_border": "border-gray-800/50",
+        "heading": "font-serif text-3xl text-white",
+        "body": "text-gray-200",
+        "accent": "text-violet-300",
+        "cta": f"bg-[{brand}] text-white",
+        "footer_bg": "bg-gray-950 border-gray-900",
+        "footer_text": "text-gray-400",
+    }
+
+
+def _strip_dashboard_widgets(page_html: str) -> str:
+    """Remove preview/admin dashboard blocks from public marketing pages."""
+    if not page_html:
+        return page_html
+    page_html = re.sub(
+        r"<!--\s*[-─]*\s*LIVE DASHBOARD WIDGETS\s*[-─]*\s*-->[\s\S]*?"
+        r"(?=<!--|\<section|<footer|</body>)",
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
+    page_html = re.sub(
+        r'<section\b[^>]*>[\s\S]*?data-zp-bind=["\']dashboard[^"\']*["\'][\s\S]*?</section>',
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
+    return page_html
+
+
+def _repair_truncated_tail(page_html: str) -> str:
+    """Drop incomplete Bedrock tails (e.g. pricing grid cut mid-card) before closing tags."""
+    if not page_html or "</html>" in page_html.lower():
+        return page_html
+    # Remove dangling partial tags at EOF
+    page_html = re.sub(r"<(?:div|section|article|button|a|span)[^>]*$", "", page_html, flags=re.IGNORECASE)
+    page_html = re.sub(r'\sclass="[^"]*$', "", page_html)
+    page_html = re.sub(r"<!--[^>]*$", "", page_html)
+    # If pricing section never closed, truncate back to its opening tag
+    pricing = re.search(r'<section[^>]*\bid=["\']pricing["\'][^>]*>', page_html, re.IGNORECASE)
+    if pricing:
+        tail = page_html[pricing.start() :]
+        if "</section>" not in tail.lower():
+            page_html = page_html[: pricing.start()]
+    return page_html
+
+
 def _dedupe_section_ids(page_html: str) -> str:
     """Keep one canonical block per required section id (Bedrock may duplicate #contact)."""
     for section_id in ("contact", "faq", "reviews", "legal"):
@@ -266,62 +334,68 @@ def _append_sections(html: str, branding: Dict[str, Any]) -> str:
     email = escape(branding.get("email") or "hello@business.in")
     wa = branding.get("whatsapp") or ""
     wa_link = f"https://wa.me/91{wa}" if wa else "#contact"
+    theme = _infer_theme_classes(html, branding)
     chunks: List[str] = []
 
     if not _section_exists(html, "reviews"):
         chunks.append(
-            f"""<section id="reviews" class="py-20 px-4 bg-brand-950"><div class="max-w-6xl mx-auto">
-            <h2 class="font-display text-3xl text-white mb-8">What clients say</h2>
+            f"""<section id="reviews" class="py-20 px-4 {theme['section_bg']}"><div class="max-w-6xl mx-auto">
+            <h2 class="{theme['heading']} mb-8">What clients say</h2>
             <div class="grid md:grid-cols-3 gap-6">
-              <article class="rounded-2xl border border-brand-800/50 p-6"><p class="text-brand-100">"Excellent service and friendly staff. Booking was seamless."</p><p class="mt-4 text-gold-400 font-semibold">★★★★★ — Verified client</p></article>
-              <article class="rounded-2xl border border-brand-800/50 p-6"><p class="text-brand-100">"Best salon experience in {escape(branding.get('city', 'the city'))}. Highly recommend {app}."</p><p class="mt-4 text-gold-400 font-semibold">★★★★★ — Verified client</p></article>
-              <article class="rounded-2xl border border-brand-800/50 p-6"><p class="text-brand-100">"Professional team, hygienic setup, and great results every visit."</p><p class="mt-4 text-gold-400 font-semibold">★★★★★ — Verified client</p></article>
+              <article class="rounded-2xl border {theme['card_border']} p-6"><p class="{theme['body']}">"Excellent service and friendly staff. Booking was seamless."</p><p class="mt-4 {theme['accent']} font-semibold">★★★★★ — Verified client</p></article>
+              <article class="rounded-2xl border {theme['card_border']} p-6"><p class="{theme['body']}">"Best salon experience in {escape(branding.get('city', 'the city'))}. Highly recommend {app}."</p><p class="mt-4 {theme['accent']} font-semibold">★★★★★ — Verified client</p></article>
+              <article class="rounded-2xl border {theme['card_border']} p-6"><p class="{theme['body']}">"Professional team, hygienic setup, and great results every visit."</p><p class="mt-4 {theme['accent']} font-semibold">★★★★★ — Verified client</p></article>
             </div></div></section>"""
         )
 
     if not _section_exists(html, "faq"):
         chunks.append(
-            f"""<section id="faq" class="py-20 px-4 pattern-dots"><div class="max-w-3xl mx-auto">
-            <h2 class="font-display text-3xl text-white mb-8">FAQ</h2>
-            <details class="mb-4 rounded-xl border border-brand-800/50 p-4"><summary class="font-semibold text-white cursor-pointer">How do I book an appointment?</summary><p class="mt-2 text-brand-200">Click Book Appointment, choose your service and preferred time, and pay a small deposit to confirm.</p></details>
-            <details class="mb-4 rounded-xl border border-brand-800/50 p-4"><summary class="font-semibold text-white cursor-pointer">Do you offer memberships?</summary><p class="mt-2 text-brand-200">Yes — choose a membership plan on our pricing section. Payments are processed securely via Razorpay.</p></details>
-            <details class="mb-4 rounded-xl border border-brand-800/50 p-4"><summary class="font-semibold text-white cursor-pointer">What is your cancellation policy?</summary><p class="mt-2 text-brand-200">Cancel or reschedule up to 4 hours before your slot with no charge.</p></details>
+            f"""<section id="faq" class="py-20 px-4 {theme['section_bg']}"><div class="max-w-3xl mx-auto">
+            <h2 class="{theme['heading']} mb-8">FAQ</h2>
+            <details class="mb-4 rounded-xl border {theme['card_border']} p-4"><summary class="font-semibold text-white cursor-pointer">How do I book an appointment?</summary><p class="mt-2 {theme['body']}">Click Book Appointment, choose your service and preferred time, and pay a small deposit to confirm.</p></details>
+            <details class="mb-4 rounded-xl border {theme['card_border']} p-4"><summary class="font-semibold text-white cursor-pointer">Do you offer memberships?</summary><p class="mt-2 {theme['body']}">Yes — choose a membership plan on our pricing section. Payments are processed securely via Razorpay.</p></details>
+            <details class="mb-4 rounded-xl border {theme['card_border']} p-4"><summary class="font-semibold text-white cursor-pointer">What is your cancellation policy?</summary><p class="mt-2 {theme['body']}">Cancel or reschedule up to 4 hours before your slot with no charge.</p></details>
             </div></section>"""
         )
 
     if not _section_exists(html, "contact"):
         tel_href = re.sub(r"[^\d+]", "", phone_raw) if phone_raw else ""
         phone_line = (
-            f'<p class="text-brand-100 mb-2" data-zp-contact-phone>'
-            f'<a href="tel:{tel_href}" class="text-gold-400 hover:underline">{phone}</a></p>'
+            f'<p class="{theme["body"]} mb-2" data-zp-contact-phone>'
+            f'<a href="tel:{tel_href}" class="{theme["accent"]} hover:underline">{phone}</a></p>'
             if phone
-            else '<p class="text-brand-100 mb-2">Book online or message us on WhatsApp for assistance.</p>'
+            else f'<p class="{theme["body"]} mb-2">Book online or message us on WhatsApp for assistance.</p>'
         )
         chunks.append(
-            f"""<section id="contact" class="py-20 px-4 gradient-brand"><div class="max-w-4xl mx-auto text-center">
-            <h2 class="font-display text-3xl text-white mb-4">Visit {app}</h2>
-            <p class="text-brand-100 mb-6">{address}</p>
+            f"""<section id="contact" class="py-20 px-4 {theme['section_bg']}"><div class="max-w-4xl mx-auto text-center">
+            <h2 class="{theme['heading']} mb-4">Visit {app}</h2>
+            <p class="{theme['body']} mb-6">{address}</p>
             {phone_line}
-            <p class="text-brand-100 mb-8"><a href="mailto:{email}" class="text-gold-400 hover:underline">{email}</a></p>
+            <p class="{theme['body']} mb-8"><a href="mailto:{email}" class="{theme['accent']} hover:underline">{email}</a></p>
             <a href="{wa_link}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-6 py-3 rounded-xl bg-green-600 text-white font-semibold mr-3">WhatsApp us</a>
-            <button type="button" data-zp-action="book" class="inline-flex items-center px-6 py-3 rounded-xl bg-gold-400 text-brand-950 font-semibold">Book now</button>
+            <button type="button" data-zp-action="book" class="inline-flex items-center px-6 py-3 rounded-xl {theme['cta']} font-semibold">Book now</button>
             </div></section>"""
         )
 
     if not _section_exists(html, "legal"):
+        privacy_href = branding.get("privacyPolicyUrl") or "#legal-privacy"
+        terms_href = branding.get("termsUrl") or "#legal-terms"
+        refund_href = branding.get("refundPolicyUrl") or "#legal-refund"
+        ext = " target=\"_blank\" rel=\"noopener noreferrer\"" if branding.get("privacyPolicyUrl") else ""
         chunks.append(
-            f"""<footer id="legal" class="py-12 px-4 bg-brand-950 border-t border-brand-900">
-            <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between gap-6 text-sm text-brand-300">
-              <div><strong class="text-white">{app}</strong><p class="mt-2">© {branding.get('year', '2026')} {app}. All rights reserved.</p></div>
-              <div class="flex gap-6">
-                <a href="#legal-privacy" class="hover:text-white">Privacy Policy</a>
-                <a href="#legal-terms" class="hover:text-white">Terms of Service</a>
-                <a href="#legal-refund" class="hover:text-white">Refund Policy</a>
+            f"""<footer id="legal" class="py-12 px-4 {theme['footer_bg']} border-t">
+            <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between gap-6 text-sm {theme['footer_text']}">
+              <div><strong class="text-white">{app}</strong><p class="mt-2">© {branding.get('year', '2026')} {app}. All rights reserved.</p>
+              <p class="mt-2 text-xs">By using this site you agree to our Terms &amp; Conditions.</p></div>
+              <div class="flex flex-wrap gap-6">
+                <a href="{privacy_href}" class="hover:text-white"{ext}>Privacy Policy</a>
+                <a href="{terms_href}" class="hover:text-white"{ext}>Terms &amp; Conditions</a>
+                <a href="{refund_href}" class="hover:text-white"{ext}>Refund Policy</a>
               </div>
             </div>
-            <div id="legal-privacy" class="max-w-6xl mx-auto mt-8 text-xs text-brand-400"><p><strong>Privacy:</strong> We collect booking and contact details to deliver services. Data is stored securely and not sold to third parties.</p></div>
-            <div id="legal-terms" class="max-w-6xl mx-auto mt-4 text-xs text-brand-400"><p><strong>Terms:</strong> Appointments are subject to availability. Membership benefits apply per plan terms.</p></div>
-            <div id="legal-refund" class="max-w-6xl mx-auto mt-4 text-xs text-brand-400"><p><strong>Refunds:</strong> Deposits are refundable per cancellation policy above.</p></div>
+            <div id="legal-privacy" class="max-w-6xl mx-auto mt-8 text-xs {theme['footer_text']}"><p><strong>Privacy:</strong> We collect booking and contact details to deliver services. Data is stored securely (AWS, encrypted) and not sold to third parties. See full policy above.</p></div>
+            <div id="legal-terms" class="max-w-6xl mx-auto mt-4 text-xs {theme['footer_text']}"><p><strong>Terms:</strong> Services are subject to availability. By booking or ordering you accept our Terms &amp; Conditions and cancellation policy.</p></div>
+            <div id="legal-refund" class="max-w-6xl mx-auto mt-4 text-xs {theme['footer_text']}"><p><strong>Refunds:</strong> Cancellations and refunds follow the policy disclosed at checkout.</p></div>
             </footer>"""
         )
 
@@ -477,8 +551,10 @@ def finalize_production_html(
     """Apply all MNC production HTML fixes before runtime injection."""
     branding = _branding_context(project, tenant_config)
     html = sanitize_production_html(page_html)
+    html = _strip_dashboard_widgets(html)
     html = apply_business_branding(html, branding)
     html = _repair_contact_links(html, branding.get("phone") or "")
+    html = _repair_truncated_tail(html)
     html = close_open_html(html)
     html = _append_sections(html, branding)
     html = _dedupe_section_ids(html)
