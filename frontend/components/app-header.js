@@ -3,11 +3,6 @@ import { dashboardHref, getAccountLinks, getDeployHref, getHomeHref } from './da
 import { attachAccountMenu, buildAccountIdentity, buildMobileAccountSection } from './header-menu.js';
 import { getPlatformAdminNavLink } from './platform-admin.js';
 
-function resolveLogoutTarget() {
-  const home = getHomeHref();
-  return home === '/' ? '/' : home;
-}
-
 function applyHeaderPaths(host) {
   const brand = host.querySelector('.zappora-header__brand');
   if (brand) brand.setAttribute('href', getHomeHref());
@@ -77,10 +72,7 @@ function renderAuth(host) {
       area.append(action('Log in', () => startCognitoAuth()), action('Sign up', () => startCognitoAuth('signup'), true));
       return;
     }
-    area.append(buildMobileAccountSection(state.user, action('Log out', () => {
-      logout();
-      window.location.assign(resolveLogoutTarget());
-    }), links));
+    area.append(buildMobileAccountSection(state.user, action('Log out', () => logout()), links));
   });
 }
 
@@ -122,10 +114,7 @@ function account(user, links) {
     if (item.highlight) link.className = 'zappora-header__menu-link--admin';
     menu.append(link);
   });
-  menu.append(action('Log out', () => {
-    logout();
-    window.location.assign(resolveLogoutTarget());
-  }));
+  menu.append(action('Log out', () => logout()));
   attachAccountMenu(trigger, menu);
   wrap.append(trigger);
   return wrap;

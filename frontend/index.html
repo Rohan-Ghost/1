@@ -681,10 +681,7 @@ function setLoggedOutUI() {
 }
 
 async function logout() {
-    await window.AuthService?.logout?.();
-    updateUIForAuthState();
-    document.getElementById('userMenu').classList.add('hidden');
-    showAuthToast('Logged out successfully.');
+    window.AuthService?.logout?.();
 }
 document.addEventListener('DOMContentLoaded', () => {
     const colorInput  = document.getElementById('zp-color');

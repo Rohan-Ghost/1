@@ -43,5 +43,14 @@ export const TokenManager = Object.freeze({
   },
   refresh,
   schedule,
-  logout(redirect = true) { clearTimeout(refreshTimer); refreshInFlight = null; StorageService.clearTokens(); if (redirect) { const url = new URL(`${CognitoConfig.domain}/logout`); url.search = new URLSearchParams({ client_id: CognitoConfig.clientId, logout_uri: CognitoConfig.logoutUri }); window.location.assign(url); } },
+  logout(redirect = true) {
+    clearTimeout(refreshTimer);
+    refreshInFlight = null;
+    StorageService.clearTokens();
+    if (!redirect) return;
+    const logoutUri = String(CognitoConfig.logoutUri || `${window.location.origin}/home`).replace(/\/+$/, '') || `${window.location.origin}/home`;
+    const url = new URL(`${CognitoConfig.domain}/logout`);
+    url.search = new URLSearchParams({ client_id: CognitoConfig.clientId, logout_uri: logoutUri });
+    window.location.assign(url);
+  },
 });

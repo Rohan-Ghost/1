@@ -4,7 +4,7 @@ export const CognitoConfig = Object.freeze({
   userPoolId: 'us-east-1_QV5rdAsN8',
   region: 'us-east-1',
   redirectUri: `${window.location.origin}/auth/callback.html`,
-  logoutUri: `${window.location.origin}/`,
+  logoutUri: `${window.location.origin}/home`,
   scopes: ['openid', 'email', 'profile'],
   responseType: 'code',
   identityProvider: 'Google',
