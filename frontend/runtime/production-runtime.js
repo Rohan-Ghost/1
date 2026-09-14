@@ -536,13 +536,26 @@
       return request(readConfig(), `/kitchen/${orderId}`, { method: 'POST', body: JSON.stringify({ kitchenStatus: status }) });
     },
     async getCart() {
-      return request(readConfig(), '/cart', { method: 'GET' });
+      const session = getSession();
+      const customerId = session.user?.email || session.user?.id || 'guest';
+      const data = await request(readConfig(), `/cart?customerId=${encodeURIComponent(customerId)}`, { method: 'GET' });
+      return data;
     },
     async addToCart(item) {
-      return request(readConfig(), '/cart', { method: 'POST', body: JSON.stringify(item) });
+      const session = getSession();
+      const customerId = session.user?.email || session.user?.id || 'guest';
+      return request(readConfig(), '/cart', {
+        method: 'POST',
+        body: JSON.stringify({ ...item, customerId }),
+      });
     },
     async checkoutCart(customerId) {
-      return request(readConfig(), '/cart/checkout', { method: 'POST', body: JSON.stringify({ customerId: customerId || 'guest' }) });
+      const session = getSession();
+      const id = customerId || session.user?.email || session.user?.id || 'guest';
+      return request(readConfig(), '/cart/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ customerId: id, customerEmail: session.user?.email || id }),
+      });
     },
     async getInventory() {
       const data = await request(readConfig(), '/inventory', { method: 'GET' });

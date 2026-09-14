@@ -70,11 +70,24 @@ def _inventory(entity_id: str, sku: str, name: str, qty: int, price: int) -> Dic
 
 def _default_users(app_name: str, vertical: str = "fitness") -> List[Dict[str, Any]]:
     slug = _slugify(app_name)
-    if (vertical or "").lower() in ("beauty", "salon", "spa"):
+    key = (vertical or "fitness").lower()
+    if key in ("beauty", "salon", "spa"):
         return [
             _user("user-admin", f"admin@{slug}.in", "Salon Owner", "admin", "Admin@123"),
             _user("user-trainer", f"stylist@{slug}.in", "Lead Stylist", "trainer", "Trainer@123"),
             _user("user-member", f"client@{slug}.in", "Demo Client", "customer", "Member@123"),
+        ]
+    if key in ("food", "restaurant", "cafe", "f&b", "fnb"):
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Restaurant Owner", "admin", "Admin@123"),
+            _user("user-trainer", f"host@{slug}.in", "Floor Host", "trainer", "Trainer@123"),
+            _user("user-member", f"guest@{slug}.in", "Demo Guest", "customer", "Member@123"),
+        ]
+    if key == "retail":
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Store Owner", "admin", "Admin@123"),
+            _user("user-trainer", f"staff@{slug}.in", "Sales Associate", "trainer", "Trainer@123"),
+            _user("user-member", f"shopper@{slug}.in", "Demo Shopper", "customer", "Member@123"),
         ]
     return [
         _user("user-admin", f"admin@{slug}.in", "Gym Owner", "admin", "Admin@123"),

@@ -32,6 +32,10 @@ class TestAuthRBAC(unittest.TestCase):
         customer = next(u for u in users if u["data"]["role"] == "customer")
         self.assertTrue(customer["data"]["email"].startswith("client@"))
 
+    def test_customer_can_read_orders(self):
+        ok, _ = role_allows("orders", "GET", "customer")
+        self.assertTrue(ok)
+
 
 if __name__ == "__main__":
     unittest.main()

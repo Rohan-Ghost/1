@@ -780,14 +780,17 @@ def dispatch_tenant_request(
                 return 200, role_management.update_role(tenant_id, segments[1], body)
         if resource == "cart":
             if method == "GET":
-                return 200, vertical_modules.get_cart(tenant_id, body.get("customerId") or "guest")
+                return 200, vertical_modules.get_cart(tenant_id, query.get("customerId") or body.get("customerId") or "guest")
             if method == "POST" and len(segments) > 1 and segments[1] == "checkout":
                 return 201, vertical_modules.checkout_cart(tenant_id, body)
             if method == "POST":
                 return 201, vertical_modules.add_to_cart(tenant_id, body)
         if resource == "orders":
             if method == "GET":
-                return 200, {"orders": vertical_modules.list_orders(tenant_id)}
+                customer_filter = None
+                if caller_role and normalize_role(caller_role) == "customer":
+                    customer_filter = _resolve_actor(tenant_id, headers)
+                return 200, {"orders": vertical_modules.list_orders(tenant_id, customer_id=customer_filter)}
             if method == "POST":
                 return 201, vertical_modules.create_order(tenant_id, body)
         if resource == "kitchen" and len(segments) > 1 and method in ("PATCH", "POST"):

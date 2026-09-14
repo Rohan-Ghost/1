@@ -93,6 +93,38 @@
 .zp-muted { color: var(--zp-muted); font-size: 13px; }
 
 @media (max-width: 768px) {
-  .app-shell__layout { grid-template-columns: 1fr; }
+  .app-shell__layout { grid-template-columns: 1fr; padding-bottom: 72px; }
   .app-shell__sidebar { display: none; }
+  .app-shell__mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0));
+    background: var(--zp-surface, #111);
+    border-top: 1px solid var(--zp-border, #333);
+  }
+  .app-shell__mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 4px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--zp-muted, #aaa);
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .app-shell__mobile-nav-item span { font-size: 16px; line-height: 1; }
+  .app-shell__mobile-nav-item.is-active {
+    color: var(--zp-accent, #6366f1);
+    background: color-mix(in srgb, var(--zp-accent, #6366f1) 12%, transparent);
+  }
 }
+.app-shell__mobile-nav { display: none; }

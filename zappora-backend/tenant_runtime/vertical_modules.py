@@ -52,6 +52,7 @@ def add_to_cart(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
 
 def checkout_cart(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     customer_id = body.get("customerId") or "guest"
+    customer_email = body.get("customerEmail") or customer_id
     cart = get_cart(tenant_id, customer_id)
     order_id = f"ord_{uuid.uuid4().hex[:10]}"
     put_entity(
@@ -64,6 +65,7 @@ def checkout_cart(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "total": cart["total"],
             "status": "confirmed",
             "customerId": customer_id,
+            "customerEmail": customer_email,
         },
         entity_id=order_id,
     )
@@ -72,10 +74,23 @@ def checkout_cart(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
 
 # --- Food: Orders & Kitchen (KOT) ---
 
-def list_orders(tenant_id: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
+def list_orders(
+    tenant_id: str,
+    status: Optional[str] = None,
+    *,
+    customer_id: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     items = list_entities(tenant_id, "ORDER", limit=500)
     if status:
         items = [i for i in items if (i.get("status") or "").lower() == status.lower()]
+    if customer_id:
+        needle = customer_id.lower()
+        items = [
+            i
+            for i in items
+            if (i.get("customerId") or "").lower() == needle
+            or (i.get("customerEmail") or "").lower() == needle
+        ]
     return [_public(i) for i in items]
 
 

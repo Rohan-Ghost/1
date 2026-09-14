@@ -63,6 +63,44 @@
     { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
+  const FOOD_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'My Visits', icon: '▦' },
+    { id: 'classes', label: 'Menu', icon: '🍽' },
+    { id: 'bookings', label: 'My Reservations', icon: '📅' },
+    { id: 'orders', label: 'My Orders', icon: '🧾' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const FOOD_TRAINER_NAV = [
+    { id: 'dashboard', label: 'Floor Overview', icon: '▦' },
+    { id: 'bookings', label: 'Reservations', icon: '📋' },
+    { id: 'classes', label: 'Menu', icon: '🍽' },
+    { id: 'orders', label: 'Orders (POS)', icon: '🧾' },
+    { id: 'kitchen', label: 'Kitchen (KOT)', icon: '🍳' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const RETAIL_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'Home', icon: '▦' },
+    { id: 'classes', label: 'Shop', icon: '🛍' },
+    { id: 'cart', label: 'Cart', icon: '🛒' },
+    { id: 'orders', label: 'My Orders', icon: '📦' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const RETAIL_TRAINER_NAV = [
+    { id: 'dashboard', label: 'Sales Floor', icon: '▦' },
+    { id: 'classes', label: 'Catalog', icon: '🛍' },
+    { id: 'bookings', label: 'Orders', icon: '📦' },
+    { id: 'inventory', label: 'Inventory', icon: '📊' },
+    { id: 'members', label: 'Customers', icon: '👥' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
   const PACKS = {
     Fitness: {
       id: 'fitness',
@@ -121,8 +159,12 @@
       staffPlural: 'Team',
       customerSingular: 'Guest',
       bookCta: 'Reserve a table',
+      bookFlow: 'reservation',
       adminEyebrow: 'Restaurant Admin',
+      staffPortalEyebrow: 'Host Portal',
+      customerPortalEyebrow: 'Guest Portal',
       kpis: { today: "Today's covers", pending: 'Pending orders', customers: 'Guests served', revenue: 'Daily revenue' },
+      customerDashboard: { kpi1: 'Upcoming reservations', kpi2: 'Recent orders', empty: 'No upcoming reservations. Reserve a table now!' },
       roles: {
         admin: [
           { id: 'dashboard', label: 'Dashboard', icon: '▦' },
@@ -134,8 +176,8 @@
           { id: 'analytics', label: 'Analytics', icon: '📊', roles: ['admin'] },
           { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
         ],
-        trainer: BEAUTY_TRAINER_NAV,
-        customer: BEAUTY_CUSTOMER_NAV,
+        trainer: FOOD_TRAINER_NAV,
+        customer: FOOD_CUSTOMER_NAV,
       },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Restaurant Owner' },
@@ -153,13 +195,16 @@
       staffPlural: 'Team',
       customerSingular: 'Customer',
       bookCta: 'Shop now',
+      bookFlow: 'shop',
       adminEyebrow: 'Store Admin',
+      staffPortalEyebrow: 'Associate Portal',
+      customerPortalEyebrow: 'Shopper Portal',
       kpis: { today: "Today's orders", pending: 'Pending shipments', customers: 'Customers', revenue: 'Sales' },
+      customerDashboard: { kpi1: 'Open orders', kpi2: 'Cart items', empty: 'No orders yet. Browse the catalog!' },
       roles: {
         admin: [
           { id: 'dashboard', label: 'Dashboard', icon: '▦' },
           { id: 'classes', label: 'Catalog', icon: '🛍' },
-          { id: 'cart', label: 'Cart & Checkout', icon: '🛒' },
           { id: 'bookings', label: 'Orders', icon: '📦' },
           { id: 'inventory', label: 'Inventory', icon: '📊', roles: ['admin'] },
           { id: 'members', label: 'Customers', icon: '👥', roles: ['admin'] },
@@ -167,8 +212,8 @@
           { id: 'analytics', label: 'Analytics', icon: '📈', roles: ['admin'] },
           { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
         ],
-        trainer: TRAINER_NAV,
-        customer: CUSTOMER_NAV,
+        trainer: RETAIL_TRAINER_NAV,
+        customer: RETAIL_CUSTOMER_NAV,
       },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Store Owner' },
@@ -381,7 +426,14 @@
   }
 
   function navForRole(pack, role) {
-    const normalized = role === 'owner' ? 'admin' : role === 'staff' || role === 'employee' ? 'trainer' : role;
+    const raw = String(role || 'customer').toLowerCase();
+    const normalized = raw === 'owner'
+      ? 'admin'
+      : raw === 'staff' || raw === 'employee' || raw === 'associate' || raw === 'host'
+        ? 'trainer'
+        : raw === 'guest' || raw === 'shopper' || raw === 'member' || raw === 'client'
+          ? 'customer'
+          : raw;
     const nav = pack.roles?.[normalized] || pack.roles?.customer || CUSTOMER_NAV;
     return nav.filter((item) => !item.roles || item.roles.includes(normalized));
   }

@@ -20,7 +20,7 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "ai": {"admin", "owner", "trainer", "staff", "employee", "customer"},
     "roles": {"admin", "owner"},
     "cart": {"admin", "owner", "customer"},
-    "orders": {"admin", "owner", "trainer", "staff"},
+    "orders": {"admin", "owner", "trainer", "staff", "customer"},
     "kitchen": {"admin", "owner", "trainer", "staff"},
     "enrollments": {"admin", "owner", "trainer", "customer"},
     "jobs": {"admin", "owner", "trainer", "staff"},
@@ -32,16 +32,16 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "profile": {"admin", "owner", "trainer", "staff", "employee", "customer"},
 }
 
-READ_ONLY_CUSTOMER_RESOURCES = {"bookings"}
+READ_ONLY_CUSTOMER_RESOURCES = {"bookings", "orders"}
 
 
 def normalize_role(role: str) -> str:
     role = (role or "customer").lower()
     if role in ("owner", "manager"):
         return "admin"
-    if role in ("stylist", "staff", "employee", "coach", "doctor", "host"):
+    if role in ("stylist", "staff", "employee", "coach", "doctor", "host", "associate"):
         return "trainer"
-    if role in ("member", "client"):
+    if role in ("member", "client", "guest", "shopper"):
         return "customer"
     return role
 

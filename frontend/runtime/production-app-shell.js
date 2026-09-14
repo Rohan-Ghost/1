@@ -27,6 +27,12 @@
     return global.ZapporaProductionDomainPacks?.resolve(category, name) || {};
   }
 
+  function portalEyebrow(pack, role) {
+    if (role === 'admin') return pack.adminEyebrow || 'Admin';
+    if (role === 'trainer') return pack.staffPortalEyebrow || `${pack.staffSingular || 'Staff'} Portal`;
+    return pack.customerPortalEyebrow || `${pack.customerSingular || 'Customer'} Portal`;
+  }
+
   class ProductionAppShell {
     constructor(root, options) {
       this.root = root;
@@ -151,7 +157,8 @@
       const role = session.user?.role || 'customer';
       const nav = global.ZapporaProductionDomainPacks?.navForRole(this.pack, role) || [];
       const business = this.state.business?.name || 'Dashboard';
-      const eyebrow = role === 'admin' ? this.pack.adminEyebrow : role === 'trainer' ? 'Trainer Portal' : 'Member Portal';
+      const eyebrow = portalEyebrow(this.pack, role);
+      const mobileNav = nav.slice(0, 5);
       return `
         <div class="app-shell__layout">
           <aside class="app-shell__sidebar">
@@ -171,6 +178,9 @@
             </header>
             <main class="app-shell__main" id="zp-shell-main"></main>
           </div>
+          <nav class="app-shell__mobile-nav" aria-label="Primary">
+            ${mobileNav.map((item) => `<button type="button" class="app-shell__mobile-nav-item${this.view === item.id ? ' is-active' : ''}" data-view="${item.id}"><span>${item.icon}</span><small>${escapeHtml(item.label)}</small></button>`).join('')}
+          </nav>
         </div>`;
     }
 
@@ -178,17 +188,23 @@
       const dash = this.runtime.getDashboard();
       const kpis = this.pack.kpis || {};
       const bookings = this.runtime.listBookings().slice(0, 6);
+      const packId = (this.pack.id || '').toLowerCase();
       if (role === 'customer') {
+        const copy = this.pack.customerDashboard || {};
+        const kpi1 = copy.kpi1 || `Upcoming ${(this.pack.bookingPlural || 'sessions').toLowerCase()}`;
+        const kpi2 = copy.kpi2 || 'Membership';
+        const kpi2Val = packId === 'retail' ? String((this._verticalCart?.items || []).length) : 'Active';
+        const empty = copy.empty || `No upcoming ${(this.pack.bookingPlural || 'sessions').toLowerCase()}. Book one now!`;
         return `
           <section class="app-shell__page">
             <div class="app-shell__kpi-grid">
-              <article class="app-shell__kpi"><span>Upcoming sessions</span><strong>${dash.pendingBookings}</strong></article>
-              <article class="app-shell__kpi"><span>Membership</span><strong>Active</strong></article>
+              <article class="app-shell__kpi"><span>${escapeHtml(kpi1)}</span><strong>${dash.pendingBookings}</strong></article>
+              <article class="app-shell__kpi"><span>${escapeHtml(kpi2)}</span><strong>${kpi2Val}</strong></article>
             </div>
             <div class="app-shell__panel">
               <h3>Your upcoming ${escapeHtml((this.pack.bookingPlural || 'sessions').toLowerCase())}</h3>
               <table class="app-shell__table"><tbody>
-                ${bookings.map((b) => `<tr><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || '<tr><td colspan="3">No upcoming sessions. Book one now!</td></tr>'}
+                ${bookings.map((b) => `<tr><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || `<tr><td colspan="3">${escapeHtml(empty)}</td></tr>`}
               </tbody></table>
               <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="book-wizard" style="margin-top:12px">${escapeHtml(this.pack.bookCta)}</button>
             </div>
@@ -240,8 +256,14 @@
 
     renderClasses() {
       const services = this.runtime.listServices();
-      return `<section class="app-shell__page"><div class="app-shell__service-grid">
-        ${services.map((s) => `<article class="app-shell__service-card"><h4>${escapeHtml(s.name)}</h4><p>${s.durationMin} min · ${formatCurrency(s.price)}</p></article>`).join('') || '<p>No classes configured.</p>'}
+      const role = this.runtime.getSession().user?.role || 'customer';
+      const packId = (this.pack.id || '').toLowerCase();
+      const isRetailShopper = packId === 'retail' && role === 'customer';
+      const title = packId === 'food' ? 'Menu' : packId === 'retail' ? 'Catalog' : 'Classes & services';
+      return `<section class="app-shell__page"><h3 style="margin-bottom:12px">${escapeHtml(title)}</h3><div class="app-shell__service-grid">
+        ${services.map((s) => `<article class="app-shell__service-card"><h4>${escapeHtml(s.name)}</h4><p>${s.durationMin || 0} min · ${formatCurrency(s.price)}</p>
+          ${isRetailShopper ? `<button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="add-catalog-item" data-item-name="${escapeHtml(s.name)}" data-item-price="${s.price}" data-item-sku="${escapeHtml(s.id || s.name)}">Add to cart</button>` : ''}
+        </article>`).join('') || '<p>No items configured.</p>'}
       </div></section>`;
     }
 
@@ -365,7 +387,17 @@
     }
 
     renderOrders() {
+      const role = this.runtime.getSession().user?.role || 'customer';
+      const isCustomer = role === 'customer';
       const orders = this._verticalOrders || [];
+      const packId = (this.pack.id || '').toLowerCase();
+      if (isCustomer) {
+        const title = packId === 'retail' ? 'My orders' : 'My orders & takeaway';
+        return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(title)}</h3>
+          <table class="app-shell__table"><thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th></tr></thead><tbody>
+          ${orders.map((o) => `<tr><td>${escapeHtml(o.orderId || o.id)}</td><td>${(o.items || []).map((i) => escapeHtml(i.name || i.sku || 'Item')).join(', ') || escapeHtml(o.table || '—')}</td><td>${formatCurrency(o.total)}</td><td>${escapeHtml(o.status || o.kitchenStatus || 'pending')}</td></tr>`).join('') || '<tr><td colspan="4">No orders yet.</td></tr>'}
+          </tbody></table></div></section>`;
+      }
       return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Orders (POS)</h3>
         <form data-form="new-order" class="app-shell__form-grid">
           <label>Table<input name="table" placeholder="T1" /></label>
@@ -480,7 +512,7 @@
     async loadVerticalData() {
       const packId = (this.pack.id || '').toLowerCase();
       try {
-        if (packId === 'food') {
+        if (packId === 'food' || packId === 'retail') {
           this._verticalOrders = await this.runtime.getOrders();
         }
         if (packId === 'retail') {
@@ -497,14 +529,17 @@
     renderWizard() {
       const services = this.runtime.listServices();
       const step = this.wizardStep;
+      const flow = this.pack.bookFlow || 'appointment';
+      const staffLabel = (this.pack.staffSingular || 'Stylist').toLowerCase();
+      const serviceLabel = flow === 'reservation' ? 'dining option' : (this.pack.serviceSingular || 'service').toLowerCase();
       let body = '';
       if (step === 0) {
-        body = `<h3>1. Choose a service</h3><div class="app-shell__service-grid">
+        body = `<h3>1. Choose a ${escapeHtml(serviceLabel)}</h3><div class="app-shell__service-grid">
           ${services.map((s) => `<button type="button" class="app-shell__service-card" data-wizard-service="${s.id}" data-service-name="${escapeHtml(s.name)}" data-service-price="${s.price}"><h4>${escapeHtml(s.name)}</h4><p>${formatCurrency(s.price)} · ${s.durationMin || 30} min</p></button>`).join('') || '<p>No services configured yet.</p>'}
         </div>`;
       } else if (step === 1) {
-        body = `<h3>2. Choose your stylist</h3><div class="app-shell__service-grid">
-          ${(this.wizardStylists || []).map((s) => `<button type="button" class="app-shell__service-card" data-wizard-stylist="${s.id}" data-stylist-name="${escapeHtml(s.name)}"><h4>${escapeHtml(s.name)}</h4><p>${escapeHtml(s.specialty || 'Stylist')}</p></button>`).join('') || '<p>Loading stylists…</p>'}
+        body = `<h3>2. Choose your ${escapeHtml(staffLabel)}</h3><div class="app-shell__service-grid">
+          ${(this.wizardStylists || []).map((s) => `<button type="button" class="app-shell__service-card" data-wizard-stylist="${s.id}" data-stylist-name="${escapeHtml(s.name)}"><h4>${escapeHtml(s.name)}</h4><p>${escapeHtml(s.specialty || this.pack.staffSingular || 'Staff')}</p></button>`).join('') || `<p>Loading ${escapeHtml(staffLabel)}…</p>`}
         </div>`;
       } else if (step === 2) {
         const day = this.wizardDraft.date || new Date().toISOString().slice(0, 10);
@@ -516,8 +551,9 @@
       } else {
         const deposit = Math.max(99, Math.round((this.wizardDraft.price || 0) * 0.2));
         const testMode = (this.runtime.getConfig().razorpayMode || 'test') === 'test';
+        const withLabel = flow === 'reservation' ? 'hosted by' : 'with';
         body = `<h3>4. Confirm & pay deposit</h3>
-          <p><strong>${escapeHtml(this.wizardDraft.serviceName)}</strong> with ${escapeHtml(this.wizardDraft.stylistName || 'stylist')}</p>
+          <p><strong>${escapeHtml(this.wizardDraft.serviceName)}</strong> ${withLabel} ${escapeHtml(this.wizardDraft.stylistName || staffLabel)}</p>
           <p>${formatDate(this.wizardDraft.start)}</p>
           <form data-form="wizard-details">
             <label>Name<input name="name" required value="${escapeHtml(this.runtime.getSession().user?.name || '')}" /></label>
@@ -534,7 +570,7 @@
       try {
         this.wizardStylists = await this.runtime.getStylists();
       } catch {
-        this.wizardStylists = [{ id: 'any', name: 'Any available stylist', specialty: 'general' }];
+        this.wizardStylists = [{ id: 'any', name: `Any available ${(this.pack.staffSingular || 'staff').toLowerCase()}`, specialty: 'general' }];
       }
     }
 
@@ -561,7 +597,20 @@
         if (el.dataset.role) { this.loginRole = el.dataset.role; this.render(); this.bind(); return; }
         if (el.dataset.action === 'logout') { this.runtime.logout(); this.view = 'dashboard'; this.render(); this.bind(); global.ZapporaProductionSiteBridge?.updateAuthUi?.(); return; }
         if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
-        if (el.dataset.action === 'book-wizard') { this.view = 'booking-wizard'; this.wizardStep = 0; this.wizardDraft = {}; this.render(); this.bind(); return; }
+        if (el.dataset.action === 'book-wizard') {
+          if ((this.pack.bookFlow || 'appointment') === 'shop') {
+            this.view = 'classes';
+            this.render();
+            this.bind();
+            return;
+          }
+          this.view = 'booking-wizard';
+          this.wizardStep = 0;
+          this.wizardDraft = {};
+          this.render();
+          this.bind();
+          return;
+        }
         if (el.dataset.action === 'close-wizard') { this.view = 'dashboard'; this.render(); this.bind(); return; }
         if (el.dataset.wizardService) {
           this.wizardDraft = { serviceId: el.dataset.wizardService, serviceName: el.dataset.serviceName, price: Number(el.dataset.servicePrice) };
@@ -611,8 +660,25 @@
         }
         if (el.dataset.action === 'checkout-cart') {
           try {
-            await this.runtime.checkoutCart('guest');
+            const session = this.runtime.getSession();
+            await this.runtime.checkoutCart(session.user?.email || session.user?.id);
             this.toast('Checkout complete', 'success');
+            await this.loadVerticalData();
+            this.view = 'orders';
+            this.render();
+            this.bind();
+          } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (el.dataset.action === 'add-catalog-item') {
+          try {
+            await this.runtime.addToCart({
+              name: el.dataset.itemName,
+              price: Number(el.dataset.itemPrice || 0),
+              sku: el.dataset.itemSku,
+              qty: 1,
+            });
+            this.toast('Added to cart', 'success');
             await this.loadVerticalData();
             this.render();
             this.bind();
