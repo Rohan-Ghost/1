@@ -1,0 +1,23 @@
+{
+  "pilotName": "Zappora Golden Path Pilot",
+  "recommendedVerticals": ["beauty", "fitness"],
+  "targetPlan": "growth",
+  "requiredFeatures": ["auth", "booking", "payments", "email", "whatsapp"],
+  "successCriteria": {
+    "ownerDailyLoginDays": 7,
+    "liveRazorpayPayment": true,
+    "whatsappBookingConfirmation": true,
+    "playInternalTestApk": true,
+    "sloObservationDays": 30
+  },
+  "credentialsChecklist": {
+    "RAZORPAY_MODE": "live",
+    "RAZORPAY_KEY_ID": "rzp_live_*",
+    "RAZORPAY_KEY_SECRET": "required",
+    "SES_FROM_EMAIL": "verified in SES",
+    "WHATSAPP_ACCESS_TOKEN": "Meta Cloud API",
+    "WHATSAPP_PHONE_NUMBER_ID": "Meta sender ID"
+  },
+  "qaMatrixVerticals": ["Beauty & Wellness", "Fitness"],
+  "passThresholdPercent": 80
+}

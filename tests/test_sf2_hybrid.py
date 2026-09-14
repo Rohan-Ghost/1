@@ -65,15 +65,27 @@ class TestComplianceRouting(unittest.TestCase):
         self.assertTrue(upgrade)
         self.assertEqual(details.get("error"), "vertical_not_supported")
 
-    def test_healthcare_requires_scale_on_launch(self):
-        upgrade, details = check_plan_upgrade_required(
-            "Clinic appointment booking",
-            "launch",
-            "A",
-            "Healthcare",
-        )
-        self.assertTrue(upgrade)
-        self.assertEqual(details.get("requiredZone"), "B")
+    def test_healthcare_not_supported(self):
+        from compliance.domain_packs import VerticalNotSupportedError, assert_vertical_supported
+
+        with self.assertRaises(VerticalNotSupportedError):
+            assert_vertical_supported("healthcare")
+
+    def test_healthcare_pipeline_blocked(self):
+        payload = {
+            "paymentVerified": True,
+            "source": "test",
+            "planId": "scale",
+            "platforms": ["web", "android"],
+            "features": ["auth", "payments"],
+            "prompt": "Clinic appointment booking for patients",
+            "appName": "CityClinic",
+            "project_id": "proj_health001",
+            "user_id": "user_health001",
+        }
+        result = run_pipeline(payload)
+        self.assertFalse(result["success"])
+        self.assertIn("not available", result.get("error", "").lower())
 
 
 class TestAppIdentity(unittest.TestCase):
@@ -158,7 +170,7 @@ class TestFullPipeline(unittest.TestCase):
         }
         result = run_pipeline(payload)
         self.assertFalse(result["success"])
-        self.assertIn("not supported", result.get("error", "").lower())
+        self.assertIn("not available", result.get("error", "").lower())
 
     def test_payment_gate_blocks_unpaid(self):
         from sf2.handler import handler

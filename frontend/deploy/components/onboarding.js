@@ -1,4 +1,5 @@
 ﻿import { AuthService } from '../../components/auth/auth-service.js';
+import { blockedVerticalMessage, isVerticalBlocked } from '../../config/vertical-policy.js';
 
 if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvider) {
   window.ZapporaDeployAPI.setAuthTokenProvider(() => AuthService.getApiToken());
@@ -29,7 +30,6 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
     'Beauty & Wellness',
     'Food & Beverage',
     'Fitness',
-    'Healthcare',
     'Professional Services',
     'Retail',
     'Education',
@@ -1732,6 +1732,13 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
   }
 
   async function handleDeploy() {
+    const category = state.workspace?.businessCategory || '';
+    const prompt = state.preview?.prompt || '';
+    if (isVerticalBlocked(category) || isVerticalBlocked(prompt)) {
+      notify(blockedVerticalMessage(category || prompt), 'error');
+      return;
+    }
+
     const payload = normalizeDeploymentPayload();
     if (!payload.preview.previewUrl) {
       notify('Preview URL is missing. Go back to preview and deploy again.', 'error');

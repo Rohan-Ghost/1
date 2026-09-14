@@ -326,6 +326,41 @@ def validate_booking_feature(api_url: str, api_key: str, *, tenant: Dict[str, An
     return issues, warnings
 
 
+def _plan_id(tenant: Dict[str, Any]) -> str:
+    return str(tenant.get("plan_id") or tenant.get("planId") or "launch").lower()
+
+
+def validate_plan_tier_production_defaults(
+    *,
+    tenant: Dict[str, Any],
+    features: List[str],
+) -> Tuple[List[str], List[str]]:
+    """Phase C — Growth/Scale deploys must not ship with stub integrations when features are entitled."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    plan = _plan_id(tenant)
+    if plan not in ("growth", "scale", "growth_monthly", "scale_monthly"):
+        return issues, warnings
+
+    if "email" in features and not email_service.is_configured():
+        msg = f"Plan {plan}: email feature requires SES_FROM_EMAIL on platform Lambda"
+        (issues if _strict_mode() else warnings).append(msg)
+
+    if "whatsapp" in features and not whatsapp_service.is_configured():
+        msg = f"Plan {plan}: WhatsApp feature requires WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID"
+        (issues if _strict_mode() else warnings).append(msg)
+
+    if "payments" in features and razorpay_client.is_test_mode():
+        require_live = os.environ.get("SF2_REQUIRE_LIVE_RAZORPAY", "").lower() in ("1", "true", "yes")
+        msg = f"Plan {plan}: payments on Growth/Scale should use RAZORPAY_MODE=live for production tenants"
+        if require_live and _strict_mode():
+            issues.append(msg)
+        else:
+            warnings.append(msg)
+
+    return issues, warnings
+
+
 def validate_tenant_features(
     api_url: str,
     api_key: str,
@@ -346,6 +381,11 @@ def validate_tenant_features(
     }
 
     checks: Dict[str, Any] = {"providers": provider_status(), "features": features, "modules": {}}
+
+    tier_issues, tier_warnings = validate_plan_tier_production_defaults(tenant=tenant, features=features)
+    issues.extend(tier_issues)
+    warnings.extend(tier_warnings)
+    checks["planTier"] = "passed" if not tier_issues else "failed"
 
     validators = [
         ("payments", validate_payments_feature),

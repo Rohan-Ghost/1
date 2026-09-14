@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any, Dict, List, Tuple
 
+from compliance.blocked_verticals import blocked_vertical_message
 from compliance.vertical_governance import (
     UNSUPPORTED_VERTICALS,
     apply_vertical_governance,
@@ -13,7 +14,7 @@ from compliance.vertical_governance import (
 
 ZONE_ORDER = {"A": 1, "B": 2}
 
-# Supported verticals — Zone A default; healthcare requires Scale plan (Zone B controls).
+# Supported verticals — Zone A default. Healthcare is blocked (see blocked_verticals.py).
 DOMAIN_ZONE_MAP = {
     "retail": "A",
     "fitness": "A",
@@ -25,7 +26,6 @@ DOMAIN_ZONE_MAP = {
     "field": "A",
     "real_estate": "A",
     "allowed": "A",
-    "healthcare": "B",
 }
 
 ZONE_PACKS = {
@@ -96,14 +96,7 @@ def zone_for_vertical(vertical: str) -> str:
 def assert_vertical_supported(vertical: str) -> None:
     vertical = (vertical or "allowed").lower()
     if vertical in UNSUPPORTED_VERTICALS:
-        raise VerticalNotSupportedError(
-            vertical,
-            (
-                f"The '{vertical}' category is not supported on Zappora. "
-                "Choose Beauty, Fitness, Food, Retail, Education, Field Services, "
-                "Healthcare, Real Estate, or Professional Services."
-            ),
-        )
+        raise VerticalNotSupportedError(vertical, blocked_vertical_message(vertical))
 
 
 def route_compliance(
@@ -113,8 +106,7 @@ def route_compliance(
     plan_id: str = "",
 ) -> Dict[str, Any]:
     """
-    Route domain to compliance zone. Rejects unsupported verticals.
-    Healthcare requires Scale (Zone B); all others deploy on Launch/Growth (Zone A).
+    Route domain to compliance zone. Rejects blocked verticals (healthcare, finance, etc.).
     """
     vertical = classify_vertical(prompt, business_category)
     assert_vertical_supported(vertical)
@@ -217,10 +209,3 @@ def assert_vertical_deployable(vertical: str, zone: str) -> None:
     """All supported verticals are deployable when plan zone requirements are met."""
     vertical = (vertical or "allowed").lower()
     assert_vertical_supported(vertical)
-    # Healthcare deploys with in-platform HIPAA-ready controls (audit, consent) — no external flag required.
-    if vertical == "healthcare" and os.environ.get("SF2_HEALTHCARE_DISABLED", "").lower() in ("1", "true", "yes"):
-        raise ComplianceNotImplementedError(
-            vertical,
-            zone,
-            "Healthcare deployments are temporarily disabled on this environment.",
-        )

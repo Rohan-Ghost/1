@@ -47,7 +47,8 @@ DOMAIN_EXPERTS: Dict[str, Dict[str, Any]] = {
     },
     "Healthcare": {
         "id": "healthcare",
-        "expert_title": "Principal Clinic Management Architect",
+        "blocked": True,
+        "blockedReason": "Healthcare is not available on Zappora self-serve. Contact Enterprise sales.",
         "persona": (
             "You architected EMR-adjacent patient portals for multi-specialty clinics in India — "
             "ABDM awareness, appointment triage, prescription follow-ups, insurance empanelment."
@@ -97,12 +98,16 @@ DOMAIN_EXPERTS: Dict[str, Dict[str, Any]] = {
 
 
 def resolve_vertical(project: Dict[str, Any]) -> str:
+    from compliance.blocked_verticals import is_vertical_blocked
+
     category = (
         project.get("businessCategory")
         or project.get("business_category")
         or project.get("vertical")
         or "Business Services"
     )
+    if is_vertical_blocked(str(category)):
+        return "Business Services"
     for key in DOMAIN_EXPERTS:
         if key.lower() in str(category).lower() or str(category).lower() in key.lower():
             return key

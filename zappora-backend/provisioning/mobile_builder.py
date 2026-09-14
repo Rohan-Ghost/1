@@ -45,6 +45,36 @@ APP_JSON_TEMPLATE = """{
 }
 """
 
+EAS_JSON_TEMPLATE = """{
+  "cli": {
+    "version": ">= 12.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "ZAPPORA_TENANT_ID": "%(tenantId)s"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
+"""
+
 APP_TSX_TEMPLATE = """import { useEffect, useState, useCallback } from 'react';
 import { SafeAreaView, Text, FlatList, StyleSheet, RefreshControl, ActivityIndicator, Linking, TouchableOpacity, ScrollView, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -168,6 +198,7 @@ def build_expo_project_zip(
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("app.json", APP_JSON_TEMPLATE % context)
+        archive.writestr("eas.json", EAS_JSON_TEMPLATE % context)
         archive.writestr("App.tsx", app_tsx or (APP_TSX_TEMPLATE % context))
         archive.writestr(
             "LEGAL.md",
@@ -180,7 +211,7 @@ def build_expo_project_zip(
             f"# {name} — Zappora Production Mobile App\n\n"
             f"API: {context['apiUrl']}\n\n"
             "Legal URLs are required for App Store and Play Store submission.\n\n"
-            "Run: npx expo start\nBuild APK: eas build --platform android\n",
+            "Run: npx expo start\nBuild APK: eas build --platform android --profile production\nSee eas.json for EAS profiles.\n",
         )
         archive.writestr(
             "zappora-manifest.json",

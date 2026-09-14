@@ -13,7 +13,8 @@
     "SF2_HEALTHCARE_DISABLED": "Set to true only to temporarily block healthcare deploys",
     "RAZORPAY_MODE_live": "Set RAZORPAY_MODE=live only with live rzp_live_* keys"
   },
-  "unsupportedVerticals": ["finance", "government", "gaming", "legal"],
+  "unsupportedVerticals": ["finance", "fintech", "government", "gaming", "legal", "healthcare", "clinic", "medical"],
+  "blockedVerticalNote": "Healthcare blocked platform-wide until Enterprise legal review. Reopen via SF2_HEALTHCARE_ENABLED after counsel sign-off.",
   "optionalIntegrations": {
     "SNS_PUSH_TOPIC_ARN": "Scale push notifications via SNS (created by setup-production-env.ps1)",
     "WHATSAPP_ACCESS_TOKEN": "WhatsApp Cloud API — required for strict WhatsApp quality gate",

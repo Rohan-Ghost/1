@@ -1,0 +1,31 @@
+# Sync production runtime JS to S3 for tenant CloudFront apps (Phase A week 3).
+# Usage: $env:AWS_PROFILE = "zappora"; .\scripts\sync-production-runtime-s3.ps1
+
+$ErrorActionPreference = "Stop"
+$Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
+$Region = "us-east-1"
+$Root = Split-Path -Parent $PSScriptRoot
+$Bucket = "zappora-previews-prod-sf1"
+$Prefix = "runtime"
+
+$files = @(
+    "frontend/runtime/production-domain-packs.js",
+    "frontend/runtime/production-runtime.js",
+    "frontend/runtime/production-app-shell.js",
+    "frontend/runtime/production-shell.css",
+    "frontend/config/vertical-policy.js"
+)
+
+Write-Host "Syncing production runtime to s3://$Bucket/$Prefix/ ..." -ForegroundColor Cyan
+foreach ($rel in $files) {
+    $local = Join-Path $Root $rel
+    if (-not (Test-Path $local)) {
+        Write-Warning "Skip missing $rel"
+        continue
+    }
+    $name = Split-Path $local -Leaf
+    aws s3 cp $local "s3://$Bucket/$Prefix/$name" --profile $Profile --region $Region
+    Write-Host "  uploaded $name" -ForegroundColor Green
+}
+
+Write-Host "Done. Invalidate CloudFront if tenant apps cache /runtime/* (distribution E3QNG00FON1BAQ)." -ForegroundColor Gray

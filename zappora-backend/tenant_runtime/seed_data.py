@@ -89,6 +89,24 @@ def _default_users(app_name: str, vertical: str = "fitness") -> List[Dict[str, A
             _user("user-trainer", f"staff@{slug}.in", "Sales Associate", "trainer", "Trainer@123"),
             _user("user-member", f"shopper@{slug}.in", "Demo Shopper", "customer", "Member@123"),
         ]
+    if key in ("education", "school", "academy", "lms"):
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Academy Director", "admin", "Admin@123"),
+            _user("user-trainer", f"coach@{slug}.in", "Lead Instructor", "trainer", "Trainer@123"),
+            _user("user-member", f"student@{slug}.in", "Demo Student", "customer", "Member@123"),
+        ]
+    if key in ("field", "field services", "hvac", "plumbing"):
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Operations Manager", "admin", "Admin@123"),
+            _user("user-trainer", f"tech@{slug}.in", "Field Technician", "trainer", "Trainer@123"),
+            _user("user-member", f"customer@{slug}.in", "Demo Customer", "customer", "Member@123"),
+        ]
+    if key in ("real_estate", "realestate", "property"):
+        return [
+            _user("user-admin", f"admin@{slug}.in", "Broker Owner", "admin", "Admin@123"),
+            _user("user-trainer", f"agent@{slug}.in", "Sales Agent", "trainer", "Trainer@123"),
+            _user("user-member", f"buyer@{slug}.in", "Demo Buyer", "customer", "Member@123"),
+        ]
     return [
         _user("user-admin", f"admin@{slug}.in", "Gym Owner", "admin", "Admin@123"),
         _user("user-trainer", f"trainer@{slug}.in", "Lead Trainer", "trainer", "Trainer@123"),

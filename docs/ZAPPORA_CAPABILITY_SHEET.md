@@ -1,6 +1,6 @@
 # Zappora Capability Sheet (Sales & Product)
 
-**Last updated:** 2026-09-13 · **Production account:** 386441242657
+**Last updated:** 2026-09-14 · **Production account:** 386441242657
 
 ## What Zappora is
 
@@ -12,15 +12,14 @@ AI app generator: **prompt → preview → pay → production deploy** for web +
 |----------|----------|-------------------|
 | Beauty & Wellness | Launch | ✅ Booking + payments + salon dashboard |
 | Fitness | Launch | ✅ Strongest vertical — gym/studio |
-| Food & Beverage | Launch | ✅ Orders, KOT/kitchen API + UI |
-| Retail | Launch | ✅ Cart, checkout, inventory API + UI |
-| Education | Launch | ✅ Enrollments API + UI |
-| Field Services | Launch | ✅ Jobs + dispatch API + UI |
+| Food & Beverage | Launch | ✅ Orders, KOT/kitchen API + customer nav |
+| Retail | Launch | ✅ Cart, checkout, inventory + shopper nav |
+| Education | Launch | ✅ Enrollments API + student/instructor nav |
+| Field Services | Launch | ✅ Jobs + dispatch + technician nav |
 | Professional Services | Launch | ✅ CRM + booking |
-| Real Estate | Launch | ✅ CRM leads + site visits |
-| Healthcare | **Scale** | ✅ Consent, patients, encounters, BAA workflow (HIPAA-ready, not certified) |
+| Real Estate | Launch | ✅ CRM leads + buyer/agent nav |
 
-**Not offered:** Finance, fintech, government, gaming, legal practice.
+**Blocked (not offered):** Healthcare, Finance, Fintech, Government, Gaming, Legal practice. Deploy API rejects these categories platform-wide.
 
 ## Plans
 
@@ -35,7 +34,6 @@ AI app generator: **prompt → preview → pay → production deploy** for web +
 | Inventory | — | add-on | ✅ |
 | Push (SNS) | — | add-on | ✅ |
 | API keys + white-label | — | — | ✅ |
-| Healthcare | — | — | ✅ |
 
 ## What every deploy includes
 
@@ -58,7 +56,7 @@ AI app generator: **prompt → preview → pay → production deploy** for web +
 
 ## Scale tier — honest positioning
 
-Scale provides **higher API limits, premium UI tier, inventory/push/white-label, and healthcare compliance controls**. Infrastructure is **shared AWS platform** (not dedicated VPC per tenant) unless Enterprise custom deal. See `docs/SCALE_TIER_HONEST_POSITIONING.md`.
+Scale provides **higher API limits, premium UI tier, inventory/push/white-label**. Infrastructure is **shared AWS platform** (not dedicated VPC per tenant) unless Enterprise custom deal. See `docs/SCALE_TIER_HONEST_POSITIONING.md`.
 
 ## Capacity (design targets, load-test before SLA)
 
@@ -77,4 +75,4 @@ Zappora generates store-ready **legal URLs, unique bundle IDs, and in-app Terms 
 - Guaranteed Play Store / App Store approval  
 - Full EMR or HIPAA BAA out of the box  
 - Dedicated VPC per tenant on Scale (without Enterprise)  
-- Finance, government, or gaming apps  
+- Finance, government, gaming, legal practice, or **healthcare** apps (blocked until Enterprise legal review)

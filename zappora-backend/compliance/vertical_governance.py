@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-# Finance, government, and gaming are not supported on Zappora.
-UNSUPPORTED_VERTICALS = frozenset({"finance", "government", "gaming", "legal"})
+from compliance.blocked_verticals import BLOCKED_VERTICALS, blocked_vertical_message
+
+# Regulated / not-yet-offered verticals — blocked platform-wide (including healthcare for now).
+UNSUPPORTED_VERTICALS = BLOCKED_VERTICALS
 
 SUPPORTED_VERTICALS = frozenset(
     {
@@ -16,7 +18,6 @@ SUPPORTED_VERTICALS = frozenset(
         "education",
         "field",
         "business",
-        "healthcare",
         "real_estate",
         "services",
         "allowed",
@@ -59,19 +60,6 @@ VERTICAL_GOVERNANCE: Dict[str, Dict[str, Any]] = {
         "packs": ["SOC2", "GDPR"],
         "dataRetentionDays": 365,
     },
-    "healthcare": {
-        "controls": [
-            "encryption-at-rest",
-            "audit-logging",
-            "cookie-consent",
-            "minimum-necessary-access",
-            "consent-capture",
-            "phi-audit-trail",
-        ],
-        "packs": ["SOC2", "GDPR", "HIPAA-ready"],
-        "dataRetentionDays": 2555,
-        "requiresScalePlan": True,
-    },
     "real_estate": {
         "controls": ["encryption-at-rest", "audit-logging", "cookie-consent", "kyc-ready"],
         "packs": ["SOC2", "GDPR", "rera-ready"],
@@ -106,5 +94,5 @@ def apply_vertical_governance(compliance: Dict[str, Any], plan_id: str = "launch
         "requiresScalePlan": gov.get("requiresScalePlan", False),
     }
     if gov.get("requiresScalePlan") and plan_id.lower() in ("launch", "growth"):
-        merged["healthcarePlanNote"] = "Healthcare apps require Scale plan for HIPAA-ready controls."
+        merged["scalePlanNote"] = f"{vertical} requires Scale plan for advanced controls."
     return merged

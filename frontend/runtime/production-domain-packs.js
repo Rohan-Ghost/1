@@ -101,6 +101,61 @@
     { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
+  const EDUCATION_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'My Learning', icon: '▦' },
+    { id: 'classes', label: 'Courses', icon: '📚' },
+    { id: 'enrollments', label: 'My Enrollments', icon: '🎓' },
+    { id: 'bookings', label: 'Class Schedule', icon: '📅' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const EDUCATION_TRAINER_NAV = [
+    { id: 'dashboard', label: 'My Classes', icon: '▦' },
+    { id: 'classes', label: 'Courses', icon: '📚' },
+    { id: 'enrollments', label: 'Enrollments', icon: '🎓' },
+    { id: 'bookings', label: 'Schedule', icon: '📅' },
+    { id: 'members', label: 'Students', icon: '👥' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const FIELD_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'My Jobs', icon: '▦' },
+    { id: 'bookings', label: 'Service History', icon: '📋' },
+    { id: 'maps', label: 'Track Technician', icon: '📍' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const FIELD_TRAINER_NAV = [
+    { id: 'dashboard', label: 'Today\'s Route', icon: '▦' },
+    { id: 'jobs', label: 'Dispatch Board', icon: '🚐' },
+    { id: 'bookings', label: 'Jobs', icon: '📋' },
+    { id: 'maps', label: 'Live Map', icon: '📍' },
+    { id: 'members', label: 'Customers', icon: '👥' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const REAL_ESTATE_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'My Search', icon: '▦' },
+    { id: 'classes', label: 'Listings', icon: '🏠' },
+    { id: 'bookings', label: 'Site Visits', icon: '📅' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const REAL_ESTATE_TRAINER_NAV = [
+    { id: 'dashboard', label: 'My Pipeline', icon: '▦' },
+    { id: 'classes', label: 'Listings', icon: '🏠' },
+    { id: 'bookings', label: 'Site Visits', icon: '📅' },
+    { id: 'crm', label: 'Leads', icon: '📇' },
+    { id: 'members', label: 'Buyers', icon: '👥' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
   const PACKS = {
     Fitness: {
       id: 'fitness',
@@ -231,9 +286,26 @@
       staffPlural: 'Faculty',
       customerSingular: 'Student',
       bookCta: 'Enroll now',
+      bookFlow: 'appointment',
       adminEyebrow: 'Academy Admin',
+      staffPortalEyebrow: 'Instructor Portal',
+      customerPortalEyebrow: 'Student Portal',
       kpis: { today: "Today's classes", pending: 'Fee pending', customers: 'Active students', revenue: 'Fee collection' },
-      roles: { admin: ADMIN_NAV, trainer: TRAINER_NAV, customer: CUSTOMER_NAV },
+      customerDashboard: { kpi1: 'Active enrollments', kpi2: 'Fee status', empty: 'No enrollments yet. Browse courses!' },
+      roles: {
+        admin: [
+          { id: 'dashboard', label: 'Dashboard', icon: '▦' },
+          { id: 'classes', label: 'Courses', icon: '📚' },
+          { id: 'enrollments', label: 'Enrollments', icon: '🎓', roles: ['admin'] },
+          { id: 'bookings', label: 'Schedule', icon: '📅' },
+          { id: 'members', label: 'Students', icon: '👥', roles: ['admin'] },
+          { id: 'payments', label: 'Payments', icon: '💳', roles: ['admin'] },
+          { id: 'analytics', label: 'Analytics', icon: '📊', roles: ['admin'] },
+          { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
+        ],
+        trainer: EDUCATION_TRAINER_NAV,
+        customer: EDUCATION_CUSTOMER_NAV,
+      },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Director' },
         trainer: { emailSuffix: 'coach', password: 'Trainer@123', label: 'Instructor' },
@@ -251,8 +323,12 @@
       staffPlural: 'Crew',
       customerSingular: 'Customer',
       bookCta: 'Book service',
+      bookFlow: 'appointment',
       adminEyebrow: 'Operations Admin',
+      staffPortalEyebrow: 'Technician Portal',
+      customerPortalEyebrow: 'Customer Portal',
       kpis: { today: "Today's jobs", pending: 'Open tickets', customers: 'Customers', revenue: 'Job revenue' },
+      customerDashboard: { kpi1: 'Open jobs', kpi2: 'Scheduled visits', empty: 'No service jobs yet. Book a visit!' },
       roles: {
         admin: [
           { id: 'dashboard', label: 'Dashboard', icon: '▦' },
@@ -263,8 +339,8 @@
           { id: 'payments', label: 'Payments', icon: '💳', roles: ['admin'] },
           { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
         ],
-        trainer: TRAINER_NAV,
-        customer: CUSTOMER_NAV,
+        trainer: FIELD_TRAINER_NAV,
+        customer: FIELD_CUSTOMER_NAV,
       },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Operations Manager' },
@@ -275,6 +351,8 @@
     },
     Healthcare: {
       id: 'healthcare',
+      blocked: true,
+      blockedReason: 'Healthcare apps are not available on Zappora. Contact Enterprise sales for a future release.',
       bookingSingular: 'Appointment',
       bookingPlural: 'Appointments',
       serviceSingular: 'Consultation',
@@ -321,8 +399,12 @@
       staffPlural: 'Sales Team',
       customerSingular: 'Buyer',
       bookCta: 'Schedule visit',
+      bookFlow: 'appointment',
       adminEyebrow: 'Brokerage Admin',
+      staffPortalEyebrow: 'Agent Portal',
+      customerPortalEyebrow: 'Buyer Portal',
       kpis: { today: "Today's visits", pending: 'Open leads', customers: 'Active buyers', revenue: 'Deal pipeline' },
+      customerDashboard: { kpi1: 'Scheduled visits', kpi2: 'Saved listings', empty: 'No site visits yet. Browse listings!' },
       roles: {
         admin: [
           { id: 'dashboard', label: 'Dashboard', icon: '▦' },
@@ -333,8 +415,8 @@
           { id: 'payments', label: 'Payments', icon: '💳', roles: ['admin'] },
           { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
         ],
-        trainer: TRAINER_NAV,
-        customer: CUSTOMER_NAV,
+        trainer: REAL_ESTATE_TRAINER_NAV,
+        customer: REAL_ESTATE_CUSTOMER_NAV,
       },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Broker Owner' },
@@ -431,9 +513,11 @@
       ? 'admin'
       : raw === 'staff' || raw === 'employee' || raw === 'associate' || raw === 'host'
         ? 'trainer'
-        : raw === 'guest' || raw === 'shopper' || raw === 'member' || raw === 'client'
+        : raw === 'guest' || raw === 'shopper' || raw === 'member' || raw === 'client' || raw === 'student' || raw === 'buyer'
           ? 'customer'
-          : raw;
+          : raw === 'coach' || raw === 'tech' || raw === 'agent'
+            ? 'trainer'
+            : raw;
     const nav = pack.roles?.[normalized] || pack.roles?.customer || CUSTOMER_NAV;
     return nav.filter((item) => !item.roles || item.roles.includes(normalized));
   }

@@ -124,7 +124,7 @@
         'Private Deployments',
         'Advanced Account Manager',
         'Custom SLA (contract-only, measured SLO)',
-        'HIPAA-ready controls (Scale healthcare)',
+        'Dedicated infrastructure options (Enterprise)',
         'Onboarding & Training',
         'Migration Support',
         '24/7 Dedicated Support',

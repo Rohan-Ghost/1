@@ -45,7 +45,9 @@ class TestDomainPackNav(unittest.TestCase):
         self.assertEqual(normalize_role("host"), "trainer")
 
     def test_list_orders_filters_by_customer(self):
-        tenant_id = "tenant_nav_test"
+        import os
+        os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
+        tenant_id = "tenant_nav_test_local"
         from tenant_runtime.repository import put_entity
 
         put_entity(
