@@ -39,7 +39,7 @@
       this.options = options || {};
       this.runtime = RT();
       this.view = options.initialView || 'dashboard';
-      this.loginRole = 'admin';
+      this.authMode = options.initialView === 'signup' ? 'signup' : 'login';
       this.loginError = '';
       this.wizardStep = 0;
       this.wizardDraft = {};
@@ -119,35 +119,40 @@
     }
 
     renderLogin() {
-      const business = this.state?.business?.name || this.runtime.getConfig().appName || 'Your Gym';
-      const pack = this.pack || getPack({ business: { name: business, category: 'Fitness' } });
-      const creds = pack.defaultCredentials || {};
-      const emails = pack.defaultEmails || {};
-      const roles = [
-        { id: 'admin', label: creds.admin?.label || 'Business Owner', email: emails.admin, password: creds.admin?.password },
-        { id: 'trainer', label: creds.trainer?.label || 'Trainer', email: emails.trainer, password: creds.trainer?.password },
-        { id: 'customer', label: creds.customer?.label || 'Member', email: emails.customer, password: creds.customer?.password },
-      ];
-      const selected = roles.find((r) => r.id === this.loginRole) || roles[0];
+      const business = this.state?.business?.name || this.runtime.getConfig().appName || 'Your Business';
       const isProduction = (this.runtime.getConfig().mode || 'production') === 'production';
-      const passwordValue = isProduction ? '' : escapeHtml(selected.password);
-      const passwordAttrs = isProduction ? 'placeholder="Your password" autocomplete="current-password"' : `value="${passwordValue}" autocomplete="current-password"`;
+      const isSignup = this.authMode === 'signup';
+      const title = isSignup ? 'Create your account' : 'Welcome back';
+      const subtitle = isSignup
+        ? 'Sign up to book appointments and manage your membership.'
+        : 'Log in with your email and password.';
       return `
         <div class="app-shell__login">
           <div class="app-shell__login-card">
             <h1>${escapeHtml(business)}</h1>
-            <p>Sign in to your account</p>
-            <div class="app-shell__role-tabs">
-              ${roles.map((r) => `<button type="button" class="app-shell__role-tab${r.id === this.loginRole ? ' is-active' : ''}" data-role="${r.id}">${escapeHtml(r.label)}</button>`).join('')}
+            <p>${escapeHtml(subtitle)}</p>
+            <div class="app-shell__auth-tabs">
+              <button type="button" class="app-shell__auth-tab${!isSignup ? ' is-active' : ''}" data-auth-mode="login">Log in</button>
+              <button type="button" class="app-shell__auth-tab${isSignup ? ' is-active' : ''}" data-auth-mode="signup">Sign up</button>
             </div>
             <div id="zp-shell-toast" class="app-shell__toast" hidden></div>
             ${this.loginError ? `<p class="app-shell__login-error">${escapeHtml(this.loginError)}</p>` : ''}
-            <form class="app-shell__login-form" data-form="login">
-              <label>Email<input type="email" name="email" value="${escapeHtml(selected.email)}" required autocomplete="username" /></label>
-              <label>Password<input type="password" name="password" ${passwordAttrs} required /></label>
-              <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Sign in</button>
+            ${isSignup ? `
+            <form class="app-shell__login-form" data-form="signup">
+              <label>Full name<input type="text" name="name" required autocomplete="name" placeholder="Your name" /></label>
+              <label>Email<input type="email" name="email" required autocomplete="username" placeholder="you@example.com" /></label>
+              <label>Password<input type="password" name="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters" /></label>
+              <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Create account</button>
             </form>
-            <p class="app-shell__login-hint">${isProduction ? 'Use your provisioned business credentials.' : 'Demo credentials shown for preview.'}</p>
+            <p class="app-shell__login-hint">Public signup creates a client account. Staff and owner accounts are provisioned by your business.</p>
+            ` : `
+            <form class="app-shell__login-form" data-form="login">
+              <label>Email<input type="email" name="email" required autocomplete="username" placeholder="you@example.com" /></label>
+              <label>Password<input type="password" name="password" required autocomplete="current-password" placeholder="Your password" /></label>
+              <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Log in</button>
+            </form>
+            <p class="app-shell__login-hint">${isProduction ? 'Use your provisioned credentials. You will be routed to the correct portal for your role.' : 'Demo mode — use any provisioned test account.'}</p>
+            `}
           </div>
         </div>`;
     }
@@ -594,7 +599,7 @@
           this.bind();
           return;
         }
-        if (el.dataset.role) { this.loginRole = el.dataset.role; this.render(); this.bind(); return; }
+        if (el.dataset.authMode) { this.authMode = el.dataset.authMode; this.loginError = ''; this.render(); this.bind(); return; }
         if (el.dataset.action === 'logout') { this.runtime.logout(); this.view = 'dashboard'; this.render(); this.bind(); global.ZapporaProductionSiteBridge?.updateAuthUi?.(); return; }
         if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
         if (el.dataset.action === 'book-wizard') {
@@ -713,13 +718,34 @@
           const email = form.email.value.trim();
           const password = form.password.value;
           try {
-            await this.runtime.signIn(email, password, this.loginRole);
+            await this.runtime.signIn(email, password);
             this.loginError = '';
             this.view = 'dashboard';
             await this.refresh();
             global.ZapporaProductionSiteBridge?.updateAuthUi?.();
           } catch (err) {
-            this.loginError = err.message || 'Sign in failed';
+            this.loginError = err.message || 'Log in failed';
+            this.render(); this.bind();
+          }
+          return;
+        }
+        if (form.dataset.form === 'signup') {
+          e.preventDefault();
+          const name = form.name.value.trim();
+          const email = form.email.value.trim();
+          const password = form.password.value;
+          try {
+            await this.runtime.signUp(email, password, name, 'customer');
+            if (!this.runtime.getSession().authenticated) {
+              await this.runtime.signIn(email, password);
+            }
+            this.loginError = '';
+            this.authMode = 'login';
+            this.view = 'dashboard';
+            await this.refresh();
+            global.ZapporaProductionSiteBridge?.updateAuthUi?.();
+          } catch (err) {
+            this.loginError = err.message || 'Sign up failed';
             this.render(); this.bind();
           }
           return;

@@ -12,6 +12,8 @@ $files = @(
     "frontend/runtime/production-domain-packs.js",
     "frontend/runtime/production-runtime.js",
     "frontend/runtime/production-app-shell.js",
+    "frontend/runtime/production-site-bridge.js",
+    "frontend/runtime/production-runtime-loader.js",
     "frontend/runtime/production-shell.css",
     "frontend/config/vertical-policy.js"
 )

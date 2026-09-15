@@ -42,6 +42,9 @@
 .app-shell__login { min-height: 100%; display: grid; place-items: center; padding: 24px; background: linear-gradient(135deg, #1e1b4b, #312e81); }
 .app-shell__login-card { width: min(100%, 440px); background: var(--zp-surface); border-radius: 20px; padding: 28px; box-shadow: 0 24px 80px rgba(0,0,0,.3); }
 .app-shell__login-card h1 { margin: 0 0 8px; font-size: 22px; }
+.app-shell__auth-tabs { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin: 16px 0; }
+.app-shell__auth-tab { border: 1px solid var(--zp-border); background: transparent; border-radius: 10px; padding: 10px 6px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--zp-muted); }
+.app-shell__auth-tab.is-active { border-color: var(--zp-accent); color: var(--zp-accent); background: color-mix(in srgb, var(--zp-accent) 12%, transparent); }
 .app-shell__role-tabs { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 16px 0; }
 .app-shell__role-tab { border: 1px solid var(--zp-border); background: transparent; border-radius: 10px; padding: 10px 6px; font-size: 12px; cursor: pointer; color: var(--zp-muted); }
 .app-shell__role-tab.is-active { border-color: var(--zp-accent); color: var(--zp-accent); background: color-mix(in srgb, var(--zp-accent) 12%, transparent); }

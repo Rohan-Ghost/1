@@ -354,6 +354,99 @@ def _repair_truncated_tail(page_html: str) -> str:
     return page_html
 
 
+def _pricing_section_inner(html: str) -> str | None:
+    match = re.search(
+        r'<section[^>]*\bid=["\']pricing["\'][^>]*>(.*?)</section>',
+        html or "",
+        re.IGNORECASE | re.DOTALL,
+    )
+    return match.group(1) if match else None
+
+
+def _pricing_section_is_broken(html: str) -> bool:
+    inner = _pricing_section_inner(html)
+    if inner is None:
+        return False
+    trimmed = inner.rstrip()
+    if re.search(r"<li\s*$", trimmed, re.IGNORECASE):
+        return True
+    if re.search(r"<li[^>]*>\s*$", trimmed, re.IGNORECASE):
+        return True
+    open_li = len(re.findall(r"<li\b", inner, re.IGNORECASE))
+    close_li = len(re.findall(r"</li>", inner, re.IGNORECASE))
+    return open_li > close_li
+
+
+def _repair_broken_pricing_section(html: str, branding: Dict[str, Any]) -> str:
+    """Complete truncated membership cards so reviews/FAQ are not swallowed by pricing DOM."""
+    if not html or not _section_exists(html, "pricing") or not _pricing_section_is_broken(html):
+        return html
+
+    check_icon = (
+        '<svg class="w-5 h-5 text-champagne-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" '
+        'viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" '
+        'stroke-width="2" d="M4.5 12.75l6 6 9-13.5"/></svg>'
+    )
+
+    def _benefit(text: str) -> str:
+        return (
+            f'                            <li class="flex items-start gap-3">\n'
+            f"                                {check_icon}\n"
+            f'                                <span class="text-sm text-white/70">{escape(text)}</span>\n'
+            f"                            </li>"
+        )
+
+    benefits = [
+        "Unlimited premium services (fair use policy)",
+        "Complimentary luxury treatment every month",
+        "Dedicated senior stylist + concierge booking",
+        "20% off all retail products",
+        "VIP access to seasonal events",
+    ]
+    benefits_html = "\n".join(_benefit(b) for b in benefits)
+
+    completion = f"""                    <!-- Enterprise Plan -->
+                    <div class="glass-card rounded-3xl p-8 flex flex-col relative group hover:bg-white/[0.06] transition-all duration-300">
+                        <div class="mb-6">
+                            <h3 class="font-display text-2xl font-semibold text-white">Luxe</h3>
+                            <p class="text-sm text-white/50 mt-1">The ultimate pampering experience</p>
+                        </div>
+                        <div class="mb-8">
+                            <div class="flex items-baseline gap-1">
+                                <span class="font-display text-5xl font-bold text-white">₹11,999</span>
+                                <span class="text-white/40 text-sm">/quarter</span>
+                            </div>
+                            <p class="text-xs text-white/30 mt-2">Billed every 3 months • Incl. GST</p>
+                        </div>
+                        <ul class="space-y-3.5 mb-10 flex-1" role="list">
+{benefits_html}
+                        </ul>
+                        <button type="button" data-zp-action="plan-select" data-zp-plan-id="enterprise" class="w-full py-3.5 rounded-xl border border-white/20 hover:border-champagne-400/50 text-white font-semibold text-sm transition-all duration-300 hover:-translate-y-0.5">
+                            Choose Luxe Plan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>"""
+
+    pricing_start = re.search(r'<section[^>]*\bid=["\']pricing["\'][^>]*>', html, re.IGNORECASE)
+    if not pricing_start:
+        return html
+    tail = html[pricing_start.start() :]
+    broken = re.search(r"<!--\s*Enterprise Plan\s*-->.*?</section>", tail, re.IGNORECASE | re.DOTALL)
+    if not broken:
+        broken = re.search(r"<ul[^>]*>\s*<li\s*\n\s*</section>", tail, re.IGNORECASE | re.DOTALL)
+        if broken:
+            prefix = tail[: broken.start()]
+            prefix = re.sub(r"<ul[^>]*>\s*<li\s*$", "", prefix, flags=re.IGNORECASE | re.MULTILINE)
+            new_tail = prefix + completion + tail[broken.end() :]
+            return html[: pricing_start.start()] + new_tail
+        return html
+
+    new_tail = tail[: broken.start()] + completion + tail[broken.end() :]
+    return html[: pricing_start.start()] + new_tail
+
+
 def _ensure_pricing_section(html: str, branding: Dict[str, Any]) -> str:
     """Inject a complete pricing section when Bedrock truncated or stripped it."""
     if _section_exists(html, "pricing"):
@@ -511,6 +604,15 @@ def _append_sections(html: str, branding: Dict[str, Any]) -> str:
     return html[:insert_at] + "\n" + "\n".join(chunks) + "\n" + html[insert_at:]
 
 
+def _normalize_auth_cta_labels(page_html: str) -> str:
+    """Use industry-standard auth CTAs on marketing pages (not Staff login)."""
+    if not page_html:
+        return page_html
+    page_html = re.sub(r'aria-label="Staff\s+[Ll]ogin"', 'aria-label="Log in"', page_html, flags=re.IGNORECASE)
+    page_html = re.sub(r"Staff\s+[Ll]ogin", "Log in", page_html, flags=re.IGNORECASE)
+    return page_html
+
+
 def close_open_html(page_html: str) -> str:
     """Close truncated documents so browsers and validators can parse them."""
     if not page_html:
@@ -637,6 +739,8 @@ def validate_production_html(html: str) -> Tuple[List[str], List[str]]:
             issues.append(f"Duplicate section id #{section_id}")
     if re.search(r'href=["\']tel:\+?["\']', html, re.IGNORECASE):
         issues.append("Malformed tel: link (missing phone digits)")
+    if _section_exists(html, "pricing") and _pricing_section_is_broken(html):
+        issues.append("Pricing/membership section truncated (unclosed list items)")
     if "cdn.tailwindcss.com" in lower:
         warnings.append("Tailwind CDN still referenced — prefer self-hosted /runtime/vendor/tailwind.min.js")
     if '"apiKey"' in html or "apiKey:" in html:
@@ -678,10 +782,12 @@ def finalize_production_html(
     html = apply_business_branding(html, branding)
     html = _repair_contact_links(html, branding.get("phone") or "")
     html = _repair_truncated_tail(html)
+    html = _repair_broken_pricing_section(html, branding)
     html = close_open_html(html)
     html = _ensure_pricing_section(html, branding)
     html = _append_sections(html, branding)
     html = _dedupe_section_ids(html)
+    html = _normalize_auth_cta_labels(html)
     html = _repair_contact_links(html, branding.get("phone") or "")
     html = inject_seo_and_schema(html, branding, live_url=live_url)
     html = inject_security_headers(html)

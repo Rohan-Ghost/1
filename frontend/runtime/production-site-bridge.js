@@ -20,11 +20,17 @@
 
   function openShell(view) {
     const session = RT()?.getSession();
-    if (view === 'dashboard' && (!session?.authenticated || !RT().isAdminRole(session.user?.role))) {
+    if (view === 'dashboard' && !session?.authenticated) {
       openShell('login');
       return;
     }
-    Shell()?.open({ initialView: view === 'login' ? 'dashboard' : view });
+    Shell()?.open({ initialView: view });
+  }
+
+  function portalLabel(role) {
+    if (RT().isAdminRole(role)) return 'Dashboard';
+    if (RT().isTrainerRole(role)) return 'Staff portal';
+    return 'My account';
   }
 
   function handleAction(action, el) {
@@ -33,6 +39,9 @@
     switch (action) {
       case 'login':
         openShell('login');
+        break;
+      case 'signup':
+        openShell('signup');
         break;
       case 'dashboard':
         openShell('dashboard');
@@ -165,8 +174,9 @@
 
   function wireHeuristicCtas() {
     const bookPattern = /book|trial|join|reserve|schedule|get started|start free/i;
-    const authPattern = /log\s*in|sign\s*in/i;
-    const dashPattern = /dashboard|admin|portal/i;
+    const authPattern = /log\s*in|sign\s*in|staff\s*login/i;
+    const signupPattern = /sign\s*up|create\s*account|register/i;
+    const dashPattern = /dashboard|admin|portal|my account/i;
     document.querySelectorAll('a, button, [role="button"]').forEach((el) => {
       if (el.dataset.zpBound === '1' || el.hasAttribute('data-zp-action')) return;
       const text = (el.textContent || '').toLowerCase();
@@ -178,6 +188,11 @@
       if (authPattern.test(text)) {
         el.dataset.zpBound = '1';
         el.addEventListener('click', (e) => { e.preventDefault(); handleAction('login', el); }, true);
+        return;
+      }
+      if (signupPattern.test(text)) {
+        el.dataset.zpBound = '1';
+        el.addEventListener('click', (e) => { e.preventDefault(); handleAction('signup', el); }, true);
         return;
       }
       if (bookPattern.test(text) && !/view plan/i.test(text)) {
@@ -200,16 +215,32 @@
     bindAction(btn);
   }
 
+  function normalizeAuthLabels() {
+    document.querySelectorAll('a, button, [role="button"]').forEach((el) => {
+      const text = (el.textContent || '').trim();
+      if (/staff\s*login/i.test(text)) el.textContent = text.replace(/staff\s*login/gi, 'Log in');
+      const aria = el.getAttribute('aria-label') || '';
+      if (/staff\s*login/i.test(aria)) el.setAttribute('aria-label', aria.replace(/staff\s*login/gi, 'Log in'));
+    });
+  }
+
   function updateAuthUi() {
     const session = RT()?.getSession();
-    const isAdmin = session?.authenticated && RT().isAdminRole(session.user?.role);
+    const authenticated = session?.authenticated;
+    const role = session?.user?.role;
     document.querySelectorAll('[data-zp-action="dashboard"]').forEach((el) => {
-      el.style.display = isAdmin ? '' : 'none';
-      el.setAttribute('aria-hidden', isAdmin ? 'false' : 'true');
+      if (!authenticated) {
+        el.style.display = 'none';
+        el.setAttribute('aria-hidden', 'true');
+        return;
+      }
+      el.style.display = '';
+      el.setAttribute('aria-hidden', 'false');
+      el.textContent = portalLabel(role);
     });
     document.querySelectorAll('[data-zp-action="login"]').forEach((el) => {
-      if (session?.authenticated) {
-        el.textContent = session.user?.name?.split(' ')[0] || 'Account';
+      if (authenticated) {
+        el.textContent = portalLabel(role);
         el.setAttribute('data-zp-action', 'dashboard');
         el.dataset.zpBound = '0';
         bindAction(el);
@@ -227,6 +258,7 @@
     wireMarketingNav();
     wirePricingButtons();
     wireHeuristicCtas();
+    normalizeAuthLabels();
     updateAuthUi();
     try {
       await runtime.refreshCache();
