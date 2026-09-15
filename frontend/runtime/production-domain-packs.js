@@ -32,6 +32,34 @@
     { id: 'settings', label: 'Settings', icon: '⚙' },
   ];
 
+  const BUSINESS_ADMIN_NAV = [
+    { id: 'dashboard', label: 'Dashboard', icon: '▦' },
+    { id: 'members', label: 'Clients', icon: '👥', roles: ['admin'] },
+    { id: 'bookings', label: 'Meetings', icon: '📋' },
+    { id: 'classes', label: 'Services', icon: '💼' },
+    { id: 'payments', label: 'Invoices', icon: '💳', roles: ['admin'] },
+    { id: 'analytics', label: 'Analytics', icon: '📊', roles: ['admin'] },
+    { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
+  ];
+
+  const BUSINESS_TRAINER_NAV = [
+    { id: 'dashboard', label: 'My Dashboard', icon: '▦' },
+    { id: 'members', label: 'My Clients', icon: '👥' },
+    { id: 'bookings', label: 'Meetings', icon: '📋' },
+    { id: 'classes', label: 'Services', icon: '💼' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
+  const BUSINESS_CUSTOMER_NAV = [
+    { id: 'dashboard', label: 'My Portal', icon: '▦' },
+    { id: 'bookings', label: 'My Bookings', icon: '📅' },
+    { id: 'classes', label: 'Services', icon: '💼' },
+    { id: 'payments', label: 'Invoices', icon: '🧾' },
+    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'settings', label: 'Settings', icon: '⚙' },
+  ];
+
   const ADMIN_NAV = [
     { id: 'dashboard', label: 'Dashboard', icon: '▦' },
     { id: 'members', label: 'Members', icon: '👥', roles: ['admin'] },
@@ -196,6 +224,8 @@
       customerSingular: 'Client',
       bookCta: 'Book appointment',
       adminEyebrow: 'Salon Admin',
+      staffPortalEyebrow: 'Stylist Portal',
+      customerPortalEyebrow: 'Client Portal',
       kpis: { today: "Today's appointments", pending: 'Pending', customers: 'Active clients', revenue: 'Monthly revenue' },
       roles: { admin: BEAUTY_ADMIN_NAV, trainer: BEAUTY_TRAINER_NAV, customer: BEAUTY_CUSTOMER_NAV },
       defaultCredentials: {
@@ -436,8 +466,10 @@
       customerSingular: 'Client',
       bookCta: 'Book consultation',
       adminEyebrow: 'Business Admin',
+      staffPortalEyebrow: 'Consultant Portal',
+      customerPortalEyebrow: 'Client Portal',
       kpis: { today: "Today's meetings", pending: 'Open deals', customers: 'Clients', revenue: 'Revenue' },
-      roles: { admin: ADMIN_NAV, trainer: TRAINER_NAV, customer: CUSTOMER_NAV },
+      roles: { admin: BUSINESS_ADMIN_NAV, trainer: BUSINESS_TRAINER_NAV, customer: BUSINESS_CUSTOMER_NAV },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Owner' },
         trainer: { emailSuffix: 'consultant', password: 'Trainer@123', label: 'Consultant' },

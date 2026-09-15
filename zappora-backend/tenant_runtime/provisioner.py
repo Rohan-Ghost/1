@@ -9,6 +9,7 @@ import secrets
 from typing import Any, Dict, List, Optional
 
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
+from services.plan_entitlements import resolve_entitlements
 from tenant_runtime.cognito_provisioner import provision_cognito_users, users_from_seeds
 from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
 from tenant_runtime.seed_data import seeds_for_vertical
@@ -71,7 +72,9 @@ def provision_tenant_runtime(
         existing = None
     plan_id = ir.get("planId", "launch")
     plan_arch = plan_architecture or get_plan_architecture(plan_id)
-    entitled_features = plan_features(plan_arch) or features
+    ui_features = project.get("features") or ir.get("features") or features or []
+    entitlements = resolve_entitlements(plan_id, ui_features)
+    entitled_features = entitlements["enabledFeatures"]
     modules = _modules_for_features(entitled_features, compliance_zone)
 
     if existing and existing.get("project_id") == project_id and existing.get("status") == "live":
@@ -83,7 +86,7 @@ def provision_tenant_runtime(
                     **existing,
                     "modules": merged_modules,
                     "features": merged_features,
-                    "api_modules": plan_arch.get("apiModules", existing.get("api_modules") or []),
+                    "api_modules": entitlements.get("apiModules") or plan_arch.get("apiModules", existing.get("api_modules") or []),
                     "plan_id": plan_id,
                 })
             except Exception as exc:
@@ -111,7 +114,7 @@ def provision_tenant_runtime(
         "vertical": vertical,
         "plan_id": plan_id,
         "features": entitled_features,
-        "api_modules": plan_arch.get("apiModules", []),
+        "api_modules": entitlements.get("apiModules") or plan_arch.get("apiModules", []),
         "compliance_zone": compliance_zone,
         "scale_profile": scale_profile,
         "identity": identity,
@@ -186,6 +189,12 @@ def _modules_for_features(features: List[str], zone: str) -> Dict[str, Any]:
         modules["white_label"] = True
     if "maps" in feature_set:
         modules["maps"] = True
+    if "ai_assistant" in feature_set or "ai" in feature_set:
+        modules["ai_assistant"] = True
+    if "role_management" in feature_set:
+        modules["role_management"] = True
+    if "marketing" in feature_set:
+        modules["crm"] = True
     return modules
 
 

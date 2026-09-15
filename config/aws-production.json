@@ -44,7 +44,8 @@
                     "domain":  "https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com"
                 },
     "amplify":  {
-                    "appId":  "d20kfrefzf4l9a"
+                    "appId":  "d20kfrefzf4l9a",
+                    "tenantHostingAppId":  "dwsc929pwn9h7"
                 },
     "tenantApiGateways":  {
                               "launch":  {

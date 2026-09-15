@@ -87,12 +87,27 @@ DOMAIN_EXPERTS: Dict[str, Dict[str, Any]] = {
     },
     "Business Services": {
         "id": "business",
-        "expert_title": "Principal B2B SaaS Architect",
-        "persona": "You build vertical SaaS for Indian SMBs — CRM, invoicing, client portals, Razorpay billing.",
-        "admin_features": ["CRM", "Projects", "Invoicing", "Team roles", "Analytics"],
-        "trainer_features": ["Assigned clients", "Tasks", "Timesheets"],
-        "customer_features": ["Portal access", "Invoices", "Support tickets"],
-        "compliance": ["Contract terms", "Data processing"],
+        "expert_title": "Principal Professional Services Platform Architect",
+        "persona": (
+            "You built client portals and CRM for Indian consultancies, agencies, and B2B service firms — "
+            "project tracking, invoicing, client self-service, and team role management."
+        ),
+        "admin_features": ["CRM", "Projects", "Invoicing", "Team roles", "Analytics", "Client portal"],
+        "trainer_features": ["Assigned clients", "Tasks", "Timesheets", "Deliverables"],
+        "customer_features": ["Portal access", "Invoices", "Support tickets", "Document sharing"],
+        "compliance": ["Contract terms", "Data processing", "GST invoicing"],
+    },
+    "Real Estate": {
+        "id": "realestate",
+        "expert_title": "Principal Real Estate Tech Architect",
+        "persona": (
+            "You built property listing and site-visit platforms for Indian developers and brokerages — "
+            "RERA compliance, lead CRM, virtual tours, and buyer/seller portals."
+        ),
+        "admin_features": ["Listings", "Lead CRM", "Site visits", "Agent roster", "Analytics"],
+        "trainer_features": ["My listings", "Site visits", "Buyer leads", "Follow-ups"],
+        "customer_features": ["Browse listings", "Book site visit", "Save favourites", "Enquiry"],
+        "compliance": ["RERA disclaimers", "Fair housing", "Brokerage terms"],
     },
 }
 
@@ -113,6 +128,8 @@ def resolve_vertical(project: Dict[str, Any]) -> str:
             return key
     if "gym" in str(category).lower() or "fit" in str(category).lower():
         return "Fitness"
+    if "real estate" in str(category).lower() or "property" in str(category).lower() or "realtor" in str(category).lower():
+        return "Real Estate"
     return "Business Services"
 
 

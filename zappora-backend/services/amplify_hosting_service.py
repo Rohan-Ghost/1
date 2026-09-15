@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import os
+import time
 import zipfile
 from typing import Any, Dict, Optional
 
@@ -12,9 +13,12 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.runtime_config import build_client_runtime_config
-from services.web_deploy_service import deploy_production_web, inject_production_runtime, post_process_production_html
+from services.web_deploy_service import inject_production_runtime, post_process_production_html
 
 logger = logging.getLogger(__name__)
+
+_JOB_WAIT_SECONDS = int(os.environ.get("SF2_AMPLIFY_JOB_WAIT_SECONDS", "90"))
+_JOB_POLL_INTERVAL = 3
 
 
 def _amplify_client():
@@ -38,29 +42,28 @@ def _build_zip(html: str) -> bytes:
     return buffer.getvalue()
 
 
-def deploy_to_amplify(
-    *,
+def _wait_for_job(client, app_id: str, branch: str, job_id: str) -> str:
+    deadline = time.time() + _JOB_WAIT_SECONDS
+    status = "PENDING"
+    while time.time() < deadline:
+        job = client.get_job(appId=app_id, branchName=branch, jobId=job_id)["job"]["summary"]
+        status = job.get("status", "PENDING")
+        if status in ("SUCCEED", "FAILED", "CANCELLED"):
+            break
+        time.sleep(_JOB_POLL_INTERVAL)
+    return status
+
+
+def _prepare_html(
     html: str,
+    *,
+    project: Dict[str, Any],
+    tenant_config: Dict[str, Any],
     project_id: str,
     app_name: str,
-    tenant_config: Dict[str, Any],
-    plan_tier: str = "launch",
-    amplify_app_id: Optional[str] = None,
-    project: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
-    """
-    Deploy tenant web app to AWS Amplify Hosting (branch per app).
-    Falls back to S3+CloudFront live path when Amplify is unavailable.
-    """
-    app_id = (
-        amplify_app_id
-        or os.environ.get("AMPLIFY_APP_ID")
-        or tenant_config.get("amplifyAppId")
-        or "d20kfrefzf4l9a"
-    )
-    branch = _branch_name(plan_tier, project_id)
-    project = project or {}
-    live_url = f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
+    s3_backup_url: str = "",
+) -> str:
+    live_url = s3_backup_url or f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
     page_html = post_process_production_html(
         html,
         project=project,
@@ -71,70 +74,94 @@ def deploy_to_amplify(
         tenant_config=tenant_config,
         app_name=app_name,
         project=project,
-        extra={"hosting": "amplify"},
+        extra={"hosting": "amplify", "s3BackupUrl": s3_backup_url},
     )
-    page_html = inject_production_runtime(page_html, runtime_config)
+    return inject_production_runtime(page_html, runtime_config)
 
+
+def deploy_to_amplify(
+    *,
+    html: str,
+    project_id: str,
+    app_name: str,
+    tenant_config: Dict[str, Any],
+    plan_tier: str = "launch",
+    amplify_app_id: Optional[str] = None,
+    project: Optional[Dict[str, Any]] = None,
+    s3_backup_url: str = "",
+) -> Dict[str, Any]:
+    """
+    Deploy tenant web app to AWS Amplify Hosting (branch per app).
+    S3 artifact should already exist — this publishes the same HTML to Amplify.
+    """
+    app_id = (
+        amplify_app_id
+        or os.environ.get("SF2_TENANT_AMPLIFY_APP_ID")
+        or os.environ.get("AMPLIFY_TENANT_APP_ID")
+        or tenant_config.get("amplifyAppId")
+        or os.environ.get("AMPLIFY_APP_ID")
+        or "dwsc929pwn9h7"
+    )
+    branch = _branch_name(plan_tier, project_id)
+    project = project or {}
+    page_html = _prepare_html(
+        html,
+        project=project,
+        tenant_config=tenant_config,
+        project_id=project_id,
+        app_name=app_name,
+        s3_backup_url=s3_backup_url,
+    )
+
+    client = _amplify_client()
     try:
-        client = _amplify_client()
-        try:
-            client.create_branch(
-                appId=app_id,
-                branchName=branch,
-                description=f"Zappora {plan_tier} — {app_name}",
-                enableAutoBuild=False,
-                stage="PRODUCTION",
-            )
-        except ClientError as exc:
-            if exc.response["Error"]["Code"] not in ("EntityAlreadyExistsException", "BadRequestException"):
-                raise
-
-        deployment = client.create_deployment(appId=app_id, branchName=branch)
-        job_id = deployment["jobId"]
-        upload_url = deployment["zipUploadUrl"]
-
-        import urllib.request
-
-        request = urllib.request.Request(
-            upload_url,
-            data=_build_zip(page_html),
-            method="PUT",
-            headers={"Content-Type": "application/zip"},
+        client.create_branch(
+            appId=app_id,
+            branchName=branch,
+            description=f"Zappora {plan_tier} — {app_name}",
+            enableAutoBuild=False,
+            stage="PRODUCTION",
         )
-        with urllib.request.urlopen(request, timeout=120) as response:
-            if response.status not in (200, 201, 204):
-                raise RuntimeError(f"Amplify zip upload failed: HTTP {response.status}")
+    except ClientError as exc:
+        code = exc.response["Error"]["Code"]
+        if code not in ("EntityAlreadyExistsException",):
+            logger.warning("Amplify create_branch: %s", exc)
 
-        client.start_deployment(appId=app_id, branchName=branch, jobId=job_id)
-        default_domain = client.get_app(appId=app_id)["app"]["defaultDomain"]
-        live_url = f"https://{branch}.{default_domain}"
+    deployment = client.create_deployment(appId=app_id, branchName=branch)
+    job_id = deployment["jobId"]
+    upload_url = deployment["zipUploadUrl"]
 
-        return {
-            "provider": "amplify",
-            "liveUrl": live_url,
-            "websiteUrl": live_url,
-            "amplifyAppId": app_id,
-            "amplifyBranch": branch,
-            "amplifyJobId": job_id,
-            "cloudFrontAttached": True,
-            "status": "deployed",
-        }
-    except Exception as exc:
-        logger.warning("Amplify deploy failed, using CloudFront fallback: %s", exc)
-        fallback_url = deploy_production_web(
-            preview_url=tenant_config.get("previewUrl", ""),
-            project_id=project_id,
-            tenant_config=tenant_config,
-            app_name=app_name,
-            production_html=html,
-            project=project,
-        )
-        return {
-            "provider": "cloudfront",
-            "liveUrl": fallback_url,
-            "websiteUrl": fallback_url,
-            "amplifyAppId": app_id,
-            "amplifyBranch": branch,
-            "fallbackReason": str(exc),
-            "status": "deployed" if fallback_url else "failed",
-        }
+    import urllib.request
+
+    request = urllib.request.Request(
+        upload_url,
+        data=_build_zip(page_html),
+        method="PUT",
+        headers={"Content-Type": "application/zip"},
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        if response.status not in (200, 201, 204):
+            raise RuntimeError(f"Amplify zip upload failed: HTTP {response.status}")
+
+    client.start_deployment(appId=app_id, branchName=branch, jobId=job_id)
+    job_status = _wait_for_job(client, app_id, branch, job_id)
+    default_domain = client.get_app(appId=app_id)["app"]["defaultDomain"]
+    branch_meta = client.get_branch(appId=app_id, branchName=branch)["branch"]
+    display_name = branch_meta.get("displayName") or branch.replace("_", "-")
+    live_url = f"https://{display_name}.{default_domain}"
+
+    if job_status != "SUCCEED":
+        raise RuntimeError(f"Amplify deployment job {job_id} ended with status {job_status}")
+
+    return {
+        "provider": "amplify",
+        "liveUrl": live_url,
+        "websiteUrl": live_url,
+        "amplifyAppId": app_id,
+        "amplifyBranch": branch,
+        "amplifyJobId": job_id,
+        "amplifyJobStatus": job_status,
+        "s3BackupUrl": s3_backup_url,
+        "cloudFrontUrl": s3_backup_url,
+        "status": "deployed",
+    }

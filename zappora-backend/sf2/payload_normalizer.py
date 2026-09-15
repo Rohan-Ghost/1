@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 FEATURE_ALIASES = {
-    "ai assistant": "auth",
-    "ai": "auth",
+    "ai assistant": "ai_assistant",
+    "ai": "ai_assistant",
     "analytics": "analytics",
     "payments": "payments",
     "email": "email",
@@ -18,7 +18,7 @@ FEATURE_ALIASES = {
     "marketing": "marketing",
     "push notifications": "push",
     "push": "push",
-    "role management": "auth",
+    "role management": "role_management",
     "api access": "api_access",
     "white-label": "white_label",
     "white label": "white_label",

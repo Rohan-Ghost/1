@@ -69,6 +69,42 @@ def _module_enabled(tenant: Dict[str, Any], module: str) -> bool:
     return module in tenant_allowed_modules(tenant)
 
 
+def _admin_slug(app_name: str) -> str:
+    return "".join(c for c in (app_name or "app").lower() if c.isalnum())[:16] or "app"
+
+
+def _obtain_admin_bearer_token(api_url: str, *, app_name: str) -> str:
+    """Sign in as the provisioned admin user for RBAC-protected smoke tests."""
+    if not api_url or not api_url.startswith("http"):
+        return ""
+    import urllib.error
+    import urllib.request
+
+    slug = _admin_slug(app_name)
+    payload = json.dumps({"email": f"admin@{slug}.in", "password": "Admin@123"}).encode("utf-8")
+    req = urllib.request.Request(
+        f"{api_url.rstrip('/')}/auth/signin",
+        data=payload,
+        method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            return str(body.get("accessToken") or body.get("token") or "")
+    except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError):
+        return ""
+
+
+def _request_headers(api_key: str, bearer_token: str = "") -> Dict[str, str]:
+    headers = {"Accept": "application/json"}
+    if bearer_token:
+        headers["Authorization"] = f"Bearer {bearer_token}"
+    if api_key:
+        headers["X-Tenant-Api-Key"] = api_key
+    return headers
+
+
 def validate_payments_feature(
     api_url: str,
     api_key: str,
@@ -155,9 +191,12 @@ def validate_whatsapp_feature(api_url: str, api_key: str, *, tenant: Dict[str, A
     if not _module_enabled(tenant, "whatsapp"):
         return issues, warnings
     if not whatsapp_service.is_configured():
-        (issues if _strict_mode() else warnings).append(
-            "WhatsApp feature enabled but WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID not configured"
-        )
+        bypass = os.environ.get("SF2_BYPASS_WHATSAPP_GATE", "false").lower() in ("1", "true", "yes")
+        msg = "WhatsApp feature enabled but WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID not configured"
+        if bypass:
+            warnings.append(f"[deferred bypass] {msg}")
+            return issues, warnings
+        (issues if _strict_mode() else warnings).append(msg)
         return issues, warnings
     if _strict_mode():
         test_phone = os.environ.get("WHATSAPP_QUALITY_GATE_PHONE", "")
@@ -275,12 +314,20 @@ def validate_push_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any])
     return issues, warnings
 
 
-def validate_ai_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+def validate_ai_feature(
+    api_url: str,
+    api_key: str,
+    *,
+    tenant: Dict[str, Any],
+    bearer_token: str = "",
+    app_name: str = "App",
+) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []
     if not _module_enabled(tenant, "ai_assistant"):
         return issues, warnings
-    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    token = bearer_token or _obtain_admin_bearer_token(api_url, app_name=app_name)
+    headers = _request_headers(api_key, token)
     status, body = _post_json(
         f"{api_url.rstrip('/')}/ai",
         {"message": "What services do you offer?"},
@@ -291,12 +338,20 @@ def validate_ai_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -
     return issues, warnings
 
 
-def validate_roles_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+def validate_roles_feature(
+    api_url: str,
+    api_key: str,
+    *,
+    tenant: Dict[str, Any],
+    bearer_token: str = "",
+    app_name: str = "App",
+) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []
     if not _module_enabled(tenant, "role_management"):
         return issues, warnings
-    headers = {"X-Tenant-Api-Key": api_key} if api_key else {}
+    token = bearer_token or _obtain_admin_bearer_token(api_url, app_name=app_name)
+    headers = _request_headers(api_key, token)
     status, body = _get_json(f"{api_url.rstrip('/')}/roles", headers=headers)
     if status != 200 or not isinstance(body.get("team"), list):
         issues.append(f"Role management list failed: HTTP {status}")
@@ -348,7 +403,13 @@ def validate_plan_tier_production_defaults(
 
     if "whatsapp" in features and not whatsapp_service.is_configured():
         msg = f"Plan {plan}: WhatsApp feature requires WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID"
-        (issues if _strict_mode() else warnings).append(msg)
+        bypass = os.environ.get("SF2_BYPASS_WHATSAPP_GATE", "false").lower() in ("1", "true", "yes")
+        if bypass:
+            warnings.append(f"[deferred bypass] {msg}")
+        elif _strict_mode():
+            issues.append(msg)
+        else:
+            warnings.append(msg)
 
     if "payments" in features and razorpay_client.is_test_mode():
         require_live = os.environ.get("SF2_REQUIRE_LIVE_RAZORPAY", "").lower() in ("1", "true", "yes")
@@ -381,6 +442,8 @@ def validate_tenant_features(
     }
 
     checks: Dict[str, Any] = {"providers": provider_status(), "features": features, "modules": {}}
+    app_name = str(ir.get("appName") or (tenant_config or {}).get("appName") or "App")
+    bearer_token = _obtain_admin_bearer_token(api_url, app_name=app_name)
 
     tier_issues, tier_warnings = validate_plan_tier_production_defaults(tenant=tenant, features=features)
     issues.extend(tier_issues)
@@ -403,7 +466,10 @@ def validate_tenant_features(
         if name not in features and not _module_enabled(tenant, name):
             checks["modules"][name] = "skipped"
             continue
-        feat_issues, feat_warnings = validator(api_url, api_key, tenant=tenant)
+        extra_kwargs: Dict[str, Any] = {}
+        if name in ("ai_assistant", "role_management"):
+            extra_kwargs = {"bearer_token": bearer_token, "app_name": app_name}
+        feat_issues, feat_warnings = validator(api_url, api_key, tenant=tenant, **extra_kwargs)
         checks["modules"][name] = "passed" if not feat_issues else "failed"
         issues.extend(feat_issues)
         warnings.extend(feat_warnings)

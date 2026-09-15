@@ -23,7 +23,7 @@
                                  "hosting":  {
                                                  "provider":  "amplify",
                                                  "fallback":  "cloudfront",
-                                                 "amplifyAppId":  "d20kfrefzf4l9a",
+                                                 "amplifyAppId":  "dwsc929pwn9h7",
                                                  "branchPrefix":  "live-launch",
                                                  "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
                                              },
@@ -81,7 +81,7 @@
                                  "hosting":  {
                                                  "provider":  "amplify",
                                                  "fallback":  "cloudfront",
-                                                 "amplifyAppId":  "d20kfrefzf4l9a",
+                                                 "amplifyAppId":  "dwsc929pwn9h7",
                                                  "branchPrefix":  "live-growth",
                                                  "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
                                              },
@@ -98,7 +98,9 @@
                                                   "crm",
                                                   "whatsapp",
                                                   "maps",
-                                                  "payments"
+                                                  "payments",
+                                                  "ai_assistant",
+                                                  "role_management"
                                               ],
                                  "apiModules":  [
                                                     "core",
@@ -106,11 +108,13 @@
                                                     "analytics",
                                                     "email",
                                                     "services",
+                                                    "payments",
                                                     "booking",
                                                     "crm",
-                                                    "payments",
                                                     "whatsapp",
-                                                    "maps"
+                                                    "maps",
+                                                    "ai_assistant",
+                                                    "role_management"
                                                 ],
                                  "mobile":  {
                                                 "codebuildProject":  "zappora-mobile-apk-build",
@@ -139,7 +143,7 @@
                                 "hosting":  {
                                                 "provider":  "amplify",
                                                 "fallback":  "cloudfront",
-                                                "amplifyAppId":  "d20kfrefzf4l9a",
+                                                "amplifyAppId":  "dwsc929pwn9h7",
                                                 "branchPrefix":  "live-scale",
                                                 "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
                                             },

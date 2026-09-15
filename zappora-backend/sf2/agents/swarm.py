@@ -6,7 +6,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from services.bedrock_converse import bedrock_enabled, extract_html
-from services.html_completeness import build_backend_security_summary, html_review_excerpt, validate_production_html
+from services.html_completeness import build_backend_security_summary, detect_saas_platform_marketing, html_review_excerpt, validate_production_html
 from services.preview_proxy_service import fetch_clean_preview_html, fetch_preview_html
 from services.web_deploy_service import post_process_production_html
 from sf2.agents.base import run_agent
@@ -22,6 +22,7 @@ from sf2.agents.prompts import (
     devops_user_prompt,
     frontend_user_prompt,
     quality_user_prompt,
+    qa_director_user_prompt,
     security_user_prompt,
     supervisor_user_prompt,
 )
@@ -190,6 +191,13 @@ def run_frontend_agent(
         )
         candidate_score = _html_quality_score(candidate)
         preview_score = _html_quality_score(finalized_preview) if finalized_preview else 0
+        saas_on_preview = detect_saas_platform_marketing(finalized_preview or "")
+        saas_on_agent = detect_saas_platform_marketing(candidate)
+        if saas_on_agent and not saas_on_preview:
+            logger.info("Rejecting agent HTML with SaaS platform marketing copy")
+            candidate_score = min(candidate_score, 40)
+        if saas_on_preview and not saas_on_agent:
+            preview_score = min(preview_score, 40)
         if finalized_preview and (candidate_score < preview_score or candidate_score < 70):
             logger.info(
                 "Using finalized preview over agent HTML (scores preview=%s agent=%s)",
@@ -343,6 +351,54 @@ def run_quality_agent(
     data = result.get("data") or {}
     data["source"] = result.get("source", "agent_quality")
     data.setdefault("passed", True)
+    return data
+
+
+def run_qa_director_agent(
+    project: Dict[str, Any],
+    *,
+    quality_gate: Dict[str, Any],
+    categories: Dict[str, List[str]],
+    supervisor_plan: Dict[str, Any],
+    cycle: int = 1,
+) -> Dict[str, Any]:
+    """Senior QA director — triage gate failures and assign owner agents."""
+    expert = supervisor_plan.get("expert") or expert_for_project(project)
+    fallback = {
+        "passed": quality_gate.get("passed", False),
+        "score": 0 if quality_gate.get("issues") else 85,
+        "issues": quality_gate.get("issues") or [],
+        "warnings": quality_gate.get("warnings") or [],
+        "agentAssignments": {
+            "integrations": categories.get("integrations") or [],
+            "backend": categories.get("modules") or categories.get("api") or [],
+            "security": categories.get("html") or [],
+            "devops": categories.get("mobile") or [],
+        },
+        "recommendation": "ship" if quality_gate.get("passed") else "hold",
+        "source": "deterministic_qa",
+    }
+    if not agents_enabled() or not bedrock_enabled():
+        return fallback
+
+    result = run_agent(
+        AGENTS["quality"],
+        session_id=_session_id(project),
+        system=QUALITY_SYSTEM,
+        prompt=qa_director_user_prompt(
+            project,
+            quality_gate=quality_gate,
+            categories=categories,
+            expert=expert,
+            cycle=cycle,
+        ),
+        parse_json=True,
+    )
+    data = result.get("data") or {}
+    data["source"] = result.get("source", "agent_qa_director")
+    data.setdefault("passed", not quality_gate.get("issues"))
+    data.setdefault("agentAssignments", fallback["agentAssignments"])
+    data.setdefault("recommendation", "ship" if data.get("passed") else "hold")
     return data
 
 

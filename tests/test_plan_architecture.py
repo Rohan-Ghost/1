@@ -47,6 +47,12 @@ class TestPlanArchitecture(unittest.TestCase):
     def test_enterprise_maps_to_scale(self):
         self.assertEqual(normalize_plan_id("enterprise"), "scale")
 
+    def test_config_path_exists(self):
+        from sf2 import plan_architecture as pa
+
+        path = pa._resolve_config_path()
+        self.assertTrue(path.is_file(), f"missing {path}")
+
 
 class TestPlanGate(unittest.TestCase):
     def test_launch_blocks_payments(self):

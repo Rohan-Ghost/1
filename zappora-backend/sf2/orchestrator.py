@@ -28,6 +28,7 @@ from sf2.bedrock_production import (
 from sf2.kiro.engine import run_kiro_spec_pipeline
 from sf2.payload_normalizer import normalize_deploy_payload
 from sf2.quality_gate import run_quality_gate
+from sf2.qa_orchestrator import run_production_qa_cycle
 from sf2.deployment_manifest import build_deployment_manifest, persist_deployment_manifest
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture
 from sf2.segregation import segregate_by_plan_and_features
@@ -416,7 +417,10 @@ def run_pipeline(
     )
     emit("BuildMobile", mobile_artifacts)
 
-    quality_gate = run_quality_gate(
+    quality_gate = run_production_qa_cycle(
+        project=project,
+        plan=plan,
+        supervisor_plan=supervisor_plan,
         html=production_html,
         api_url=backend.get("apiUrl", ""),
         api_key=(
@@ -429,6 +433,8 @@ def run_pipeline(
         artifacts=mobile_artifacts,
         ir=ir,
         tenant_config=tenant_config,
+        backend_data=backend,
+        plan_architecture=plan_architecture,
     )
     if not quality_gate["passed"]:
         emit("ProductionQualityGate", quality_gate)

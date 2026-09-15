@@ -79,7 +79,7 @@ def inject_production_runtime(page_html: str, config: Dict[str, Any]) -> str:
     safe_config.pop("apiKey", None)
 
     config_payload = json.dumps(safe_config, ensure_ascii=True)
-    v = "v=3"
+    v = "v=5"
     base = _runtime_assets_base()
     injection = (
         f"{PRODUCTION_MARKER}\n"

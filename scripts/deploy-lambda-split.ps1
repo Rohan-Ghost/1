@@ -37,6 +37,17 @@ foreach ($dir in $dirsToCopy) {
 }
 Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
 
+$configSrc = Join-Path $Root "config\plan-architecture.json"
+$configDstDir = Join-Path $Package "config"
+if (Test-Path $configSrc) {
+    if (Test-Path $configDstDir -PathType Leaf) { Remove-Item $configDstDir -Force }
+    New-Item -ItemType Directory -Path $configDstDir -Force | Out-Null
+    Copy-Item -Force $configSrc -Destination (Join-Path $configDstDir "plan-architecture.json")
+    Write-Host "  Bundled config/plan-architecture.json"
+} else {
+    Write-Warning "Missing config/plan-architecture.json - SF2 pipeline will fail at runtime"
+}
+
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
 Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
 

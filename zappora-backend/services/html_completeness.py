@@ -102,21 +102,36 @@ def _strip_preview_dashboard_region(page_html: str) -> str:
     return page_html
 
 
-def inject_security_headers(page_html: str) -> str:
-    """Add baseline security headers via meta tags (CDN/Lambda may also set response headers)."""
-    if not page_html or "Content-Security-Policy" in page_html:
-        return page_html
-    csp = (
+def _production_csp() -> str:
+    """CSP that allows Tailwind play CDN + Zappora runtime assets."""
+    return (
         "default-src 'self' https: data: blob:; "
-        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://d1m9w6nt5ms7rk.cloudfront.net; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com "
+        "https://*.cloudfront.net https://checkout.razorpay.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.cloudfront.net; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: https: blob:; "
-        "connect-src 'self' https:; "
+        "connect-src 'self' https: https://cdn.tailwindcss.com https://*.amazonaws.com "
+        "https://*.amazoncognito.com https://api.razorpay.com; "
+        "frame-src 'self' blob: https://*.cloudfront.net https://checkout.razorpay.com; "
         "frame-ancestors 'none'; "
         "base-uri 'self'; "
         "form-action 'self'"
     )
+
+
+def inject_security_headers(page_html: str) -> str:
+    """Add baseline security headers via meta tags (CDN/Lambda may also set response headers)."""
+    if not page_html:
+        return page_html
+    csp = _production_csp()
+    if "Content-Security-Policy" in page_html:
+        page_html = re.sub(
+            r'<meta\s+http-equiv=["\']Content-Security-Policy["\'][^>]*>\s*',
+            "",
+            page_html,
+            flags=re.IGNORECASE,
+        )
     block = (
         f'<meta http-equiv="Content-Security-Policy" content="{csp}" />\n'
         '<meta http-equiv="X-Content-Type-Options" content="nosniff" />\n'
@@ -206,7 +221,7 @@ def apply_business_branding(page_html: str, branding: Dict[str, Any]) -> str:
             chunk = chunk.replace("{{businessPhone}}", escape(phone))
             chunk = re.sub(
                 r'(<a[^>]*href=["\']tel:)[^"\']*?(["\'])',
-                rf"\1{tel_href}\2",
+                lambda match: f"{match.group(1)}{tel_href}{match.group(2)}",
                 chunk,
                 flags=re.IGNORECASE,
             )
@@ -255,8 +270,21 @@ def _infer_theme_classes(html: str, branding: Dict[str, Any]) -> Dict[str, str]:
     }
 
 
+_SAAS_PLATFORM_PATTERNS = (
+    r"salon empire",
+    r"all-in-one platform",
+    r"salon chains across india",
+    r"500\+ salon",
+    r"2m\+ appointments",
+    r"today['\u2019]?s dashboard",
+    r"platform features",
+    r"built for scale",
+    r"revenue processed",
+)
+
+
 def _strip_dashboard_widgets(page_html: str) -> str:
-    """Remove preview/admin dashboard blocks from public marketing pages."""
+    """Remove preview/admin dashboard blocks from public customer-facing pages."""
     if not page_html:
         return page_html
     page_html = re.sub(
@@ -272,24 +300,100 @@ def _strip_dashboard_widgets(page_html: str) -> str:
         page_html,
         flags=re.IGNORECASE,
     )
+    # Hero-side admin mockups (Today's Dashboard, fake KPI tiles)
+    page_html = re.sub(
+        r"<(?:div|aside|section)\b[^>]*>[\s\S]*?Today['\u2019]?s Dashboard[\s\S]*?</(?:div|aside|section)>",
+        "",
+        page_html,
+        flags=re.IGNORECASE,
+    )
+    page_html = re.sub(
+        r"<(?:div|section)\b[^>]*>[\s\S]*?data-zp-bind=[\s\S]*?</(?:div|section)>",
+        "",
+        page_html,
+        count=3,
+        flags=re.IGNORECASE,
+    )
+    # Platform vanity stats row (500+ chains, 2M+ appointments, etc.)
+    page_html = re.sub(
+        r"<(?:div|section)\b[^>]*>[\s\S]*?(?:500\+|2M\+|₹200Cr\+)[\s\S]*?</(?:div|section)>",
+        "",
+        page_html,
+        count=2,
+        flags=re.IGNORECASE,
+    )
     return page_html
 
 
+def detect_saas_platform_marketing(html: str) -> List[str]:
+    """Find copy/layout that markets a B2B platform instead of the customer's business."""
+    issues: List[str] = []
+    lower = (html or "").lower()
+    for pattern in _SAAS_PLATFORM_PATTERNS:
+        if re.search(pattern, lower):
+            issues.append(f"SaaS platform marketing detected: /{pattern}/i")
+    if re.search(r'data-zp-bind=["\'][^"\']+["\']', html or "", re.IGNORECASE):
+        issues.append("Admin dashboard widgets (data-zp-bind) on public marketing page")
+    if re.search(r"start free trial", lower) and "book now" not in lower and "book appointment" not in lower:
+        issues.append("Primary CTA is SaaS trial, not customer booking")
+    return issues
+
+
 def _repair_truncated_tail(page_html: str) -> str:
-    """Drop incomplete Bedrock tails (e.g. pricing grid cut mid-card) before closing tags."""
+    """Repair incomplete Bedrock tails — close tags instead of dropping whole sections."""
     if not page_html or "</html>" in page_html.lower():
         return page_html
-    # Remove dangling partial tags at EOF
     page_html = re.sub(r"<(?:div|section|article|button|a|span)[^>]*$", "", page_html, flags=re.IGNORECASE)
     page_html = re.sub(r'\sclass="[^"]*$', "", page_html)
     page_html = re.sub(r"<!--[^>]*$", "", page_html)
-    # If pricing section never closed, truncate back to its opening tag
     pricing = re.search(r'<section[^>]*\bid=["\']pricing["\'][^>]*>', page_html, re.IGNORECASE)
     if pricing:
         tail = page_html[pricing.start() :]
         if "</section>" not in tail.lower():
-            page_html = page_html[: pricing.start()]
+            page_html = page_html.rstrip() + "\n</section>\n"
     return page_html
+
+
+def _ensure_pricing_section(html: str, branding: Dict[str, Any]) -> str:
+    """Inject a complete pricing section when Bedrock truncated or stripped it."""
+    if _section_exists(html, "pricing"):
+        return html
+    app = escape(branding.get("appName") or "Business")
+    brand = branding.get("brandColor") or "#7c3aed"
+    block = f"""
+<section id="pricing" class="py-20 px-4 bg-white">
+  <div class="max-w-6xl mx-auto text-center">
+    <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Membership &amp; Packages</h2>
+    <p class="text-gray-600 mb-12 max-w-2xl mx-auto">Transparent ₹ pricing with GST. Book online and pay securely via Razorpay.</p>
+    <div class="grid md:grid-cols-3 gap-8">
+      <article class="rounded-2xl border border-gray-200 p-8 shadow-sm">
+        <h3 class="text-xl font-bold text-gray-900">Glow Starter</h3>
+        <p class="text-3xl font-bold mt-4" style="color:{brand}">₹999<span class="text-base font-normal text-gray-500">/visit</span></p>
+        <ul class="mt-6 text-left text-gray-600 space-y-2 text-sm"><li>Haircut &amp; blow dry</li><li>Basic facial</li><li>Online booking</li></ul>
+        <button type="button" data-zp-plan-id="starter" data-zp-action="plan-select" class="mt-8 w-full py-3 rounded-xl font-semibold text-white" style="background:{brand}">Choose Starter</button>
+      </article>
+      <article class="rounded-2xl border-2 p-8 shadow-lg relative" style="border-color:{brand}">
+        <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 text-xs font-bold text-white rounded-full" style="background:{brand}">Most Popular</span>
+        <h3 class="text-xl font-bold text-gray-900">Radiance Pro</h3>
+        <p class="text-3xl font-bold mt-4" style="color:{brand}">₹2,499<span class="text-base font-normal text-gray-500">/mo</span></p>
+        <ul class="mt-6 text-left text-gray-600 space-y-2 text-sm"><li>2 premium services / month</li><li>Priority slots</li><li>10% retail discount</li></ul>
+        <button type="button" data-zp-plan-id="pro" data-zp-action="plan-select" class="mt-8 w-full py-3 rounded-xl font-semibold text-white" style="background:{brand}">Start Membership</button>
+      </article>
+      <article class="rounded-2xl border border-gray-200 p-8 shadow-sm">
+        <h3 class="text-xl font-bold text-gray-900">Bridal Elite</h3>
+        <p class="text-3xl font-bold mt-4" style="color:{brand}">₹24,999<span class="text-base font-normal text-gray-500">/package</span></p>
+        <ul class="mt-6 text-left text-gray-600 space-y-2 text-sm"><li>Pre-wedding trials</li><li>Bridal hair &amp; makeup</li><li>Dedicated stylist</li></ul>
+        <button type="button" data-zp-plan-id="enterprise" data-zp-action="plan-select" class="mt-8 w-full py-3 rounded-xl font-semibold border-2 font-semibold" style="border-color:{brand};color:{brand}">Enquire Now</button>
+      </article>
+    </div>
+  </div>
+</section>"""
+    insert_at = html.lower().find('id="reviews"')
+    if insert_at == -1:
+        insert_at = html.lower().rfind("</body>")
+    if insert_at == -1:
+        return html + block
+    return html[:insert_at] + block + "\n" + html[insert_at:]
 
 
 def _dedupe_section_ids(page_html: str) -> str:
@@ -317,7 +421,7 @@ def _repair_contact_links(page_html: str, phone: str) -> str:
         chunk = re.sub(r'href=["\']tel:["\']', f'href="tel:{tel_href}"', chunk, flags=re.IGNORECASE)
         chunk = re.sub(
             r'(<a[^>]*href=["\']tel:)[^"\']*?(["\'])',
-            rf"\1{tel_href}\2",
+            lambda match: f"{match.group(1)}{tel_href}{match.group(2)}",
             chunk,
             flags=re.IGNORECASE,
         )
@@ -460,13 +564,29 @@ def inject_seo_and_schema(page_html: str, branding: Dict[str, Any], live_url: st
 
 
 def optimize_asset_loading(page_html: str, runtime_base: str) -> str:
-    """Prefer self-hosted runtime assets; defer non-critical CDN scripts."""
+    """Ensure Tailwind loads reliably; prefer CDN unless self-host verified."""
+    import os
+
     base = (runtime_base or "").rstrip("/")
-    if base:
-        page_html = page_html.replace("https://cdn.tailwindcss.com", f"{base}/vendor/tailwind.min.js")
+    self_host = os.environ.get("SF2_SELF_HOST_TAILWIND", "").lower() in ("1", "true", "yes")
+    tailwind_src = "https://cdn.tailwindcss.com"
+    if self_host and base:
+        tailwind_src = f"{base}/vendor/tailwind.min.js"
+    # Normalize any broken self-hosted refs back to CDN when not explicitly self-hosting
+    if base and not self_host:
+        page_html = page_html.replace(f"{base}/vendor/tailwind.min.js", tailwind_src)
+    if 'src="https://cdn.tailwindcss.com"' not in page_html and tailwind_src not in page_html:
+        if re.search(r"<head\b", page_html, re.IGNORECASE):
+            page_html = re.sub(
+                r"(<head[^>]*>)",
+                rf'\1\n    <script src="{tailwind_src}"></script>',
+                page_html,
+                count=1,
+                flags=re.IGNORECASE,
+            )
     page_html = re.sub(
-        r'(<script[^>]+src="https://cdn\.tailwindcss\.com[^"]*"[^>]*>)',
-        r'\1 defer',
+        r'(<script[^>]+src="(?:https://cdn\.tailwindcss\.com[^"]*|[^"]+/vendor/tailwind\.min\.js)"[^>]*>)',
+        r"\1",
         page_html,
         count=1,
     )
@@ -507,6 +627,9 @@ def validate_production_html(html: str) -> Tuple[List[str], List[str]]:
     if _PLACEHOLDER_RE.search(_apply_outside_scripts(html or "", lambda chunk: chunk)):
         issues.append("Unresolved template placeholders remain in production HTML")
     issues.extend(detect_script_pii_leaks(html))
+    saas_issues = detect_saas_platform_marketing(html)
+    if saas_issues:
+        issues.extend(saas_issues[:3])
     for section_id in ("reviews", "faq", "contact", "legal"):
         if not _section_exists(html, section_id):
             issues.append(f"Missing required section #{section_id}")
@@ -556,6 +679,7 @@ def finalize_production_html(
     html = _repair_contact_links(html, branding.get("phone") or "")
     html = _repair_truncated_tail(html)
     html = close_open_html(html)
+    html = _ensure_pricing_section(html, branding)
     html = _append_sections(html, branding)
     html = _dedupe_section_ids(html)
     html = _repair_contact_links(html, branding.get("phone") or "")

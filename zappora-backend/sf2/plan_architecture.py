@@ -14,14 +14,19 @@ def _resolve_config_path() -> Path:
     if override:
         return Path(override)
     here = Path(__file__).resolve()
+    # Lambda layout: /var/task/sf2/plan_architecture.py → /var/task/config/...
+    # Local dev: zappora-backend/sf2/... → repo-root config/...
     candidates = [
-        here.parents[2] / "config" / "plan-architecture.json",
         here.parents[1] / "config" / "plan-architecture.json",
+        here.parents[2] / "config" / "plan-architecture.json",
     ]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
-    return candidates[0]
+    raise FileNotFoundError(
+        "plan-architecture.json not found. Bundle config/plan-architecture.json into the Lambda package "
+        "or set PLAN_ARCHITECTURE_CONFIG."
+    )
 
 
 @lru_cache(maxsize=1)

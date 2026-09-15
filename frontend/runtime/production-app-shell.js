@@ -696,12 +696,6 @@
           } catch (err) { this.toast(err.message, 'error'); }
           return;
         }
-          try {
-            await this.runtime.createBooking({ serviceName: this.wizardDraft.serviceName, customer: this.wizardDraft.name, amount: this.wizardDraft.price, start: this.wizardDraft.date, status: 'confirmed' });
-            this.toast('Booking confirmed!', 'success');
-            this.view = 'dashboard'; this.render(); this.bind();
-          } catch (err) { this.toast(err.message, 'error'); }
-        }
       };
       this.root.onchange = async (e) => {
         const dateInput = e.target.closest('[data-wizard-date]');

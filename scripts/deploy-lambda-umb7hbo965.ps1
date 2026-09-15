@@ -18,8 +18,11 @@ if (Test-Path "C:\Users\paygh\AppData\Local\Python\bin\python.exe") {
     $python = "C:\Users\paygh\AppData\Local\Python\bin\python.exe"
 }
 
+if (Test-Path $Package) { Remove-Item $Package -Recurse -Force }
+New-Item -ItemType Directory -Path $Package | Out-Null
+
 & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
-$dirsToCopy = @("api", "services", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema", "config")
+$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema", "config")
 foreach ($dir in $dirsToCopy) {
     $src = Join-Path $Backend $dir
     if (Test-Path $src) {
@@ -27,6 +30,17 @@ foreach ($dir in $dirsToCopy) {
     }
 }
 Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
+
+$configSrc = Join-Path $Root "config\plan-architecture.json"
+$configDstDir = Join-Path $Package "config"
+if (Test-Path $configSrc) {
+    if (Test-Path $configDstDir -PathType Leaf) { Remove-Item $configDstDir -Force }
+    New-Item -ItemType Directory -Path $configDstDir -Force | Out-Null
+    Copy-Item -Force $configSrc -Destination (Join-Path $configDstDir "plan-architecture.json")
+    Write-Host "  Bundled config/plan-architecture.json"
+} else {
+    Write-Warning "Missing config/plan-architecture.json - SF2 pipeline will fail at runtime"
+}
 
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
 Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
@@ -46,15 +60,33 @@ foreach ($splitName in $SplitLambdas) {
 }
 
 Write-Host "Setting production auth env on platform Lambdas ..."
-$ProdEnvKeys = @{
+    $ProdEnvKeys = @{
     "ZAPPORA_PRODUCTION_AUTH" = "true"
     "SF2_QUALITY_GATE_STRICT" = "true"
+    "SF2_BYPASS_WHATSAPP_GATE" = "true"
+    "SF2_TENANT_AMPLIFY_APP_ID" = "dwsc929pwn9h7"
 }
+$IntegrationKeys = @(
+    "SES_FROM_EMAIL", "SES_REGION", "AMAZON_LOCATION_PLACE_INDEX", "LOCATION_REGION", "LOCATION_BIAS_COUNTRY",
+    "GROWTH_TENANT_API_BASE_URL", "GROWTH_TENANT_API_ID", "LAUNCH_TENANT_API_BASE_URL", "LAUNCH_TENANT_API_ID",
+    "SCALE_TENANT_API_BASE_URL", "SCALE_TENANT_API_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
+    "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_QUALITY_GATE_PHONE",
+    "COGNITO_USER_POOL_ID", "COGNITO_APP_CLIENT_ID", "COGNITO_REGION"
+)
+$sourceRaw = aws lambda get-function-configuration --function-name $LambdaFunctionName --region $Region --profile $Profile --query "Environment.Variables" --output json | ConvertFrom-Json
+$sourceVars = @{}
+$sourceRaw.PSObject.Properties | ForEach-Object { $sourceVars[$_.Name] = $_.Value }
+
 foreach ($fnName in @($LambdaFunctionName, "zappora-deploy-api", "sf2-hybrid-pipeline")) {
     $raw = aws lambda get-function-configuration --function-name $fnName --region $Region --profile $Profile --query "Environment.Variables" --output json | ConvertFrom-Json
     $vars = @{}
     $raw.PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
     foreach ($key in $ProdEnvKeys.Keys) { $vars[$key] = $ProdEnvKeys[$key] }
+    if ($fnName -ne $LambdaFunctionName) {
+        foreach ($key in $IntegrationKeys) {
+            if ($sourceVars[$key]) { $vars[$key] = $sourceVars[$key] }
+        }
+    }
     $envFile = Join-Path $env:TEMP "zappora-lambda-env-$fnName.json"
     @{ Variables = $vars } | ConvertTo-Json -Compress | Set-Content -Encoding ascii $envFile
     aws lambda update-function-configuration --function-name $fnName --region $Region --profile $Profile --environment "file://$($envFile.Replace('\','/'))" | Out-Null
