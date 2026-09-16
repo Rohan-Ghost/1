@@ -20,7 +20,9 @@
     "stepFunctions":  {
                           "previewPipeline":  "sf1-zappora-preview-pipeline-final",
                           "productionDeployment":  "sf2-production-deployment",
-                          "productionDeploymentArn":  "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+                          "productionDeploymentArn":  "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
+                          "productionDeploymentV2":  "sf2-production-deployment-v2",
+                          "productionDeploymentV2Arn":  "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2"
                       },
     "dynamodb":  {
                      "earlyAccessTable":  "EarlyAccessSignups-dev",

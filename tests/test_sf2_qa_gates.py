@@ -1,0 +1,56 @@
+"""Unit tests for SF2 distributed QA gates."""
+
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[1] / "zappora-backend"
+sys.path.insert(0, str(BACKEND))
+os.environ.setdefault(
+    "PLAN_ARCHITECTURE_CONFIG",
+    str(BACKEND.parent / "config" / "plan-architecture.json"),
+)
+
+from sf2.qa_gates import run_qa_backend, run_qa_frontend, run_qa_spec
+
+
+class TestQAGates(unittest.TestCase):
+    def test_qa_spec_passes_valid_planning(self):
+        state = {
+            "compliance": {"vertical": "beauty", "zone": "A"},
+            "segregation": {"platforms": ["web"]},
+            "plan_architecture": {"planId": "launch", "features": ["auth"]},
+            "supervisor_plan": {"plan": {}},
+        }
+        report = run_qa_spec(state)
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["gate"], "spec")
+
+    def test_qa_spec_fails_empty_platforms(self):
+        state = {
+            "compliance": {"vertical": "beauty", "zone": "A"},
+            "segregation": {"platforms": []},
+            "plan_architecture": {"planId": "launch", "features": ["auth"]},
+        }
+        report = run_qa_spec(state)
+        self.assertFalse(report["passed"])
+
+    def test_qa_backend_fails_missing_api(self):
+        report = run_qa_backend({"backend": {}, "tenant_config": {}})
+        self.assertFalse(report["passed"])
+
+    def test_qa_frontend_blocks_agent_review(self):
+        state = {
+            "production_html": "<!DOCTYPE html><html><body>" + "x" * 600 + "</body></html>",
+            "agent_review": {"blocked": True, "blockReason": "security"},
+            "plan_architecture": {"clientStack": {"architectureVersion": 2}},
+        }
+        report = run_qa_frontend(state)
+        self.assertFalse(report["passed"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -239,6 +239,7 @@ def upload_mobile_artifacts(
     live_url: str = "",
     production_html: str = "",
     app_tsx: Optional[str] = None,
+    use_expo_native: bool = False,
 ) -> Dict[str, str]:
     project_id = ir.get("projectId", "app")
     short_id = (ir.get("identity") or {}).get("shortId", "app")
@@ -255,7 +256,8 @@ def upload_mobile_artifacts(
     except ClientError as exc:
         logger.warning("Expo source upload failed: %s", exc)
 
-    if "android" in platforms and live_url:
+    if "android" in platforms and live_url and not use_expo_native:
+        # Architecture 1: Capacitor WebView shell via CodeBuild
         try:
             apk_result = build_installable_apk(
                 ir,
@@ -268,6 +270,10 @@ def upload_mobile_artifacts(
         except Exception as exc:
             logger.warning("APK CodeBuild failed: %s", exc)
             artifacts["androidBuildStatus"] = "codebuild_failed"
+    elif "android" in platforms and use_expo_native:
+        # Architecture 2: React Native / Expo — EAS build from monorepo source
+        artifacts["androidBuildStatus"] = "expo_eas"
+        artifacts["androidFramework"] = "react-native"
     elif "android" in platforms and artifacts.get("expoSourceZipUrl"):
         artifacts["androidBuildStatus"] = "source_only"
     elif "android" in platforms and not artifacts.get("androidApkUrl"):

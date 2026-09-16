@@ -1,6 +1,11 @@
 {
   "description": "Production environment variables for Zappora SF2 platform (account 386441242657, us-east-1)",
   "alwaysSet": {
+    "SF2_PIPELINE_VERSION": "v2",
+    "SF2_ARCHITECTURE_VERSION": "2",
+    "SF2_CLIENT_STACK": "typescript-nextjs-expo",
+    "SF2_ARTIFACT_BUCKET": "zappora-tenant-artifacts-prod",
+    "DEPLOYMENTS_TABLE": "zappora-deployments",
     "SF2_QUALITY_GATE_STRICT": "true",
     "ZAPPORA_PRODUCTION_AUTH": "true",
     "SF2_COMPLIANCE_AUDIT": "true",

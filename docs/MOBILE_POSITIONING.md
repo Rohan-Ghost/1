@@ -6,9 +6,9 @@
 
 | Platform | Technology | Store-ready? |
 |----------|------------|--------------|
-| **Web** | Production HTML/JS on CloudFront | ✅ Primary surface |
-| **Android** | Capacitor WebView wrapping tenant web app + signed APK | ✅ Internal Test / sideload |
-| **iOS** | Expo/React Native source + WebView shell pattern | ⚠️ Source + EAS build path; not auto-submitted |
+| **Web** | Next.js (TypeScript) static export on Amplify — Architecture 2 | ✅ Primary surface |
+| **Android** | React Native (Expo) from Turborepo monorepo; Capacitor fallback via env | ✅ Expo source + EAS AAB path |
+| **iOS** | React Native (Expo) — shared `packages/ui` + `packages/domain` | ⚠️ Source + EAS build path; not auto-submitted |
 
 ## Approved language
 

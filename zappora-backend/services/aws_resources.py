@@ -31,10 +31,16 @@ def account_id() -> str:
     return os.environ.get("AWS_ACCOUNT_ID", "")
 
 
+def production_pipeline_version() -> str:
+    return os.environ.get("SF2_PIPELINE_VERSION", "v2").lower()
+
+
 def state_machine_name(kind: str) -> str:
     env_key = {
         "preview": "PREVIEW_STATE_MACHINE_NAME",
         "production": "PRODUCTION_STATE_MACHINE_NAME",
+        "production_v2": "PRODUCTION_STATE_MACHINE_NAME_V2",
+        "production_v1": "PRODUCTION_STATE_MACHINE_NAME_V1",
     }.get(kind, "")
     if env_key and os.environ.get(env_key):
         return os.environ[env_key]
@@ -42,13 +48,23 @@ def state_machine_name(kind: str) -> str:
     cfg = load_production_config().get("stepFunctions", {})
     if kind == "preview":
         return cfg.get("previewPipeline", "sf1-zappora-preview-pipeline-final")
-    return cfg.get("productionDeployment", "sf2-production-deployment")
+    if kind == "production_v2":
+        return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
+    if kind == "production_v1":
+        return cfg.get("productionDeployment", "sf2-production-deployment")
+    if kind == "production":
+        if production_pipeline_version() == "v1":
+            return cfg.get("productionDeployment", "sf2-production-deployment")
+        return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
+    return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
 
 
 def state_machine_arn(kind: str) -> str:
     env_key = {
         "preview": "PREVIEW_STATE_MACHINE_ARN",
         "production": "PRODUCTION_STATE_MACHINE_ARN",
+        "production_v2": "SF2_STATE_MACHINE_ARN_V2",
+        "production_v1": "PRODUCTION_STATE_MACHINE_ARN",
     }.get(kind, "")
     if env_key and os.environ.get(env_key):
         return os.environ[env_key]
@@ -58,8 +74,15 @@ def state_machine_arn(kind: str) -> str:
         return explicit
 
     cfg = load_production_config().get("stepFunctions", {})
-    if kind == "production" and cfg.get("productionDeploymentArn"):
+    if kind == "production_v2" and cfg.get("productionDeploymentV2Arn"):
+        return cfg["productionDeploymentV2Arn"]
+    if kind in ("production", "production_v1") and cfg.get("productionDeploymentArn"):
         return cfg["productionDeploymentArn"]
+    if kind == "production":
+        if production_pipeline_version() == "v1" and cfg.get("productionDeploymentArn"):
+            return cfg["productionDeploymentArn"]
+        if cfg.get("productionDeploymentV2Arn"):
+            return cfg["productionDeploymentV2Arn"]
 
     acct = account_id()
     if not acct:

@@ -42,6 +42,74 @@ def _build_zip(html: str) -> bytes:
     return buffer.getvalue()
 
 
+def deploy_static_zip_to_amplify(
+    *,
+    zip_bytes: bytes,
+    project_id: str,
+    app_name: str,
+    plan_tier: str = "launch",
+    amplify_app_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Deploy a pre-built static site zip (e.g. Next.js out/) to Amplify Hosting."""
+    app_id = (
+        amplify_app_id
+        or os.environ.get("SF2_TENANT_AMPLIFY_APP_ID")
+        or os.environ.get("AMPLIFY_TENANT_APP_ID")
+        or os.environ.get("AMPLIFY_APP_ID")
+        or "dwsc929pwn9h7"
+    )
+    branch = _branch_name(plan_tier, project_id)
+    client = _amplify_client()
+    try:
+        client.create_branch(
+            appId=app_id,
+            branchName=branch,
+            description=f"Zappora {plan_tier} — {app_name} (Next.js)",
+            enableAutoBuild=False,
+            stage="PRODUCTION",
+        )
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] not in ("EntityAlreadyExistsException",):
+            logger.warning("Amplify create_branch: %s", exc)
+
+    deployment = client.create_deployment(appId=app_id, branchName=branch)
+    job_id = deployment["jobId"]
+    upload_url = deployment["zipUploadUrl"]
+
+    import urllib.request
+
+    request = urllib.request.Request(
+        upload_url,
+        data=zip_bytes,
+        method="PUT",
+        headers={"Content-Type": "application/zip"},
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        if response.status not in (200, 201, 204):
+            raise RuntimeError(f"Amplify zip upload failed: HTTP {response.status}")
+
+    client.start_deployment(appId=app_id, branchName=branch, jobId=job_id)
+    job_status = _wait_for_job(client, app_id, branch, job_id)
+    default_domain = client.get_app(appId=app_id)["app"]["defaultDomain"]
+    branch_meta = client.get_branch(appId=app_id, branchName=branch)["branch"]
+    display_name = branch_meta.get("displayName") or branch.replace("_", "-")
+    live_url = f"https://{display_name}.{default_domain}"
+
+    if job_status != "SUCCEED":
+        raise RuntimeError(f"Amplify deployment job {job_id} ended with status {job_status}")
+
+    return {
+        "provider": "amplify",
+        "liveUrl": live_url,
+        "websiteUrl": live_url,
+        "amplifyAppId": app_id,
+        "amplifyBranch": branch,
+        "amplifyJobId": job_id,
+        "amplifyJobStatus": job_status,
+        "status": "deployed",
+    }
+
+
 def _wait_for_job(client, app_id: str, branch: str, job_id: str) -> str:
     deadline = time.time() + _JOB_WAIT_SECONDS
     status = "PENDING"

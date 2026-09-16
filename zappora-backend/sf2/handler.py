@@ -1,5 +1,8 @@
 """
-SF2 pipeline Lambda handler — invoked by Step Functions or /sf2/run.
+SF2 v1 fallback Lambda handler — sf2-hybrid-pipeline monolith.
+
+Production uses sf2-production-deployment-v2 (distributed stage Lambdas).
+This handler remains for SF2_PIPELINE_VERSION=v1 rollback and /sf2/run local path.
 
 Payment gate: payload must include paymentVerified=true or come from
 captured payment record (enforced by caller).

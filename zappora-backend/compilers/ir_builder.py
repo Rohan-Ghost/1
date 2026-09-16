@@ -99,22 +99,44 @@ def compile_ui(ir: Dict[str, Any]) -> Dict[str, Any]:
 def compile_web(ir: Dict[str, Any], ui_result: Dict[str, Any]) -> Dict[str, Any]:
     """Compile web deployment config from IR."""
     identity = ir.get("identity") or {}
+    plan_arch = ir.get("planArchitecture") or {}
+    client_stack = plan_arch.get("clientStack") or {}
+    arch_version = int(client_stack.get("architectureVersion", 2))
+    web_stack = client_stack.get("web") or {}
+
+    if arch_version >= 2:
+        framework = web_stack.get("framework", "nextjs")
+        language = client_stack.get("language", "typescript")
+    else:
+        framework = "nextjs" if ir.get("designTokens", {}).get("tier") in ("premium", "bespoke") else "static"
+        language = "javascript"
+
     return {
         "platform": "web",
         "url": identity.get("webUrl", ""),
-        "framework": "nextjs" if ir.get("designTokens", {}).get("tier") in ("premium", "bespoke") else "static",
+        "framework": framework,
+        "language": language,
+        "output": web_stack.get("output", "export") if arch_version >= 2 else "static",
+        "architectureVersion": arch_version,
         "screens": ui_result.get("compiledScreens", []),
         "status": "compiled",
     }
 
 
 def compile_mobile(ir: Dict[str, Any], ui_result: Dict[str, Any], platform: str) -> Dict[str, Any]:
-    """Compile mobile (Expo EAS) build config from IR."""
+    """Compile mobile (React Native / Expo) build config from IR."""
     identity = ir.get("identity") or {}
     bundle_key = "iosBundleId" if platform == "ios" else "androidPackageName"
+    plan_arch = ir.get("planArchitecture") or {}
+    client_stack = plan_arch.get("clientStack") or {}
+    mobile_stack = client_stack.get("mobile") or {}
+    arch_version = int(client_stack.get("architectureVersion", 2))
+
     return {
         "platform": platform,
         "bundleId": identity.get(bundle_key, ""),
+        "framework": mobile_stack.get("framework", "react-native") if arch_version >= 2 else "capacitor",
+        "language": client_stack.get("language", "typescript") if arch_version >= 2 else "javascript",
         "expo": {
             "slug": identity.get("appSlug", "app"),
             "name": ir.get("appName", "App"),
@@ -122,6 +144,7 @@ def compile_mobile(ir: Dict[str, Any], ui_result: Dict[str, Any], platform: str)
         },
         "screens": ui_result.get("compiledScreens", []),
         "signingProfile": identity.get("signingProfile", "shared_pool"),
-        "buildTool": "expo-eas",
+        "buildTool": mobile_stack.get("buildTool", "expo-eas"),
+        "architectureVersion": arch_version,
         "status": "compiled",
     }

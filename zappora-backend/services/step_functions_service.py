@@ -8,10 +8,13 @@ Step Functions integration for Zappora production pipelines.
 from __future__ import annotations
 
 import json
+import os
 import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
+
+from services.deployments_service import get_deployment
 
 import boto3
 from botocore.exceptions import ClientError
@@ -44,18 +47,27 @@ def start_preview_pipeline(payload: Union[Dict[str, Any], List[Any]], execution_
     }
 
 
-def start_production_deployment(payload: Dict[str, Any], execution_name: Optional[str] = None) -> Dict[str, Any]:
+def start_production_deployment(
+    payload: Dict[str, Any],
+    execution_name: Optional[str] = None,
+    *,
+    pipeline_version: Optional[str] = None,
+) -> Dict[str, Any]:
     """Direct Step Functions start — used by sf2-trigger Lambda consumer."""
+    version = (pipeline_version or payload.get("pipelineVersion") or os.environ.get("SF2_PIPELINE_VERSION", "v2")).lower()
+    kind = "production_v1" if version == "v1" else "production_v2"
     name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
+    enriched = {**payload, "deploymentId": name, "pipelineVersion": version}
     response = _client().start_execution(
-        stateMachineArn=state_machine_arn("production"),
+        stateMachineArn=state_machine_arn(kind if version in ("v1", "v2") else "production"),
         name=name,
-        input=json.dumps(payload),
+        input=json.dumps(enriched),
     )
     return {
         "executionArn": response["executionArn"],
         "startDate": response["startDate"].isoformat(),
         "deploymentId": name,
+        "pipelineVersion": version,
     }
 
 
@@ -67,6 +79,25 @@ def _parse_output(raw_output: str) -> Dict[str, Any]:
         return parsed if isinstance(parsed, dict) else {"value": parsed}
     except json.JSONDecodeError:
         return {"raw": raw_output}
+
+
+def _sf2_v2_stages(status: str) -> List[Dict[str, Any]]:
+    """SF2 distributed v2 pipeline stages for deployment polling UI."""
+    labels = [
+        ("sf2-stage-planning", "Planning & Compliance"),
+        ("sf2-qa-spec", "QA: Spec Gate"),
+        ("sf2-stage-ir", "IR & Identity"),
+        ("sf2-stage-backend", "Backend Provision"),
+        ("sf2-qa-backend", "QA: Backend Gate"),
+        ("sf2-stage-frontend", "Frontend Generation"),
+        ("sf2-qa-frontend", "QA: Frontend Gate"),
+        ("sf2-stage-infra", "Infrastructure"),
+        ("sf2-stage-deploy-web", "Deploy Web (Next.js)"),
+        ("sf2-stage-deploy-mobile", "Build Mobile (Expo)"),
+        ("sf2-qa-production", "QA: Production Gate"),
+        ("sf2-stage-finalize", "Finalize & Manifest"),
+    ]
+    return _build_stage_progress(labels, status)
 
 
 def _sf2_stages(status: str) -> List[Dict[str, Any]]:
@@ -86,6 +117,10 @@ def _sf2_stages(status: str) -> List[Dict[str, Any]]:
         ("store_gate", "Store Readiness Gate"),
         ("live", "Deploy Production"),
     ]
+    return _build_stage_progress(labels, status)
+
+
+def _build_stage_progress(labels: List[tuple], status: str) -> List[Dict[str, Any]]:
     stages: List[Dict[str, Any]] = []
     total = len(labels)
     for idx, (stage_id, label) in enumerate(labels):
@@ -109,6 +144,25 @@ def _sf2_stages(status: str) -> List[Dict[str, Any]]:
             percent = 0
         stages.append({"id": stage_id, "label": label, "status": stage_status, "percent": percent})
     return stages
+
+
+def _stages_from_dynamodb(deployment_id: str, fallback_status: str) -> Optional[List[Dict[str, Any]]]:
+    record = get_deployment(deployment_id)
+    if not record:
+        return None
+    stages = record.get("stages")
+    if isinstance(stages, list) and stages:
+        normalized = []
+        for entry in stages:
+            stage_name = entry.get("stage", "")
+            normalized.append({
+                "id": stage_name,
+                "label": stage_name.replace("sf2-", "").replace("-", " ").title(),
+                "status": entry.get("status", "completed"),
+                "percent": 100 if entry.get("status") == "completed" else 0,
+            })
+        return normalized
+    return None
 
 
 def _default_stages(status: str) -> List[Dict[str, Any]]:
@@ -233,8 +287,16 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
             "error": failure_error,
         }
 
-    # Use SF2 hybrid stages when output contains pipeline stages
-    stage_fn = _sf2_stages if output.get("stages") or output.get("ir") else _default_stages
+    pipeline_version = output.get("pipelineVersion") or execution_input.get("pipelineVersion") or "v2"
+    db_stages = _stages_from_dynamodb(deployment_id, status)
+    if db_stages:
+        stage_list = db_stages
+    elif pipeline_version == "v2" or output.get("pipelineVersion") == "v2":
+        stage_list = _sf2_v2_stages(status)
+    elif output.get("stages") or output.get("ir"):
+        stage_list = _sf2_stages(status)
+    else:
+        stage_list = _default_stages(status)
 
     mapped_status = {
         "RUNNING": "deploying",
@@ -302,7 +364,8 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "status": mapped_status,
         "percent": percent,
         "estimatedSecondsRemaining": 0 if mapped_status == "ready" else 120,
-        "stages": stage_fn(status),
+        "stages": stage_list,
+        "pipelineVersion": pipeline_version,
         "domain": domain,
         "artifacts": artifacts,
         "projectId": project_id,

@@ -76,8 +76,13 @@ def build_deployment_manifest(
             "modules": modules,
             "apiModules": plan_arch.get("apiModules", []),
         },
+        "clientStack": architecture.get("clientStack") or {},
         "frontend": {
             "liveUrl": web_deploy.get("liveUrl") or web_deploy.get("websiteUrl", ""),
+            "framework": web_deploy.get("framework", "static"),
+            "language": web_deploy.get("language", "javascript"),
+            "architectureVersion": web_deploy.get("architectureVersion", 1),
+            "monorepoSourceS3": web_deploy.get("monorepoSourceS3", ""),
             "hostingProvider": web_deploy.get("provider", hosting.get("provider", "amplify")),
             "amplifyAppId": web_deploy.get("amplifyAppId") or hosting.get("amplifyAppId", ""),
             "amplifyBranch": web_deploy.get("amplifyBranch", ""),

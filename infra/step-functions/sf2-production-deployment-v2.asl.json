@@ -1,0 +1,291 @@
+{
+  "Comment": "SF2 Distributed Production Pipeline v2 — multi-Lambda + QA gates (Architecture 2: Next.js + React Native)",
+  "StartAt": "ValidatePaymentGate",
+  "States": {
+    "ValidatePaymentGate": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.source", "StringEquals": "api_deploy", "Next": "AnnotateDeployment" },
+        { "Variable": "$.source", "StringEquals": "razorpay_webhook", "Next": "AnnotateDeployment" },
+        { "Variable": "$.source", "StringEquals": "billing_webhook", "Next": "AnnotateDeployment" },
+        { "Variable": "$.source", "StringEquals": "project_record", "Next": "AnnotateDeployment" },
+        {
+          "And": [
+            { "Variable": "$.paymentVerified", "IsPresent": true },
+            { "Variable": "$.paymentVerified", "BooleanEquals": true }
+          ],
+          "Next": "AnnotateDeployment"
+        },
+        { "Variable": "$.payment.paymentStatus", "StringEquals": "completed", "Next": "AnnotateDeployment" },
+        { "Variable": "$.billing.paymentStatus", "StringEquals": "completed", "Next": "AnnotateDeployment" }
+      ],
+      "Default": "PaymentGateFailed"
+    },
+    "PaymentGateFailed": {
+      "Type": "Fail",
+      "Error": "PaymentGateError",
+      "Cause": "SF2 v2 requires verified payment before production deployment"
+    },
+    "AnnotateDeployment": {
+      "Type": "Pass",
+      "Parameters": {
+        "deploymentId.$": "$$.Execution.Name",
+        "pipelineVersion": "v2",
+        "init": true,
+        "paymentVerified.$": "$.paymentVerified",
+        "source.$": "$.source",
+        "project.$": "$"
+      },
+      "Next": "Planning"
+    },
+    "Planning": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-planning",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckPlanning"
+    },
+    "CheckPlanning": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "QASpec" }],
+      "Default": "MarkFailed"
+    },
+    "QASpec": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 60,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-spec",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.qa",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckQASpec"
+    },
+    "CheckQASpec": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.qa.result.success", "BooleanEquals": true, "Next": "IRCompile" }],
+      "Default": "MarkFailed"
+    },
+    "IRCompile": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 120,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-ir",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckIRCompile"
+    },
+    "CheckIRCompile": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "BackendBuild" }],
+      "Default": "MarkFailed"
+    },
+    "BackendBuild": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 180,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-backend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckBackendBuild"
+    },
+    "CheckBackendBuild": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "QABackend" }],
+      "Default": "MarkFailed"
+    },
+    "QABackend": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 120,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-backend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.qa",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckQABackend"
+    },
+    "CheckQABackend": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.qa.result.success", "BooleanEquals": true, "Next": "FrontendBuild" }],
+      "Default": "MarkFailed"
+    },
+    "FrontendBuild": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-frontend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckFrontendBuild"
+    },
+    "CheckFrontendBuild": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "QAFrontend" }],
+      "Default": "MarkFailed"
+    },
+    "QAFrontend": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 90,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-frontend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.qa",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckQAFrontend"
+    },
+    "CheckQAFrontend": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.qa.result.success", "BooleanEquals": true, "Next": "ProvisionInfra" }],
+      "Default": "MarkFailed"
+    },
+    "ProvisionInfra": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 120,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-infra",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckProvisionInfra"
+    },
+    "CheckProvisionInfra": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "DeployParallel" }],
+      "Default": "MarkFailed"
+    },
+    "DeployParallel": {
+      "Type": "Parallel",
+      "ResultPath": "$.deployResults",
+      "Next": "QAProduction",
+      "Branches": [
+        {
+          "StartAt": "DeployWeb",
+          "States": {
+            "DeployWeb": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "TimeoutSeconds": 300,
+              "Parameters": {
+                "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-web",
+                "Payload.$": "$"
+              },
+              "ResultSelector": { "result.$": "$.Payload" },
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "DeployMobile",
+          "States": {
+            "DeployMobile": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "TimeoutSeconds": 600,
+              "Parameters": {
+                "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-mobile",
+                "Payload.$": "$"
+              },
+              "ResultSelector": { "result.$": "$.Payload" },
+              "End": true
+            }
+          }
+        }
+      ]
+    },
+    "QAProduction": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 180,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-production",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.qa",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckQAProduction"
+    },
+    "CheckQAProduction": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.qa.result.success", "BooleanEquals": true, "Next": "Finalize" }],
+      "Default": "MarkFailed"
+    },
+    "Finalize": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 120,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-finalize",
+        "Payload.$": "$"
+      },
+      "ResultSelector": { "result.$": "$.Payload" },
+      "ResultPath": "$.stage",
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "MarkFailed" }],
+      "Next": "CheckFinalize"
+    },
+    "CheckFinalize": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.stage.result.success", "BooleanEquals": true, "Next": "DeploymentSucceeded" }],
+      "Default": "MarkFailed"
+    },
+    "DeploymentSucceeded": {
+      "Type": "Pass",
+      "Parameters": {
+        "success": true,
+        "status": "live",
+        "pipelineVersion": "v2",
+        "deploymentId.$": "$.deploymentId",
+        "websiteUrl.$": "$.stage.result.summary.liveUrl",
+        "liveUrl.$": "$.stage.result.summary.liveUrl",
+        "tenantId.$": "$.stage.result.summary.tenantId",
+        "deploymentManifestUrl.$": "$.stage.result.summary.manifestUrl",
+        "artifactPrefix.$": "States.Format('s3://zappora-tenant-artifacts-prod/sf2/{}/', $.deploymentId)"
+      },
+      "End": true
+    },
+    "MarkFailed": {
+      "Type": "Fail",
+      "Error": "SF2PipelineFailed",
+      "Cause": "SF2 v2 distributed pipeline failed. Check stage Lambda logs and s3://zappora-tenant-artifacts-prod/sf2/{deploymentId}/qa-reports/"
+    }
+  }
+}

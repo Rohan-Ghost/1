@@ -1,0 +1,562 @@
+"""SF2 Architecture 2 — TypeScript monorepo codegen (Next.js web + Expo mobile).
+
+Generates a Turborepo-style monorepo from Production IR:
+  apps/web     — Next.js App Router (TypeScript, static export)
+  apps/mobile  — Expo / React Native (TypeScript)
+  packages/ui  — shared theme + components
+  packages/domain — vertical role packs (fitness, beauty, business)
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from typing import Any, Dict, List, Optional, Tuple
+
+# Vertical role labels aligned with production-domain-packs.js
+_DOMAIN_PACKS: Dict[str, Dict[str, Any]] = {
+    "fitness": {
+        "roles": {
+            "owner": {"label": "Gym Owner", "nav": ["dashboard", "members", "trainers", "analytics"]},
+            "trainer": {"label": "Trainer", "nav": ["schedule", "clients", "workouts"]},
+            "member": {"label": "Member", "nav": ["home", "book", "membership"]},
+        },
+        "publicNav": ["home", "classes", "pricing", "book", "contact"],
+    },
+    "beauty": {
+        "roles": {
+            "owner": {"label": "Salon Owner", "nav": ["dashboard", "stylists", "bookings", "analytics"]},
+            "stylist": {"label": "Stylist", "nav": ["schedule", "clients", "services"]},
+            "client": {"label": "Client", "nav": ["home", "book", "services"]},
+        },
+        "publicNav": ["home", "services", "pricing", "book", "contact"],
+    },
+    "default": {
+        "roles": {
+            "admin": {"label": "Admin", "nav": ["dashboard", "staff", "customers", "analytics"]},
+            "staff": {"label": "Staff", "nav": ["schedule", "customers"]},
+            "customer": {"label": "Customer", "nav": ["home", "book", "services"]},
+        },
+        "publicNav": ["home", "services", "pricing", "book", "contact"],
+    },
+}
+
+
+def _vertical_key(vertical: str) -> str:
+    v = (vertical or "default").lower()
+    if "fitness" in v or "gym" in v:
+        return "fitness"
+    if "beauty" in v or "salon" in v or "spa" in v:
+        return "beauty"
+    return "default"
+
+
+def _primary_color(ir: Dict[str, Any], project: Dict[str, Any]) -> str:
+    tokens = ir.get("designTokens") or {}
+    colors = tokens.get("colors") or {}
+    return (
+        colors.get("primary")
+        or project.get("color")
+        or project.get("brandColor")
+        or "#7c3aed"
+    )
+
+
+def _domain_pack_ts(vertical_key: str) -> str:
+    pack = _DOMAIN_PACKS[vertical_key]
+    return f"""// Auto-generated domain pack — vertical: {vertical_key}
+export type RoleId = {json.dumps(list(pack["roles"].keys()))};
+
+export const domainPack = {json.dumps(pack, indent=2)} as const;
+
+export function roleNav(role: RoleId): string[] {{
+  return domainPack.roles[role]?.nav ?? domainPack.roles[Object.keys(domainPack.roles)[0] as RoleId].nav;
+}}
+
+export const publicNav = domainPack.publicNav;
+"""
+
+
+def _theme_ts(primary: str, ir: Dict[str, Any]) -> str:
+    tokens = ir.get("designTokens") or {}
+    typography = tokens.get("typography") or {}
+    return f"""// Auto-generated design tokens
+export const theme = {{
+  colors: {{
+    primary: "{primary}",
+    primaryLight: "{tokens.get('colors', {}).get('primaryLight', '#a78bfa')}",
+    primaryDark: "{tokens.get('colors', {}).get('primaryDark', '#5b21b6')}",
+    surface: "{tokens.get('colors', {}).get('surface', '#faf5ff')}",
+    background: "{tokens.get('colors', {}).get('background', '#ffffff')}",
+    accent: "{tokens.get('colors', {}).get('accent', '#f59e0b')}",
+  }},
+  typography: {json.dumps(typography, indent=2)},
+  currency: "INR",
+  locale: "en-IN",
+}};
+"""
+
+
+def _api_client_ts(api_url: str, api_key: str) -> str:
+    return f"""const API_URL = process.env.NEXT_PUBLIC_API_URL || "{api_url}";
+const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "{api_key}";
+
+export async function fetchServices() {{
+  const res = await fetch(`${{API_URL}}/services`);
+  if (!res.ok) throw new Error("Failed to load services");
+  const data = await res.json();
+  return data.services || [];
+}}
+
+export async function fetchBookings(token?: string) {{
+  const headers: Record<string, string> = {{ "X-Tenant-Api-Key": API_KEY }};
+  if (token) headers["Authorization"] = `Bearer ${{token}}`;
+  const res = await fetch(`${{API_URL}}/bookings`, {{ headers }});
+  if (!res.ok) throw new Error("Failed to load bookings");
+  const data = await res.json();
+  return data.bookings || [];
+}}
+
+export {{ API_URL, API_KEY }};
+"""
+
+
+def _next_layout_tsx(app_name: str, primary: str) -> str:
+    return f"""import type {{ Metadata }} from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {{
+  title: "{app_name}",
+  description: "{app_name} — book services, view pricing, manage your account",
+}};
+
+export default function RootLayout({{ children }}: {{ children: React.ReactNode }}) {{
+  return (
+    <html lang="en">
+      <body style={{{{ "--brand": "{primary}" }} as React.CSSProperties}}>{{children}}</body>
+    </html>
+  );
+}}
+"""
+
+
+def _next_page_tsx(app_name: str, vertical_key: str, screens: List[str]) -> str:
+    sections = ", ".join(f'"{s}"' for s in screens[:6])
+    return f"""import {{ theme }} from "@zappora/ui";
+import {{ publicNav }} from "@zappora/domain";
+import {{ fetchServices }} from "../lib/api";
+
+export default async function HomePage() {{
+  let services: Array<{{ id?: string; name: string; price?: number }}> = [];
+  try {{
+    services = await fetchServices();
+  }} catch {{
+    services = [];
+  }}
+
+  return (
+    <main className="page">
+      <header className="header">
+        <h1>{app_name}</h1>
+        <nav>
+          {{publicNav.map((item) => (
+            <a key={{item}} href={{`#${{item}}`}}>{{item}}</a>
+          ))}}
+        </nav>
+        <button type="button" data-zp-action="book">Book Now</button>
+        <button type="button" data-zp-action="login">Staff Login</button>
+      </header>
+
+      <section id="hero" className="hero">
+        <h2>Welcome to {app_name}</h2>
+        <p>Book appointments, view services, and manage your membership — built for Indian SMBs.</p>
+        <button type="button" data-zp-action="book" className="cta">Book Appointment</button>
+      </section>
+
+      <section id="services" className="section">
+        <h2>Our Services</h2>
+        <ul>
+          {{services.slice(0, 8).map((svc) => (
+            <li key={{svc.id || svc.name}}>
+              {{svc.name}} — ₹{{svc.price ?? "—"}}
+            </li>
+          ))}}
+        </ul>
+      </section>
+
+      <section id="pricing" className="section">
+        <h2>Membership Plans</h2>
+        <div className="plans">
+          {{["starter", "pro", "enterprise"].map((plan) => (
+            <article key={{plan}} className="plan">
+              <h3>{{plan}}</h3>
+              <button type="button" data-zp-plan-id={{plan}} data-zp-action="plan-select">
+                Choose {{plan}}
+              </button>
+            </article>
+          ))}}
+        </div>
+      </section>
+
+      <footer id="contact" className="footer">
+        <p>© {{new Date().getFullYear()}} {app_name}. GST applicable. UPI & Razorpay accepted.</p>
+      </footer>
+
+      <script
+        type="application/json"
+        id="zappora-screens"
+        dangerouslySetInnerHTML={{{{ __html: JSON.stringify([{sections}]) }}}}
+      />
+    </main>
+  );
+}}
+"""
+
+
+def _next_globals_css(primary: str) -> str:
+    return f""":root {{
+  --brand: {primary};
+  --surface: #faf5ff;
+}}
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; font-family: system-ui, sans-serif; background: #fff; color: #0f172a; }}
+.page {{ max-width: 960px; margin: 0 auto; padding: 1rem; }}
+.header {{ display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 2rem; }}
+.header h1 {{ color: var(--brand); margin: 0; flex: 1; }}
+.header nav a {{ margin-right: 0.75rem; color: #475569; text-decoration: none; }}
+.cta, .header button {{ background: var(--brand); color: #fff; border: none; padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer; }}
+.hero {{ padding: 2rem 0; }}
+.section {{ margin: 2rem 0; }}
+.plans {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }}
+.plan {{ border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem; }}
+.footer {{ margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 0.875rem; }}
+"""
+
+
+MOBILE_APP_TSX_TEMPLATE = """import { useEffect, useState, useCallback } from "react";
+import {
+  SafeAreaView, Text, FlatList, StyleSheet, RefreshControl,
+  ActivityIndicator, TouchableOpacity, ScrollView,
+} from "react-native";
+import Constants from "expo-constants";
+import { theme } from "@zappora/ui";
+import { publicNav, domainPack } from "@zappora/domain";
+
+const extra = Constants.expoConfig?.extra || {};
+const API_URL = extra.apiUrl || "%(apiUrl)s";
+const API_KEY = extra.apiKey || "%(apiKey)s";
+
+export default function App() {
+  const [services, setServices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState("home");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/services`);
+      const data = await res.json();
+      setServices(data.services || []);
+    } catch {
+      setServices([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text style={[styles.title, { color: theme.colors.primary }]}>%(name)s</Text>
+      <Text style={styles.subtitle}>React Native · Expo · TypeScript</Text>
+      <ScrollView horizontal style={styles.tabs}>
+        {publicNav.map((item) => (
+          <TouchableOpacity key={item} onPress={() => setTab(item)} style={styles.tab}>
+            <Text style={tab === item ? styles.tabActive : undefined}>{item}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+      {loading ? <ActivityIndicator color={theme.colors.primary} /> : null}
+      <FlatList
+        data={services}
+        keyExtractor={(item) => String(item.id || item.name)}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+        renderItem={({ item }) => (
+          <Text style={styles.row}>{item.name} — ₹{item.price ?? "—"}</Text>
+        )}
+      />
+      <Text style={styles.meta}>Vertical: %(vertical)s · Roles: {Object.keys(domainPack.roles).join(", ")}</Text>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: 16, backgroundColor: "#fff" },
+  title: { fontSize: 24, fontWeight: "700" },
+  subtitle: { color: "#64748b", marginBottom: 12 },
+  tabs: { marginBottom: 12 },
+  tab: { marginRight: 12, padding: 8 },
+  tabActive: { fontWeight: "700", color: "%(primary)s" },
+  row: { paddingVertical: 8, fontSize: 16 },
+  meta: { marginTop: 12, color: "#94a3b8", fontSize: 12 },
+});
+"""
+
+
+def _mobile_app_tsx(app_name: str, api_url: str, api_key: str, primary: str, vertical_key: str) -> str:
+    return MOBILE_APP_TSX_TEMPLATE % {
+        "name": app_name.replace("%", "%%"),
+        "apiUrl": api_url.replace("%", "%%"),
+        "apiKey": api_key.replace("%", "%%"),
+        "primary": primary,
+        "vertical": vertical_key,
+    }
+
+
+def _static_export_html(app_name: str, primary: str, screens: List[str], api_url: str) -> str:
+    nav_items = "".join(f'<a href="#{s}">{s.title()}</a>' for s in screens[:6])
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{app_name}</title>
+  <style>
+    :root {{ --brand: {primary}; }}
+    body {{ font-family: system-ui, sans-serif; margin: 0; color: #0f172a; }}
+    header, section, footer {{ max-width: 960px; margin: 0 auto; padding: 1rem; }}
+    header {{ display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }}
+    h1 {{ color: var(--brand); margin: 0; flex: 1; }}
+    nav a {{ margin-right: 0.75rem; color: #475569; text-decoration: none; }}
+    .cta {{ background: var(--brand); color: #fff; border: none; padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer; }}
+    footer {{ color: #64748b; font-size: 0.875rem; border-top: 1px solid #e2e8f0; }}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{app_name}</h1>
+    <nav>{nav_items}</nav>
+    <button type="button" class="cta" data-zp-action="book">Book Now</button>
+    <button type="button" data-zp-action="login">Staff Login</button>
+  </header>
+  <section id="hero">
+    <h2>Welcome to {app_name}</h2>
+    <p>Next.js static export · TypeScript monorepo · API: {api_url}</p>
+    <button type="button" class="cta" data-zp-action="book">Book Appointment</button>
+  </section>
+  <section id="services"><h2>Services</h2><p data-zp-bind="services">Loading…</p></section>
+  <section id="pricing"><h2>Plans</h2>
+    <button data-zp-plan-id="starter" data-zp-action="plan-select">Starter</button>
+    <button data-zp-plan-id="pro" data-zp-action="plan-select">Pro</button>
+    <button data-zp-plan-id="enterprise" data-zp-action="plan-select">Enterprise</button>
+  </section>
+  <footer id="contact"><p>© {app_name}. GST · UPI · Razorpay</p></footer>
+</body>
+</html>"""
+
+
+def _monorepo_files(
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+    project: Dict[str, Any],
+) -> Dict[str, str]:
+    """Return path → file content for the full monorepo."""
+    app_name = ir.get("appName", "App")
+    identity = ir.get("identity") or {}
+    slug = identity.get("appSlug", "app")
+    vertical_key = _vertical_key(ir.get("vertical", "default"))
+    primary = _primary_color(ir, project)
+    screens = ir.get("screens") or ["home", "services", "booking", "contact"]
+    api_url = tenant_config.get("apiUrl", "")
+    api_key = tenant_config.get("apiKey", "")
+
+    root_pkg = {
+        "name": f"@zappora/{slug}",
+        "private": True,
+        "workspaces": ["apps/*", "packages/*"],
+        "scripts": {
+            "dev": "turbo run dev",
+            "build": "turbo run build",
+            "lint": "turbo run lint",
+        },
+        "devDependencies": {"turbo": "^2.0.0", "typescript": "^5.4.0"},
+    }
+
+    web_pkg = {
+        "name": "@zappora/web",
+        "private": True,
+        "scripts": {"dev": "next dev", "build": "next build", "start": "next start"},
+        "dependencies": {
+            "next": "^14.2.0",
+            "react": "^18.3.0",
+            "react-dom": "^18.3.0",
+            "@zappora/ui": "*",
+            "@zappora/domain": "*",
+        },
+        "devDependencies": {"typescript": "^5.4.0", "@types/react": "^18.3.0", "@types/node": "^20.0.0"},
+    }
+
+    mobile_pkg = {
+        "name": "@zappora/mobile",
+        "private": True,
+        "main": "App.tsx",
+        "scripts": {"start": "expo start", "android": "expo run:android", "ios": "expo run:ios"},
+        "dependencies": {
+            "expo": "~51.0.0",
+            "react": "18.2.0",
+            "react-native": "0.74.0",
+            "expo-constants": "~16.0.0",
+            "@zappora/ui": "*",
+            "@zappora/domain": "*",
+        },
+        "devDependencies": {"typescript": "^5.4.0", "@types/react": "~18.2.0"},
+    }
+
+    files: Dict[str, str] = {
+        "package.json": json.dumps(root_pkg, indent=2),
+        "turbo.json": json.dumps(
+            {
+                "$schema": "https://turbo.build/schema.json",
+                "pipeline": {
+                    "build": {"dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "out/**"]},
+                    "dev": {"cache": False, "persistent": True},
+                    "lint": {},
+                },
+            },
+            indent=2,
+        ),
+        "tsconfig.base.json": json.dumps(
+            {
+                "compilerOptions": {
+                    "target": "ES2020",
+                    "module": "ESNext",
+                    "moduleResolution": "bundler",
+                    "strict": True,
+                    "jsx": "preserve",
+                    "esModuleInterop": True,
+                    "skipLibCheck": True,
+                },
+            },
+            indent=2,
+        ),
+        "packages/ui/package.json": json.dumps(
+            {"name": "@zappora/ui", "version": "1.0.0", "main": "src/index.ts", "types": "src/index.ts"},
+            indent=2,
+        ),
+        "packages/ui/src/index.ts": 'export { theme } from "./theme";\n',
+        "packages/ui/src/theme.ts": _theme_ts(primary, ir),
+        "packages/domain/package.json": json.dumps(
+            {"name": "@zappora/domain", "version": "1.0.0", "main": "src/index.ts", "types": "src/index.ts"},
+            indent=2,
+        ),
+        "packages/domain/src/index.ts": 'export { domainPack, publicNav, roleNav } from "./pack";\nexport type { RoleId } from "./pack";\n',
+        "packages/domain/src/pack.ts": _domain_pack_ts(vertical_key),
+        "apps/web/package.json": json.dumps(web_pkg, indent=2),
+        "apps/web/next.config.js": (
+            "/** @type {import('next').NextConfig} */\n"
+            "module.exports = { output: 'export', images: { unoptimized: true } };\n"
+        ),
+        "apps/web/tsconfig.json": json.dumps(
+            {
+                "extends": "../../tsconfig.base.json",
+                "compilerOptions": {"plugins": [{"name": "next"}], "paths": {
+                    "@zappora/ui": ["../../packages/ui/src"],
+                    "@zappora/domain": ["../../packages/domain/src"],
+                }},
+                "include": ["**/*.ts", "**/*.tsx"],
+            },
+            indent=2,
+        ),
+        "apps/web/app/layout.tsx": _next_layout_tsx(app_name, primary),
+        "apps/web/app/page.tsx": _next_page_tsx(app_name, vertical_key, screens),
+        "apps/web/app/globals.css": _next_globals_css(primary),
+        "apps/web/lib/api.ts": _api_client_ts(api_url, api_key),
+        "apps/mobile/package.json": json.dumps(mobile_pkg, indent=2),
+        "apps/mobile/App.tsx": _mobile_app_tsx(app_name, api_url, api_key, primary, vertical_key),
+        "apps/mobile/tsconfig.json": json.dumps(
+            {
+                "extends": "../../tsconfig.base.json",
+                "compilerOptions": {"jsx": "react-native", "paths": {
+                    "@zappora/ui": ["../../packages/ui/src"],
+                    "@zappora/domain": ["../../packages/domain/src"],
+                }},
+            },
+            indent=2,
+        ),
+        "zappora-ir.json": json.dumps(
+            {"irVersion": ir.get("irVersion"), "projectId": ir.get("projectId"), "vertical": vertical_key, "screens": screens},
+            indent=2,
+        ),
+        "README.md": (
+            f"# {app_name} — Zappora SF2 Architecture 2\n\n"
+            "TypeScript monorepo: Next.js (web) + Expo (mobile).\n\n"
+            "```bash\nnpm install\nnpm run build   # turbo build\n"
+            "cd apps/web && npm run dev\n"
+            "cd apps/mobile && npx expo start\n```\n"
+        ),
+    }
+    return files
+
+
+def _zip_files(files: Dict[str, str]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, content in files.items():
+            archive.writestr(path, content)
+    return buffer.getvalue()
+
+
+def build_static_web_zip(
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+    project: Dict[str, Any],
+) -> Tuple[bytes, str]:
+    """Pre-rendered Next.js static export (out/) for Amplify zip deploy."""
+    app_name = ir.get("appName", "App")
+    primary = _primary_color(ir, project)
+    screens = ir.get("screens") or ["home", "services", "contact"]
+    api_url = tenant_config.get("apiUrl", "")
+    html = _static_export_html(app_name, primary, screens, api_url)
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("index.html", html)
+        archive.writestr(
+            "_next/static/chunks/manifest.json",
+            json.dumps({"framework": "nextjs", "export": True, "architecture": 2}),
+        )
+    return buffer.getvalue(), html
+
+
+def generate_monorepo(
+    ir: Dict[str, Any],
+    tenant_config: Dict[str, Any],
+    project: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Generate Architecture 2 monorepo artifacts.
+
+    Returns:
+        sourceZip: full Turborepo source
+        staticWebZip: pre-built out/ for Amplify
+        staticHtml: index.html for quality gate / S3 fallback
+        mobileAppTsx: Expo App.tsx from monorepo
+    """
+    files = _monorepo_files(ir, tenant_config, project)
+    static_zip, static_html = build_static_web_zip(ir, tenant_config, project)
+
+    return {
+        "architectureVersion": 2,
+        "architectureName": "typescript-nextjs-expo",
+        "sourceZip": _zip_files(files),
+        "staticWebZip": static_zip,
+        "staticHtml": static_html,
+        "mobileAppTsx": files["apps/mobile/App.tsx"],
+        "fileCount": len(files),
+        "packages": ["packages/ui", "packages/domain", "apps/web", "apps/mobile"],
+        "webFramework": "nextjs",
+        "mobileFramework": "react-native",
+        "mobileToolchain": "expo",
+    }

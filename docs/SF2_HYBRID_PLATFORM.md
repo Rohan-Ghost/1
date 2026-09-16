@@ -1,8 +1,31 @@
 # SF2 Hybrid Production Platform
 
-Post-payment production pipeline for Zappora app-generation SaaS. Triggered by AWS Step Function `sf2-production-deployment` after verified payment.
+Post-payment production pipeline for Zappora app-generation SaaS.
 
-## Architecture
+## Production default: SF2 v2 Distributed Pipeline
+
+**State machine:** `sf2-production-deployment-v2` (account `386441242657`, `us-east-1`)
+
+| | v2 (production) | v1 (fallback) |
+|--|-----------------|---------------|
+| Orchestrator | Step Functions + 12 Lambdas | Single `sf2-hybrid-pipeline` Lambda |
+| QA gates | Between phases (`sf2-qa-*`) | End of pipeline only |
+| State handoff | S3 `s3://zappora-tenant-artifacts-prod/sf2/{deploymentId}/` | Inline JSON (256KB risk) |
+| Web | **Next.js** (App Router, TypeScript, static export) | Static HTML + vanilla JS runtime |
+| Mobile | **React Native (Expo)** from Turborepo monorepo | Capacitor WebView fallback |
+
+Env: `SF2_PIPELINE_VERSION=v2` (default). Rollback: `SF2_PIPELINE_VERSION=v1`.
+
+Deploy: `scripts/deploy-sf2-distributed.ps1` · ASL: `infra/step-functions/sf2-production-deployment-v2.asl.json`
+
+### v2 stage flow
+
+```
+Planning → QA Spec → IR → Backend → QA Backend → Frontend → QA Frontend
+  → Infra → Parallel(Web, Mobile) → QA Production → Finalize
+```
+
+## Architecture (legacy hybrid — v1 fallback)
 
 **Hybrid Production Platform (Architecture 5)** combines:
 

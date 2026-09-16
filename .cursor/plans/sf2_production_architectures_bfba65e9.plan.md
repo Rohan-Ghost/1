@@ -293,9 +293,9 @@ flowchart TB
 
 ## Recommended Phased Rollout (pragmatic MNC path)
 
-**Phase 1 (now):** Architecture 1 (Capacitor) for web + android + ios branches in SF2 — ships on existing SF1 HTML with production API swap.
+**Phase 1 (current — Architecture 2):** TypeScript everywhere — **Next.js** web + **React Native (Expo)** mobile via Turborepo monorepo (`sf2/monorepo_codegen.py`). Config: `config/plan-architecture.json` → `clientStack`, env `SF2_ARCHITECTURE_VERSION=2`. Rollback: `SF2_CLIENT_STACK=capacitor-html`.
 
-**Phase 2 (3–6 months):** Introduce manifest as single source of truth; migrate to Architecture 2 monorepo for tenants on Growth/Scale plans.
+**Phase 2:** Manifest as single source of truth; CodeBuild `next build` + EAS AAB/IPA from monorepo source (replace pre-rendered static export).
 
 **Phase 3 (enterprise):** Offer Architecture 4 as `enterprise` plan add-on with isolated account provisioning.
 

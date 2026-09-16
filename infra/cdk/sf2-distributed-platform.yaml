@@ -1,0 +1,69 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "SF2 Distributed Pipeline v2 — stage + QA Lambdas (shared code package, per-function handlers)",
+  "Parameters": {
+    "ArtifactBucket": { "Type": "String", "Default": "zappora-tenant-artifacts-prod" },
+    "DeploymentsTable": { "Type": "String", "Default": "zappora-deployments" },
+    "StateMachineV2Arn": {
+      "Type": "String",
+      "Default": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2"
+    }
+  },
+  "Resources": {
+    "Sf2DistributedLambdaRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": "sf2-distributed-pipeline-role",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [{ "Effect": "Allow", "Principal": { "Service": "lambda.amazonaws.com" }, "Action": "sts:AssumeRole" }]
+        },
+        "ManagedPolicyArns": ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"],
+        "Policies": [{
+          "PolicyName": "Sf2DistributedPipeline",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"], "Resource": ["arn:aws:s3:::zappora-tenant-artifacts-prod", "arn:aws:s3:::zappora-tenant-artifacts-prod/*", "arn:aws:s3:::zappora-previews-prod-sf1/*"] },
+              { "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], "Resource": ["arn:aws:dynamodb:us-east-1:386441242657:table/zappora-deployments", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-projects", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-projects/index/*"] },
+              { "Effect": "Allow", "Action": ["bedrock:InvokeModel", "bedrock:Converse", "bedrock:InvokeAgent"], "Resource": "*" },
+              { "Effect": "Allow", "Action": ["cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:SignUp", "cognito-idp:InitiateAuth", "cognito-idp:GetUser"], "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/*" },
+              { "Effect": "Allow", "Action": ["amplify:GetApp", "amplify:CreateBranch", "amplify:CreateDeployment", "amplify:StartDeployment", "amplify:GetBranch", "amplify:GetJob"], "Resource": "arn:aws:amplify:us-east-1:386441242657:apps/*" },
+              { "Effect": "Allow", "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"], "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build" },
+              { "Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*" }
+            ]
+          }
+        }]
+      }
+    },
+    "Sf2StagePlanning": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "sf2-stage-planning",
+        "Runtime": "python3.12",
+        "Handler": "sf2.handlers.planning.lambda_handler",
+        "Timeout": 300,
+        "MemorySize": 1024,
+        "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] },
+        "TracingConfig": { "Mode": "Active" },
+        "Environment": { "Variables": { "SF2_PIPELINE_VERSION": "v2", "SF2_ARCHITECTURE_VERSION": "2", "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_QUALITY_GATE_STRICT": "true" } },
+        "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" }
+      }
+    },
+    "Sf2QaSpec": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-qa-spec", "Runtime": "python3.12", "Handler": "sf2.handlers.qa_spec.lambda_handler", "Timeout": 60, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageIr": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-ir", "Runtime": "python3.12", "Handler": "sf2.handlers.ir.lambda_handler", "Timeout": 120, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageBackend": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-backend", "Runtime": "python3.12", "Handler": "sf2.handlers.backend.lambda_handler", "Timeout": 180, "MemorySize": 1024, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2QaBackend": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-qa-backend", "Runtime": "python3.12", "Handler": "sf2.handlers.qa_backend.lambda_handler", "Timeout": 120, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageFrontend": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-frontend", "Runtime": "python3.12", "Handler": "sf2.handlers.frontend.lambda_handler", "Timeout": 300, "MemorySize": 1536, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_BEDROCK_AGENTS_ENABLED": "true" } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2QaFrontend": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-qa-frontend", "Runtime": "python3.12", "Handler": "sf2.handlers.qa_frontend.lambda_handler", "Timeout": 90, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_QUALITY_GATE_STRICT": "true" } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageInfra": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-infra", "Runtime": "python3.12", "Handler": "sf2.handlers.infra.lambda_handler", "Timeout": 120, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageDeployWeb": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-deploy-web", "Runtime": "python3.12", "Handler": "sf2.handlers.deploy_web.lambda_handler", "Timeout": 300, "MemorySize": 1024, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_ARCHITECTURE_VERSION": "2" } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageDeployMobile": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-deploy-mobile", "Runtime": "python3.12", "Handler": "sf2.handlers.deploy_mobile.lambda_handler", "Timeout": 600, "MemorySize": 1024, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_ARCHITECTURE_VERSION": "2" } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2QaProduction": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-qa-production", "Runtime": "python3.12", "Handler": "sf2.handlers.qa_production.lambda_handler", "Timeout": 180, "MemorySize": 1024, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" }, "SF2_QUALITY_GATE_STRICT": "true" } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } },
+    "Sf2StageFinalize": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-finalize", "Runtime": "python3.12", "Handler": "sf2.handlers.finalize.lambda_handler", "Timeout": 120, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } }
+  },
+  "Outputs": {
+    "DistributedRoleArn": { "Value": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] } },
+    "StagePlanningArn": { "Value": { "Fn::GetAtt": ["Sf2StagePlanning", "Arn"] } }
+  }
+}

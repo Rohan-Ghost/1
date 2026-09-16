@@ -6,7 +6,7 @@ import json
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 def _resolve_config_path() -> Path:
     """Resolve plan-architecture.json for Lambda (/var/task/config) and local dev (repo root)."""
@@ -95,8 +95,35 @@ def plan_features(plan_arch: Dict[str, Any]) -> List[str]:
     return list(plan_arch.get("features") or [])
 
 
+def resolve_client_stack(catalog: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """SF2 Architecture 2 — TypeScript / Next.js / React Native (Expo) client stack."""
+    cat = catalog or load_plan_architecture_catalog()
+    stack = dict(cat.get("clientStack") or {})
+    override = os.environ.get("SF2_CLIENT_STACK", "").strip()
+    if override == "capacitor-html":
+        return {
+            "architectureVersion": 1,
+            "architectureName": "html-capacitor",
+            "language": "javascript",
+            "web": {"framework": "static", "deployTarget": "amplify"},
+            "mobile": {"framework": "capacitor", "toolchain": "capacitor", "androidShell": "capacitor"},
+        }
+    if override:
+        stack["architectureName"] = override
+    version = int(os.environ.get("SF2_ARCHITECTURE_VERSION", stack.get("architectureVersion", 2)))
+    stack["architectureVersion"] = version
+    return stack
+
+
+def is_architecture_v2(plan_architecture: Optional[Dict[str, Any]] = None) -> bool:
+    stack = (plan_architecture or {}).get("clientStack") or resolve_client_stack()
+    return int(stack.get("architectureVersion", 2)) >= 2
+
+
 def build_architecture_context(plan_id: str, platforms: List[str]) -> Dict[str, Any]:
     arch = get_plan_architecture(plan_id)
+    catalog = load_plan_architecture_catalog()
+    client_stack = resolve_client_stack(catalog)
     selected = [p.lower() for p in platforms or arch.get("platforms", ["web"])]
     return {
         "planId": arch["planId"],
@@ -115,4 +142,5 @@ def build_architecture_context(plan_id: str, platforms: List[str]) -> Dict[str, 
         "mobile": arch.get("mobile", {}),
         "observability": arch.get("observability", {}),
         "catalog": arch.get("_catalog", {}),
+        "clientStack": client_stack,
     }
