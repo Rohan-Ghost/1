@@ -28,6 +28,25 @@ def _work(state, deployment_id):
         state["identity"] = identity
         result["ir"]["identity"] = {**(result["ir"].get("identity") or {}), "webUrl": live_url}
 
+    tenant_id = (state.get("tenant_config") or {}).get("tenantId")
+    amplify_app_id = web_deploy.get("amplifyAppId")
+    if tenant_id and amplify_app_id:
+        try:
+            from tenant_runtime.repository import get_tenant, put_tenant
+
+            existing = get_tenant(tenant_id) or {}
+            put_tenant(
+                {
+                    **existing,
+                    "tenant_id": tenant_id,
+                    "amplify_app_id": amplify_app_id,
+                    "amplify_app_name": web_deploy.get("amplifyAppName", ""),
+                    "live_url": live_url,
+                }
+            )
+        except Exception:
+            pass
+
     return {
         **result,
         "summary": {

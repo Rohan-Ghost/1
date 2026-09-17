@@ -69,12 +69,23 @@ def resolve_or_create_amplify_app(
     Reuses stored app id when present; otherwise creates a dedicated Amplify project.
     """
     tenant_config = tenant_config or {}
-    existing = (
-        amplify_app_id
-        or tenant_config.get("amplifyAppId")
-        or tenant_config.get("amplify_app_id")
-        or os.environ.get("SF2_TENANT_AMPLIFY_APP_ID")
+    shared_pool = (
+        os.environ.get("AMPLIFY_TENANT_APP_ID")
+        or os.environ.get("AMPLIFY_APP_ID")
+        or "dwsc929pwn9h7"
     )
+    if _DEDICATED_APPS:
+        existing = tenant_config.get("amplifyAppId") or tenant_config.get("amplify_app_id")
+        if existing and existing == shared_pool:
+            existing = None
+    else:
+        existing = (
+            amplify_app_id
+            or tenant_config.get("amplifyAppId")
+            or tenant_config.get("amplify_app_id")
+            or os.environ.get("SF2_TENANT_AMPLIFY_APP_ID")
+            or shared_pool
+        )
     client = _amplify_client()
     resource_name = amplify_app_resource_name(app_name, project_id)
 

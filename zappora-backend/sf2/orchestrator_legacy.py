@@ -84,7 +84,7 @@ def deploy_web(
                 app_name=ir.get("appName", "App"),
                 tenant_config=tenant_config,
                 plan_tier=plan_architecture.get("tier", "launch"),
-                amplify_app_id=(plan_architecture.get("hosting") or {}).get("amplifyAppId"),
+                amplify_app_id=None,
                 project=project,
             )
             live_url = result.get("liveUrl") or result.get("websiteUrl") or identity.get("webUrl", "")
