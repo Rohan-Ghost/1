@@ -18,7 +18,7 @@ from typing import Any, Dict
 def load_production_config() -> Dict[str, Any]:
     config_path = Path(__file__).resolve().parents[2] / "config" / "aws-production.json"
     if config_path.exists():
-        with config_path.open(encoding="utf-8") as handle:
+        with config_path.open(encoding="utf-8-sig") as handle:
             return json.load(handle)
     return {}
 
