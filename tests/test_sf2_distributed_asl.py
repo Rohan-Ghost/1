@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 ASL_PATH = Path(__file__).resolve().parents[1] / "infra" / "step-functions" / "sf2-production-deployment-v2.asl.json"
+CFN_PATH = Path(__file__).resolve().parents[1] / "infra" / "cdk" / "sf2-distributed-platform.yaml"
 
 REQUIRED_LAMBDAS = [
     "sf2-stage-planning",
@@ -59,6 +60,10 @@ class TestSf2DistributedAsl(unittest.TestCase):
     def test_v2_must_not_use_hybrid_monolith(self):
         definition = json.dumps(self.asl)
         self.assertNotIn("sf2-hybrid-pipeline", definition)
+
+    def test_distributed_role_can_lookup_cognito_users(self):
+        cfn = CFN_PATH.read_text(encoding="utf-8")
+        self.assertIn("cognito-idp:AdminGetUser", cfn)
 
 
 if __name__ == "__main__":

@@ -58,13 +58,20 @@ if (-not $SkipLambdas) {
         "sf2-stage-frontend", "sf2-qa-frontend", "sf2-stage-infra", "sf2-stage-deploy-web",
         "sf2-stage-deploy-mobile", "sf2-qa-production", "sf2-stage-finalize"
     )
+    $deployKey = "sf2/_deploy/lambda-distributed-$(Get-Date -Format yyyyMMddHHmmss).zip"
+    Write-Host "Uploading Lambda package to s3://zappora-tenant-artifacts-prod/$deployKey ..." -ForegroundColor Gray
+    aws s3 cp $ZipPath "s3://zappora-tenant-artifacts-prod/$deployKey" --profile $Profile --region $Region | Out-Null
+
     foreach ($fn in $functions) {
         Write-Host "Updating Lambda $fn..." -ForegroundColor Gray
         aws lambda update-function-code --profile $Profile --region $Region `
-            --function-name $fn --zip-file "fileb://$ZipPath" | Out-Null
+            --function-name $fn `
+            --s3-bucket "zappora-tenant-artifacts-prod" `
+            --s3-key $deployKey | Out-Null
         aws lambda wait function-updated --function-name $fn --region $Region --profile $Profile
     }
 
+    $AwsConfig = Get-Content (Join-Path $Root "config\aws-production.json") -Raw | ConvertFrom-Json
     $commonEnv = @{
         SF2_PIPELINE_VERSION = "v2"
         SF2_ARCHITECTURE_VERSION = "2"
@@ -75,16 +82,31 @@ if (-not $SkipLambdas) {
         ZAPPORA_PRODUCTION_AUTH = "true"
         SF2_BEDROCK_AGENTS_ENABLED = "true"
         SF2_BEDROCK_ENABLED = "true"
+        SF2_BYPASS_WHATSAPP_GATE = "true"
         TENANTS_TABLE_NAME = "zappora-tenants"
         TENANT_DATA_TABLE_NAME = "zappora-tenant-data"
-        COGNITO_USER_POOL_ID = "us-east-1_QV5rdAsN8"
-        COGNITO_APP_CLIENT_ID = "3g82kingkpkr5r3tiavl3ar6p6"
+        COGNITO_USER_POOL_ID = $AwsConfig.cognito.userPoolId
+        COGNITO_APP_CLIENT_ID = $AwsConfig.cognito.appClientId
+        COGNITO_REGION = $AwsConfig.cognito.region
         TENANT_API_BASE_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
+        GROWTH_TENANT_API_BASE_URL = "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps"
         PREVIEW_HOSTING_BUCKET = "zappora-previews-prod-sf1"
         PREVIEW_CLOUDFRONT_DOMAIN = "d1m9w6nt5ms7rk.cloudfront.net"
         MOBILE_CODEBUILD_PROJECT = "zappora-mobile-apk-build"
         PROJECTS_TABLE_NAME = "zappora-projects"
+        SES_FROM_EMAIL = "noreply@zappora.co"
+        SES_REGION = "us-east-1"
+        AMAZON_LOCATION_PLACE_INDEX = "zappora-tenant-places"
+        LOCATION_REGION = "us-east-1"
+        LOCATION_BIAS_COUNTRY = "IND"
+        RAZORPAY_MODE = "test"
+        ROUTE53_HOSTED_ZONE_ID = $AwsConfig.route53.hostedZoneId
+        ZAPPORA_PLATFORM_DOMAIN = "zappora.co"
     }
+    if ($AwsConfig.razorpay.keyId) { $commonEnv["RAZORPAY_KEY_ID"] = $AwsConfig.razorpay.keyId }
+
+    Write-Host "Ensuring Cognito provisioning IAM on sf2-distributed-pipeline-role..." -ForegroundColor Yellow
+    & (Join-Path $PSScriptRoot "setup-sf2-distributed-cognito-iam.ps1") -Profile $Profile
 
     foreach ($fn in $functions) {
         $cfg = aws lambda get-function-configuration --function-name $fn --region $Region --profile $Profile --output json | ConvertFrom-Json

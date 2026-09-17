@@ -24,21 +24,51 @@ def whatsapp_gate_bypass_enabled() -> bool:
     return os.environ.get("SF2_BYPASS_WHATSAPP_GATE", "false").lower() in ("1", "true", "yes")
 
 
-def _filter_whatsapp_blockers(issues: List[str], warnings: List[str]) -> Tuple[List[str], List[str], List[str]]:
-    """Move WhatsApp integration blockers to warnings when temporary bypass is enabled."""
-    if not whatsapp_gate_bypass_enabled():
+def maps_gate_bypass_enabled() -> bool:
+    return os.environ.get("SF2_BYPASS_MAPS_GATE", "false").lower() in ("1", "true", "yes")
+
+
+def _filter_integration_blockers(
+    issues: List[str],
+    warnings: List[str],
+    *,
+    keyword: str,
+    bypass_enabled: bool,
+    label: str,
+) -> Tuple[List[str], List[str], List[str]]:
+    if not bypass_enabled:
         return issues, warnings, []
     kept: List[str] = []
     deferred: List[str] = []
     for issue in issues:
-        lower = issue.lower()
-        if "whatsapp" in lower:
+        if keyword in issue.lower():
             deferred.append(issue)
         else:
             kept.append(issue)
     for msg in deferred:
-        warnings.append(f"[deferred WhatsApp bypass] {msg}")
+        warnings.append(f"[deferred {label} bypass] {msg}")
     return kept, warnings, deferred
+
+
+def _filter_whatsapp_blockers(issues: List[str], warnings: List[str]) -> Tuple[List[str], List[str], List[str]]:
+    """Move WhatsApp integration blockers to warnings when temporary bypass is enabled."""
+    return _filter_integration_blockers(
+        issues,
+        warnings,
+        keyword="whatsapp",
+        bypass_enabled=whatsapp_gate_bypass_enabled(),
+        label="WhatsApp",
+    )
+
+
+def _filter_maps_blockers(issues: List[str], warnings: List[str]) -> Tuple[List[str], List[str], List[str]]:
+    return _filter_integration_blockers(
+        issues,
+        warnings,
+        keyword="maps",
+        bypass_enabled=maps_gate_bypass_enabled(),
+        label="maps",
+    )
 
 
 def _categorize_issues(issues: List[str]) -> Dict[str, List[str]]:
@@ -202,10 +232,14 @@ def _apply_remediations(
 def _finalize_gate(gate: Dict[str, Any]) -> Dict[str, Any]:
     issues = list(gate.get("issues") or [])
     warnings = list(gate.get("warnings") or [])
+    bypasses: List[str] = []
     filtered, warnings, deferred = _filter_whatsapp_blockers(issues, warnings)
+    bypasses.extend(deferred)
+    filtered, warnings, deferred = _filter_maps_blockers(filtered, warnings)
+    bypasses.extend(deferred)
     gate = {**gate, "issues": filtered, "warnings": warnings}
-    if deferred:
-        gate.setdefault("bypasses", []).extend(deferred)
+    if bypasses:
+        gate.setdefault("bypasses", []).extend(bypasses)
     gate["passed"] = len(filtered) == 0
     return gate
 

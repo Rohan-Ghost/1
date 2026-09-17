@@ -31,6 +31,18 @@
   "lambdaTargets": [
     "Order-Creation-Lambda",
     "zappora-deploy-api",
-    "sf2-hybrid-pipeline"
+    "sf2-hybrid-pipeline",
+    "sf2-stage-planning",
+    "sf2-qa-spec",
+    "sf2-stage-ir",
+    "sf2-stage-backend",
+    "sf2-qa-backend",
+    "sf2-stage-frontend",
+    "sf2-qa-frontend",
+    "sf2-stage-infra",
+    "sf2-stage-deploy-web",
+    "sf2-stage-deploy-mobile",
+    "sf2-qa-production",
+    "sf2-stage-finalize"
   ]
 }

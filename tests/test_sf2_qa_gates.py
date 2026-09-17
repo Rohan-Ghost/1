@@ -42,6 +42,22 @@ class TestQAGates(unittest.TestCase):
         report = run_qa_backend({"backend": {}, "tenant_config": {}})
         self.assertFalse(report["passed"])
 
+    def test_qa_backend_fails_cognito_provisioning_errors(self):
+        report = run_qa_backend(
+            {
+                "backend": {"apiUrl": "https://example.com/api/v1/apps/t1"},
+                "tenant_config": {
+                    "tenantId": "tenant_t1",
+                    "cognitoUsers": {
+                        "provisioned": 0,
+                        "errors": ["admin@demo.in: not authorized to perform cognito-idp:AdminGetUser"],
+                    },
+                },
+            }
+        )
+        self.assertFalse(report["passed"])
+        self.assertTrue(any("Cognito provisioning failed" in issue for issue in report["issues"]))
+
     def test_qa_frontend_blocks_agent_review(self):
         state = {
             "production_html": "<!DOCTYPE html><html><body>" + "x" * 600 + "</body></html>",

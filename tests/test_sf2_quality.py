@@ -11,7 +11,12 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from services.artifact_service import is_valid_apk_bytes
 from sf2.kiro.engine import run_kiro_spec_pipeline
-from sf2.quality_gate import run_quality_gate, validate_html_quality
+from sf2.quality_gate import (
+    _cognito_provisioning_blockers,
+    run_quality_gate,
+    validate_html_quality,
+    validate_tenant_auth,
+)
 
 
 class TestQualityGate(unittest.TestCase):
@@ -41,6 +46,29 @@ class TestQualityGate(unittest.TestCase):
     def test_fake_apk_detected(self):
         fake = b"PK\x03\x04README placeholder"
         self.assertFalse(is_valid_apk_bytes(fake))
+
+    def test_cognito_provisioning_blockers_detected(self):
+        issues = _cognito_provisioning_blockers(
+            {"cognitoUsers": {"provisioned": 0, "errors": ["admin@demo.in: AccessDenied"]}}
+        )
+        self.assertTrue(any("Cognito user provisioning failed" in issue for issue in issues))
+
+    def test_validate_tenant_auth_blocks_unprovisioned_cognito(self):
+        import os
+
+        os.environ["SF2_QUALITY_GATE_STRICT"] = "true"
+        issues, _ = validate_tenant_auth(
+            "https://example.com/api/v1/apps/t1",
+            vertical="beauty",
+            app_name="ZARY-SF-V2",
+            tenant_config={
+                "cognitoUsers": {
+                    "provisioned": 0,
+                    "errors": ["admin@zarysfv2.in: not authorized"],
+                }
+            },
+        )
+        self.assertTrue(any("Cognito user provisioning failed" in issue for issue in issues))
 
     def test_quality_gate_lenient_offline(self):
         result = run_quality_gate(

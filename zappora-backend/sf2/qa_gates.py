@@ -80,6 +80,14 @@ def run_qa_backend(state: Dict[str, Any]) -> Dict[str, Any]:
     if not tenant_config.get("tenantId"):
         issues.append("Tenant ID missing after BackendBuild")
 
+    cognito = tenant_config.get("cognitoUsers") or {}
+    cognito_errors = [str(e) for e in (cognito.get("errors") or []) if e]
+    if cognito_errors:
+        issues.append(f"Cognito provisioning failed during BackendBuild: {cognito_errors[0]}")
+    elif int(cognito.get("provisioned") or 0) + int(cognito.get("skipped") or 0) == 0:
+        if cognito.get("mode") not in ("local", "skipped") and _strict():
+            issues.append("Cognito provisioning produced zero users — check sf2-distributed-pipeline-role IAM")
+
     modules = tenant_config.get("modules") or backend.get("modules") or {}
     if not modules and _strict():
         warnings.append("No tenant modules provisioned")

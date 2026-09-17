@@ -101,21 +101,81 @@ def validate_tenant_api(api_url: str, api_key: str = "") -> Tuple[List[str], Lis
     return issues, warnings
 
 
-def validate_tenant_auth(api_url: str, *, vertical: str = "fitness", app_name: str = "App") -> Tuple[List[str], List[str]]:
+def _admin_credentials(
+    *,
+    vertical: str,
+    app_name: str,
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[str, str, str]:
+    """Resolve provisioned admin credentials from tenant seed data."""
+    from tenant_runtime.seed_data import seeds_for_vertical
+
+    slug = "".join(c for c in (app_name or "app").lower() if c.isalnum())[:16] or "app"
+    email, password, role = f"admin@{slug}.in", "Admin@123", "admin"
+    role_passwords = {"admin": "Admin@123", "trainer": "Trainer@123", "customer": "Member@123"}
+    for seed in seeds_for_vertical(vertical, app_name):
+        if (seed.get("entity_type") or "").upper() != "USER":
+            continue
+        data = seed.get("data") or {}
+        if (data.get("role") or "") != "admin":
+            continue
+        email = (data.get("email") or email).strip().lower()
+        role = data.get("role") or role
+        password = role_passwords.get(role, password)
+        break
+    if tenant_config:
+        for user in tenant_config.get("seedUsers") or []:
+            if (user.get("role") or "") == "admin":
+                email = (user.get("email") or email).strip().lower()
+                password = user.get("password") or password
+                role = user.get("role") or role
+                break
+    return email, password, role
+
+
+def _cognito_provisioning_blockers(tenant_config: Dict[str, Any] | None) -> List[str]:
+    """Surface Cognito seed failures before auth smoke tests."""
+    if not tenant_config:
+        return []
+    cognito = tenant_config.get("cognitoUsers") or {}
+    errors = [str(e) for e in (cognito.get("errors") or []) if e]
+    if errors:
+        return [f"Cognito user provisioning failed: {errors[0]}"]
+    provisioned = int(cognito.get("provisioned") or 0)
+    skipped = int(cognito.get("skipped") or 0)
+    if provisioned + skipped == 0 and cognito.get("mode") not in ("local", "skipped"):
+        return ["Cognito user provisioning produced zero users — auth smoke test cannot pass"]
+    return []
+
+
+def validate_tenant_auth(
+    api_url: str,
+    *,
+    vertical: str = "fitness",
+    app_name: str = "App",
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[List[str], List[str]]:
     """Smoke-test signin and RBAC for production deploys."""
     issues: List[str] = []
     warnings: List[str] = []
     if not api_url or not api_url.startswith("http"):
         return issues, warnings
+
+    cognito_issues = _cognito_provisioning_blockers(tenant_config)
+    if cognito_issues and _strict_mode():
+        issues.extend(cognito_issues)
+        return issues, warnings
+    warnings.extend(cognito_issues)
+
     try:
         import json
         import urllib.request
 
-        slug = "".join(c for c in (app_name or "app").lower() if c.isalnum())[:16] or "app"
-        if vertical.lower() in ("beauty", "salon", "spa"):
-            email, password, role = f"admin@{slug}.in", "Admin@123", "admin"
-        else:
-            email, password, role = f"admin@{slug}.in", "Admin@123", "admin"
+        email, password, role = _admin_credentials(
+            vertical=vertical,
+            app_name=app_name,
+            tenant_config=tenant_config,
+        )
 
         signin_url = api_url.rstrip("/") + "/auth/signin"
         payload = json.dumps({"email": email, "password": password, "role": role}).encode("utf-8")
@@ -224,6 +284,7 @@ def run_quality_gate(
         api_url,
         vertical=ir.get("vertical", "fitness"),
         app_name=ir.get("appName", "App"),
+        tenant_config=tenant_config,
     )
     if _strict_mode():
         issues.extend(auth_issues)
