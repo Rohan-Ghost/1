@@ -21,6 +21,7 @@ from sf2.pipeline_state import (
     stage_response,
 )
 from sf2.runtime_budget import bind_lambda_context, clear_budget
+from sf2.web_deploy_state import normalize_web_deploy_artifact
 
 logger = logging.getLogger(__name__)
 
@@ -55,8 +56,12 @@ def load_state(deployment_id: str) -> Dict[str, Any]:
         "production_html": load_json(deployment_id, "frontend.json", {}).get("production_html", ""),
         "agent_review": load_json(deployment_id, "frontend.json", {}).get("agent_review", {}),
         "infra": load_json(deployment_id, "infra.json", {}),
-        "web_deploy": load_json(deployment_id, "web-deploy.json", {}),
-        "live_url": load_json(deployment_id, "web-deploy.json", {}).get("live_url", ""),
+        **dict(
+            zip(
+                ("web_deploy", "live_url"),
+                normalize_web_deploy_artifact(load_json(deployment_id, "web-deploy.json", {})),
+            )
+        ),
         "mobile_artifacts": load_json(deployment_id, "mobile-artifacts.json", {}),
         "monorepo": load_json(deployment_id, "monorepo-meta.json", {}),
         "quality_gate": load_json(deployment_id, "qa-reports/production.json", {}).get("qualityGate", {}),

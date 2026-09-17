@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from sf2.agents.swarm import run_production_swarm
 from sf2.deployment_manifest import build_deployment_manifest, persist_deployment_manifest
+from sf2.quality_gate import validate_live_frontend_url
 from store.readiness_gate import validate_store_readiness
 
 
@@ -53,7 +54,17 @@ def run_finalize(state: Dict[str, Any]) -> Dict[str, Any]:
     ir["agentDevOps"] = devops_review
 
     identity_data = ir.get("identity") or {}
-    live_url = web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or identity_data.get("webUrl", "")
+    live_url = (
+        state.get("live_url")
+        or web_deploy.get("liveUrl")
+        or web_deploy.get("websiteUrl")
+        or ""
+    )
+
+    live_issues, _ = validate_live_frontend_url(live_url)
+    if live_issues:
+        raise RuntimeError(live_issues[0])
+
     api_url = backend.get("apiUrl", "")
 
     production = {
@@ -65,6 +76,7 @@ def run_finalize(state: Dict[str, Any]) -> Dict[str, Any]:
         "tenantId": tenant_config.get("tenantId"),
         "dashboardUrl": f"{live_url.rstrip('/')}/admin" if live_url else "",
         "amplifyAppId": web_deploy.get("amplifyAppId", ""),
+        "amplifyAppName": web_deploy.get("amplifyAppName", ""),
         "deploymentManifest": manifest,
         "deploymentManifestUrl": manifest_location.get("httpsUrl", ""),
         "planArchitecture": plan_architecture,

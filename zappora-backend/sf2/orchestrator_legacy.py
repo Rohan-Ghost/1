@@ -99,7 +99,9 @@ def deploy_web(
                 "runtime": "production",
                 "provider": result.get("provider", "amplify"),
                 "amplifyAppId": result.get("amplifyAppId", ""),
+                "amplifyAppName": result.get("amplifyAppName", ""),
                 "amplifyBranch": result.get("amplifyBranch", ""),
+                "amplifyDedicatedApp": result.get("amplifyDedicatedApp", True),
                 "monorepoSourceS3": result.get("monorepoSourceS3", ""),
             }
         except Exception as exc:

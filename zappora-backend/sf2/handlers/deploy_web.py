@@ -1,5 +1,6 @@
 from sf2.handlers.base import run_stage_handler
 from sf2.pipeline_state import save_bytes, save_json
+from sf2.quality_gate import validate_live_frontend_url
 
 
 def _work(state, deployment_id):
@@ -16,13 +17,27 @@ def _work(state, deployment_id):
     }
     result = run_deploy_web(stage_state)
     web_deploy = result["web_deploy"]
+    live_url = result.get("live_url") or web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or ""
+    live_issues, _ = validate_live_frontend_url(live_url)
+    if live_issues and not web_deploy.get("skipped"):
+        raise RuntimeError(live_issues[0])
+
+    if live_url:
+        identity = dict(state.get("identity") or {})
+        identity["webUrl"] = live_url
+        state["identity"] = identity
+        result["ir"]["identity"] = {**(result["ir"].get("identity") or {}), "webUrl": live_url}
+
     return {
         **result,
         "summary": {
-            "liveUrl": result.get("live_url"),
+            "liveUrl": live_url,
             "framework": web_deploy.get("framework", "static"),
             "skipped": web_deploy.get("skipped"),
             "architectureVersion": web_deploy.get("architectureVersion", 1),
+            "amplifyAppId": web_deploy.get("amplifyAppId", ""),
+            "amplifyAppName": web_deploy.get("amplifyAppName", ""),
+            "provider": web_deploy.get("provider", "amplify"),
         },
     }
 
@@ -41,7 +56,7 @@ def _persist(deployment_id, state, result):
             save_bytes(deployment_id, "monorepo/source.zip", monorepo["sourceZip"], "application/zip")
             keys.append("monorepo/source.zip")
     save_json(deployment_id, "ir.json", {
-        "identity": state["identity"],
+        "identity": result["ir"].get("identity") or state.get("identity") or {},
         "ir": result["ir"],
         "ui_result": state["ui_result"],
     })

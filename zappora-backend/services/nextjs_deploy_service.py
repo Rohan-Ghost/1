@@ -46,13 +46,11 @@ def deploy_nextjs_web(
     """
     project = project or {}
     static_html = monorepo.get("staticHtml", "")
-    live_url = f"https://d1m9w6nt5ms7rk.cloudfront.net/live/{project_id}/index.html"
-
     page_html = post_process_production_html(
         static_html,
         project=project,
         tenant_config=tenant_config,
-        live_url=live_url,
+        live_url=project.get("liveUrl") or "",
     )
     runtime_config = build_client_runtime_config(
         tenant_config=tenant_config,
@@ -87,7 +85,16 @@ def deploy_nextjs_web(
         app_name=app_name,
         plan_tier=plan_tier,
         amplify_app_id=amplify_app_id,
+        tenant_config=tenant_config,
     )
+    live_url = amplify_result.get("liveUrl") or amplify_result.get("websiteUrl") or ""
+    if live_url:
+        page_html = post_process_production_html(
+            page_html,
+            project={**project, "liveUrl": live_url},
+            tenant_config=tenant_config,
+            live_url=live_url,
+        )
 
     return {
         **amplify_result,

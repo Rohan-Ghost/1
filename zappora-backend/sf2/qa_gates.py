@@ -10,7 +10,7 @@ from services.html_completeness import validate_production_html
 from sf2.plan_architecture import get_plan_architecture, normalize_plan_id
 from sf2.qa_orchestrator import run_production_qa_cycle
 from tenant_runtime.cognito_provisioner import cognito_users_ready, ensure_cognito_users_for_app
-from sf2.quality_gate import validate_html_quality, validate_tenant_api
+from sf2.quality_gate import validate_html_quality, validate_live_frontend_url, validate_tenant_api
 from store.readiness_gate import validate_store_readiness
 
 
@@ -145,6 +145,10 @@ def run_qa_production(state: Dict[str, Any]) -> Dict[str, Any]:
     production_html = state.get("production_html", "")
     mobile_artifacts = state.get("mobile_artifacts") or {}
 
+    web_deploy = state.get("web_deploy") or {}
+    live_url = state.get("live_url") or web_deploy.get("liveUrl") or web_deploy.get("websiteUrl") or ""
+    live_issues, live_warnings = validate_live_frontend_url(live_url)
+
     quality_gate = run_production_qa_cycle(
         project=project,
         plan=plan,
@@ -162,6 +166,11 @@ def run_qa_production(state: Dict[str, Any]) -> Dict[str, Any]:
     store_gate = validate_store_readiness(ir)
     issues = list(quality_gate.get("issues") or [])
     warnings = list(quality_gate.get("warnings") or [])
+    if _strict():
+        issues.extend(live_issues)
+    else:
+        warnings.extend(live_issues)
+    warnings.extend(live_warnings)
 
     if not quality_gate.get("passed"):
         issues.append("Production QA cycle failed")

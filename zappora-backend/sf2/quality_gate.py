@@ -65,6 +65,48 @@ def validate_html_quality(html: str) -> Tuple[List[str], List[str]]:
     return issues, warnings
 
 
+def validate_live_frontend_url(url: str) -> Tuple[List[str], List[str]]:
+    """Block broken S3/CloudFront XML responses and non-HTML live URLs."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not url or not url.startswith("http"):
+        issues.append("Live frontend URL is missing or invalid")
+        return issues, warnings
+
+    lower = url.lower()
+    if "cloudfront.net/live/" in lower and not lower.endswith("index.html"):
+        issues.append(
+            "Live URL points at CloudFront preview prefix without index.html — use Amplify hosting URL"
+        )
+
+    try:
+        import urllib.request
+
+        request = urllib.request.Request(
+            url,
+            method="GET",
+            headers={"User-Agent": "Zappora-SF2-QA/1.0", "Accept": "text/html,application/xhtml+xml"},
+        )
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = response.read(12000).decode("utf-8", errors="replace")
+            if response.status != 200:
+                issues.append(f"Live frontend returned HTTP {response.status}")
+            elif "<Code>AccessDenied</Code>" in body or (
+                body.lstrip().startswith("<?xml") and "<html" not in body.lower()
+            ):
+                issues.append("Live frontend returned S3 AccessDenied XML — deployment is broken")
+            elif "<html" not in body.lower() and "<!doctype" not in body.lower():
+                issues.append("Live frontend response is not HTML")
+            elif "amplifyapp.com" not in lower and _strict_mode():
+                warnings.append("Live URL is not an Amplify domain — verify production hosting target")
+    except Exception as exc:
+        if _strict_mode():
+            issues.append(f"Live frontend probe failed: {exc}")
+        else:
+            warnings.append(f"Live frontend probe: {exc}")
+    return issues, warnings
+
+
 def validate_tenant_api(api_url: str, api_key: str = "") -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []

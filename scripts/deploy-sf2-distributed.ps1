@@ -83,6 +83,8 @@ if (-not $SkipLambdas) {
         SF2_BEDROCK_AGENTS_ENABLED = "true"
         SF2_BEDROCK_ENABLED = "true"
         SF2_BYPASS_WHATSAPP_GATE = "true"
+        SF2_DEDICATED_AMPLIFY_APPS = "true"
+        SF2_AMPLIFY_PRODUCTION_BRANCH = "main"
         TENANTS_TABLE_NAME = "zappora-tenants"
         TENANT_DATA_TABLE_NAME = "zappora-tenant-data"
         COGNITO_USER_POOL_ID = $AwsConfig.cognito.userPoolId
