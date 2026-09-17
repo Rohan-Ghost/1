@@ -56,6 +56,10 @@ class TestSf2DistributedAsl(unittest.TestCase):
         self.assertIn("MarkFailed", self.asl["States"])
         self.assertEqual(self.asl["States"]["MarkFailed"]["Type"], "Fail")
 
+    def test_v2_must_not_use_hybrid_monolith(self):
+        definition = json.dumps(self.asl)
+        self.assertNotIn("sf2-hybrid-pipeline", definition)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,8 @@ $Sf2Lambda = "sf2-hybrid-pipeline"
 $Sf2LambdaTimeout = 900
 $Sf2V1Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
 $Sf2V2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
-$Sf2Arn = $Sf2V2Arn
+# v1 hybrid monolith only — NEVER update sf2-production-deployment-v2 from this script.
+$Sf2HybridStateMachineArn = $Sf2V1Arn
 $Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
 
 Write-Host "=== SF2 Hybrid Platform Deploy ==="
@@ -57,14 +58,14 @@ aws cloudformation deploy `
     --template-file (Join-Path $Root "infra\cdk\sf2-hybrid-platform.yaml") `
     --stack-name zappora-sf2-hybrid `
     --capabilities CAPABILITY_NAMED_IAM `
-    --parameter-overrides ProjectsTableName=zappora-projects Sf2StateMachineArn=$Sf2Arn `
+    --parameter-overrides ProjectsTableName=zappora-projects Sf2StateMachineArn=$Sf2HybridStateMachineArn `
     --profile $Profile --region $Region --no-fail-on-empty-changeset
 
-# 2. Update Step Function ASL
-Write-Host "`n[2/5] Updating sf2-production-deployment Step Function ..."
+# 2. Update v1 hybrid Step Function ASL (v2 distributed ASL is deployed by deploy-sf2-distributed.ps1)
+Write-Host "`n[2/5] Updating sf2-production-deployment (v1 hybrid fallback) ..."
 $aslFile = Join-Path $Root "infra\step-functions\sf2-production-deployment.asl.json"
 aws stepfunctions update-state-machine `
-    --state-machine-arn $Sf2Arn `
+    --state-machine-arn $Sf2HybridStateMachineArn `
     --definition "file://$aslFile" `
     --profile $Profile --region $Region
 
@@ -155,7 +156,7 @@ if ($sf2Exists) {
         --runtime python3.12 --handler sf2.handler.lambda_handler `
         --role $roleArn --timeout $Sf2LambdaTimeout --memory-size 1024 `
         --code S3Bucket=$Bucket,S3Key=$Key `
-        --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2Arn}" `
+        --environment "Variables={PROJECTS_TABLE_NAME=zappora-projects,SF2_STATE_MACHINE_ARN=$Sf2V1Arn}" `
         --region $Region --profile $Profile
     aws lambda wait function-active --function-name $Sf2Lambda --region $Region --profile $Profile
 }
@@ -280,4 +281,5 @@ Write-Host "`n[6/6] Tenant integrations IAM + Location place index ..."
 Write-Host "`n=== Deploy complete ==="
 Write-Host "API: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"
 Write-Host "Endpoints: POST /generate, POST /billing/checkout, POST /billing/webhook, POST /sf2/run, GET /sf2/status"
-Write-Host "SF2 ARN: $Sf2Arn"
+Write-Host "SF2 v2 production ARN (triggers): $Sf2V2Arn"
+Write-Host "SF2 v1 hybrid fallback ARN: $Sf2HybridStateMachineArn"
