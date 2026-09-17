@@ -345,7 +345,8 @@ def _platform_health() -> Dict[str, Any]:
         "apiGatewayId": os.environ.get("API_GATEWAY_ID", "umb7hbo965"),
         "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),
         "productionUrl": os.environ.get("ZAPPORA_PRODUCTION_URL", "https://zappora.co"),
-        "stepFunction": os.environ.get("SF2_STATE_MACHINE_NAME", "sf2-production-deployment"),
+        "stepFunction": os.environ.get("PRODUCTION_STATE_MACHINE_NAME")
+        or os.environ.get("SF2_STATE_MACHINE_NAME", "sf2-production-deployment-v2"),
         "accountId": os.environ.get("AWS_ACCOUNT_ID", "386441242657"),
     }
 

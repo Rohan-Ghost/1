@@ -21,7 +21,8 @@
     },
     stepFunctions: {
       previewPipeline: 'sf1-zappora-preview-pipeline-final',
-      productionDeployment: 'sf2-production-deployment',
+      productionDeployment: 'sf2-production-deployment-v2',
+      productionDeploymentV1: 'sf2-production-deployment',
     },
     amplify: {
       appId: 'd20kfrefzf4l9a',

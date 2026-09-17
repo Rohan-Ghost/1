@@ -160,13 +160,16 @@ if ($sf2Exists) {
     aws lambda wait function-active --function-name $Sf2Lambda --region $Region --profile $Profile
 }
 
-# Grant Step Functions permission to invoke sf2-hybrid-pipeline
+# Grant Step Functions permission to invoke sf2-hybrid-pipeline (v1 fallback only)
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 aws lambda add-permission --function-name $Sf2Lambda `
     --statement-id "sf2-stepfunctions-invoke" `
     --action lambda:InvokeFunction `
     --principal states.amazonaws.com `
-    --source-arn $Sf2Arn `
-    --region $Region --profile $Profile 2>$null
+    --source-arn $Sf2V1Arn `
+    --region $Region --profile $Profile 2>&1 | Out-Null
+$ErrorActionPreference = $prevEap
 
 # Deploy unified API Lambda
 Write-Host "Updating $UnifiedLambda ..."

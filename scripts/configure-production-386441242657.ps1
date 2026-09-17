@@ -39,7 +39,9 @@ $sfPolicy = @{
             Action = @("states:StartExecution", "states:DescribeExecution")
             Resource = @(
                 "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
-                "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*"
+                "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*",
+                "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2",
+                "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment-v2:*"
             )
         }
     )

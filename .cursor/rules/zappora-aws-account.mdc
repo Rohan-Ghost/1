@@ -22,7 +22,7 @@ For **all** Zappora-related AWS work (console, CLI, scripts, MCP, debugging, dep
 | Resource | Name |
 |----------|------|
 | Payments table | `zappora-payments` |
-| Production Step Function | `sf2-production-deployment` |
+| Production Step Function | `sf2-production-deployment-v2` (v1 fallback: `sf2-production-deployment`) |
 | API Lambda | `Order-Creation-Lambda` |
 | HTTP API | `umb7hbo965` |
 

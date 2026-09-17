@@ -12,8 +12,9 @@ $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Backend = Join-Path $Root "zappora-backend"
 $AslPath = Join-Path $Root "infra\step-functions\sf2-production-deployment-v2.asl.json"
 $CfnPath = Join-Path $Root "infra\cdk\sf2-distributed-platform.yaml"
-$Package = Join-Path $Backend "package-distributed"
-$ZipPath = Join-Path $Backend "lambda-distributed.zip"
+$BuildRoot = Join-Path $env:TEMP "zappora-sf2-v2-build"
+$Package = Join-Path $BuildRoot "package"
+$ZipPath = Join-Path $BuildRoot "lambda-distributed.zip"
 $SfV2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
 $SfRoleName = "StepFunctions-sf2-production-deployment-role-ipjj5itya"
 $python = "C:\Users\paygh\AppData\Local\Python\bin\python.exe"
@@ -24,8 +25,8 @@ Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Ac
 
 if (-not $SkipLambdas) {
     Write-Host "Building Lambda package with dependencies..." -ForegroundColor Yellow
-    if (Test-Path $Package) { Remove-Item $Package -Recurse -Force }
-    New-Item -ItemType Directory -Path $Package | Out-Null
+    if (Test-Path $BuildRoot) { Remove-Item $BuildRoot -Recurse -Force }
+    New-Item -ItemType Directory -Path $Package -Force | Out-Null
     & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
 
     $dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema")
@@ -109,12 +110,16 @@ if (-not $SkipLambdas) {
     aws iam put-role-policy --role-name $SfRoleName --policy-name InvokeSf2DistributedV2 --policy-document "file://$policyFile" --profile $Profile | Out-Null
 
     foreach ($fn in $functions) {
-        aws lambda add-permission --function-name $fn `
-            --statement-id "sf2-v2-stepfunctions" `
-            --action lambda:InvokeFunction `
-            --principal states.amazonaws.com `
-            --source-arn $SfV2Arn `
-            --region $Region --profile $Profile 2>$null
+        try {
+            aws lambda add-permission --function-name $fn `
+                --statement-id "sf2-v2-stepfunctions" `
+                --action lambda:InvokeFunction `
+                --principal states.amazonaws.com `
+                --source-arn $SfV2Arn `
+                --region $Region --profile $Profile 2>$null | Out-Null
+        } catch {
+            # Permission may already exist
+        }
     }
 
     Write-Host "Stage Lambdas updated." -ForegroundColor Green

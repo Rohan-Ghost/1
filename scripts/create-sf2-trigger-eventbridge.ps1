@@ -7,7 +7,9 @@ $BusName = "sf2-trigger"
 $RuleName = "sf2-trigger-rule"
 $LambdaName = "sf2-trigger"
 $DlqName = "sf2-trigger-dlq"
-$SfArn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+$SfV1Arn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+$SfV2Arn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2"
+$SfArn = $SfV2Arn
 $ApiRoleName = "Order-Creation-Lambda-role-7imqerpa"
 $LambdaRoleArn = "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -62,8 +64,11 @@ Compress-Archive -Path (Join-Path $Package "*") -DestinationPath $Zip -Force
 $envJson = @{
     Variables = @{
         PAYMENTS_TABLE = "zappora-payments"
-        PRODUCTION_STATE_MACHINE_ARN = $SfArn
-        PRODUCTION_STATE_MACHINE_NAME = "sf2-production-deployment"
+        SF2_PIPELINE_VERSION = "v2"
+        PRODUCTION_STATE_MACHINE_ARN = $SfV2Arn
+        PRODUCTION_STATE_MACHINE_NAME = "sf2-production-deployment-v2"
+        SF2_STATE_MACHINE_ARN_V2 = $SfV2Arn
+        SF2_STATE_MACHINE_ARN_V1 = $SfV1Arn
         AWS_ACCOUNT_ID = $AccountId
     }
 } | ConvertTo-Json -Compress

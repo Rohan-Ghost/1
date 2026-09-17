@@ -132,7 +132,7 @@ def build_deployment_manifest(
         "debugging": {
             "tenantApiHealth": f"{api_url.rstrip('/')}/health" if api_url else "",
             "cloudWatchLogGroup": f"/aws/lambda/{os.environ.get('TENANT_API_LAMBDA', 'Order-Creation-Lambda')}",
-            "stepFunction": "sf2-production-deployment",
+            "stepFunction": os.environ.get("PRODUCTION_STATE_MACHINE_NAME", "sf2-production-deployment-v2"),
         },
     }
     return manifest
