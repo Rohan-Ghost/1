@@ -58,6 +58,9 @@ def start_production_deployment(
     if version not in ("v1", "v2"):
         version = "v2"
     sm_arn = state_machine_arn("production_v1" if version == "v1" else "production_v2")
+    # Never allow legacy env/config to route v2 starts to the v1 monolith state machine.
+    if version == "v2" and "sf2-production-deployment-v2" not in sm_arn:
+        sm_arn = production_state_machine_arn()
     name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
     enriched = {**payload, "deploymentId": name, "pipelineVersion": version}
     response = _client().start_execution(

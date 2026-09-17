@@ -146,7 +146,7 @@ if (-not $SkipStateMachine) {
 }
 
 # Wire v2 routing on trigger + API Lambdas
-$triggerTargets = @("Order-Creation-Lambda", "sf2-trigger")
+$triggerTargets = @("Order-Creation-Lambda", "sf2-trigger", "zappora-sf2-sqs-consumer")
 foreach ($target in $triggerTargets) {
     try {
         $cfg = aws lambda get-function-configuration --function-name $target --region $Region --profile $Profile --output json 2>$null | ConvertFrom-Json

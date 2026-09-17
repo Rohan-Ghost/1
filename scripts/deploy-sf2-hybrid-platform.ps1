@@ -202,6 +202,49 @@ $payload = @{ FunctionName = $UnifiedLambda; Timeout = 300; Environment = @{ Var
 [System.IO.File]::WriteAllText($envUpdatePath, ($payload | ConvertTo-Json -Depth 5 -Compress))
 aws lambda update-function-configuration --cli-input-json "file://$($envUpdatePath.Replace('\','/'))" --region $Region --profile $Profile
 
+# Deploy SF2 trigger + SQS consumer (actual Step Functions starters after payment capture)
+$sf2Starters = @(
+    @{ Name = "sf2-trigger"; Handler = "sf2_trigger.handler" },
+    @{ Name = "zappora-sf2-sqs-consumer"; Handler = "sf2_sqs_consumer.handler" }
+)
+foreach ($starter in $sf2Starters) {
+    $fn = $starter.Name
+    try {
+        aws lambda get-function --function-name $fn --region $Region --profile $Profile --output text 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Skip $fn (not found)"
+            continue
+        }
+        Write-Host "Updating $fn ..."
+        aws lambda update-function-code --function-name $fn --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile | Out-Null
+        aws lambda wait function-updated --function-name $fn --region $Region --profile $Profile
+        $cfg = aws lambda get-function-configuration --function-name $fn --region $Region --profile $Profile --output json | ConvertFrom-Json
+        $svars = @{}
+        if ($cfg.Environment.Variables) {
+            $cfg.Environment.Variables.PSObject.Properties | ForEach-Object { $svars[$_.Name] = $_.Value }
+        }
+        $svars["SF2_PIPELINE_VERSION"] = "v2"
+        $svars["PRODUCTION_STATE_MACHINE_ARN"] = $Sf2V2Arn
+        $svars["PRODUCTION_STATE_MACHINE_ARN_V2"] = $Sf2V2Arn
+        $svars["PRODUCTION_STATE_MACHINE_NAME"] = "sf2-production-deployment-v2"
+        $svars["PRODUCTION_STATE_MACHINE_NAME_V2"] = "sf2-production-deployment-v2"
+        $svars["PRODUCTION_STATE_MACHINE_NAME_V1"] = "sf2-production-deployment"
+        $svars["SF2_STATE_MACHINE_ARN"] = $Sf2V2Arn
+        $svars["SF2_STATE_MACHINE_ARN_V2"] = $Sf2V2Arn
+        $svars["SF2_STATE_MACHINE_ARN_V1"] = $Sf2V1Arn
+        $svars["PAYMENTS_TABLE"] = "zappora-payments"
+        $svars["DEPLOYMENTS_TABLE"] = "zappora-deployments"
+        $svars["SF2_ARTIFACT_BUCKET"] = "zappora-tenant-artifacts-prod"
+        $senvPath = Join-Path $env:TEMP "zappora-sf2-starter-$fn-env.json"
+        $spayload = @{ FunctionName = $fn; Handler = $starter.Handler; Environment = @{ Variables = $svars } }
+        [System.IO.File]::WriteAllText($senvPath, ($spayload | ConvertTo-Json -Depth 5 -Compress))
+        aws lambda update-function-configuration --cli-input-json "file://$($senvPath.Replace('\','/'))" --region $Region --profile $Profile | Out-Null
+        aws lambda wait function-updated --function-name $fn --region $Region --profile $Profile
+    } catch {
+        Write-Host "Failed to update $fn : $_" -ForegroundColor Yellow
+    }
+}
+
 # 5. Wire API Gateway routes for SF2 endpoints
 Write-Host "`n[5/5] Wiring API Gateway routes ..."
 $integrationId = (aws apigatewayv2 get-integrations --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json).Items |

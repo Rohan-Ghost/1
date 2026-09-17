@@ -9,7 +9,8 @@ $AccountId = "386441242657"
 $SfV1Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
 $SfV2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
 
-$targets = @("Order-Creation-Lambda", "sf2-trigger", "sf2-hybrid-pipeline")
+# zappora-sf2-sqs-consumer is the Lambda that actually starts Step Functions after payment capture.
+$targets = @("Order-Creation-Lambda", "sf2-trigger", "sf2-hybrid-pipeline", "zappora-sf2-sqs-consumer")
 foreach ($target in $targets) {
     try {
         $cfg = aws lambda get-function-configuration --function-name $target --region $Region --profile $Profile --output json | ConvertFrom-Json
@@ -23,6 +24,7 @@ foreach ($target in $targets) {
     }
     $vars["SF2_PIPELINE_VERSION"] = "v2"
     $vars["PRODUCTION_STATE_MACHINE_ARN"] = $SfV2Arn
+    $vars["PRODUCTION_STATE_MACHINE_ARN_V2"] = $SfV2Arn
     $vars["PRODUCTION_STATE_MACHINE_NAME"] = "sf2-production-deployment-v2"
     $vars["PRODUCTION_STATE_MACHINE_NAME_V2"] = "sf2-production-deployment-v2"
     $vars["PRODUCTION_STATE_MACHINE_NAME_V1"] = "sf2-production-deployment"
