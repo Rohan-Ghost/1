@@ -105,7 +105,11 @@ def trigger_sf2_for_payment(
         return None
 
     sf_payload = normalize_deploy_payload(sf_payload)
-    execution = start_production_deployment(sf_payload, execution_name=execution_name)
+    execution = start_production_deployment(
+        {**sf_payload, "pipelineVersion": "v2"},
+        execution_name=execution_name,
+        pipeline_version="v2",
+    )
     if payment_id:
         from services.payment_store import link_deployment
 

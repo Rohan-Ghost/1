@@ -20,7 +20,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from services.artifact_service import resolve_public_artifacts, merge_deployment_artifacts
-from services.aws_resources import state_machine_arn
+from services.aws_resources import production_pipeline_version, production_state_machine_arn, state_machine_arn
 
 
 def _client():
@@ -54,12 +54,14 @@ def start_production_deployment(
     pipeline_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Direct Step Functions start — used by sf2-trigger Lambda consumer."""
-    version = (pipeline_version or payload.get("pipelineVersion") or os.environ.get("SF2_PIPELINE_VERSION", "v2")).lower()
-    kind = "production_v1" if version == "v1" else "production_v2"
+    version = (pipeline_version or payload.get("pipelineVersion") or production_pipeline_version()).lower()
+    if version not in ("v1", "v2"):
+        version = "v2"
+    sm_arn = state_machine_arn("production_v1" if version == "v1" else "production_v2")
     name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
     enriched = {**payload, "deploymentId": name, "pipelineVersion": version}
     response = _client().start_execution(
-        stateMachineArn=state_machine_arn(kind if version in ("v1", "v2") else "production"),
+        stateMachineArn=sm_arn,
         name=name,
         input=json.dumps(enriched),
     )
@@ -68,6 +70,7 @@ def start_production_deployment(
         "startDate": response["startDate"].isoformat(),
         "deploymentId": name,
         "pipelineVersion": version,
+        "stateMachineArn": sm_arn,
     }
 
 
@@ -379,9 +382,18 @@ def resolve_execution_arn(deployment_id: str) -> str:
     if deployment_id.startswith("arn:aws:states:"):
         return deployment_id
 
-    from services.aws_resources import region as aws_region, state_machine_account_id, state_machine_name
+    from services.aws_resources import region as aws_region, state_machine_arn
 
-    acct = state_machine_account_id("production")
     region = aws_region()
-    machine = state_machine_name("production")
-    return f"arn:aws:states:{region}:{acct}:execution:{machine}:{deployment_id}"
+    client = _client()
+    for kind in ("production_v2", "production_v1"):
+        candidate = f"{state_machine_arn(kind).replace(':stateMachine:', ':execution:')}:{deployment_id}"
+        try:
+            client.describe_execution(executionArn=candidate)
+            return candidate
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
+            if code not in ("ExecutionDoesNotExist", "ResourceNotFoundException"):
+                raise
+
+    return f"{production_state_machine_arn().replace(':stateMachine:', ':execution:')}:{deployment_id}"

@@ -11,7 +11,9 @@ $ApiId = "umb7hbo965"
 $UnifiedLambda = "Order-Creation-Lambda"
 $Sf2Lambda = "sf2-hybrid-pipeline"
 $Sf2LambdaTimeout = 900
-$Sf2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
+$Sf2V1Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
+$Sf2V2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
+$Sf2Arn = $Sf2V2Arn
 $Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
 
 Write-Host "=== SF2 Hybrid Platform Deploy ==="
@@ -21,7 +23,7 @@ Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Ac
 $SfRoleName = "StepFunctions-sf2-production-deployment-role-ipjj5itya"
 $sfPolicyFile = Join-Path $env:TEMP "sf2-sfn-lambda-policy.json"
 @'
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":"arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline"}]}
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":["arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-planning","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-spec","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-ir","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-backend","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-backend","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-frontend","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-frontend","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-infra","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-web","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-mobile","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-production","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-finalize"]}]}
 '@ | Set-Content -Encoding ascii $sfPolicyFile
 aws iam put-role-policy --role-name $SfRoleName --policy-name InvokeSf2HybridPipeline --policy-document "file://$sfPolicyFile" --profile $Profile 2>$null
 
@@ -84,15 +86,15 @@ foreach ($dir in $dirsToCopy) {
 }
 Copy-Item -Force (Join-Path $Backend "index.py"), (Join-Path $Backend "router.py"), (Join-Path $Backend "sf2_trigger.py"), (Join-Path $Backend "sf2_sqs_consumer.py") -Destination $Package
 
-$configSrc = Join-Path $Root "config\plan-architecture.json"
 $configDstDir = Join-Path $Package "config"
-if (Test-Path $configSrc) {
-    if (Test-Path $configDstDir -PathType Leaf) { Remove-Item $configDstDir -Force }
-    New-Item -ItemType Directory -Path $configDstDir -Force | Out-Null
-    Copy-Item -Force $configSrc -Destination (Join-Path $configDstDir "plan-architecture.json")
-    Write-Host "  Bundled config/plan-architecture.json"
-} else {
-    Write-Warning "Missing config/plan-architecture.json - SF2 pipeline will fail at runtime"
+if (Test-Path $configDstDir -PathType Leaf) { Remove-Item $configDstDir -Force }
+New-Item -ItemType Directory -Path $configDstDir -Force | Out-Null
+foreach ($cfgFile in @("plan-architecture.json", "aws-production.json")) {
+    $configSrc = Join-Path $Root "config\$cfgFile"
+    if (Test-Path $configSrc) {
+        Copy-Item -Force $configSrc -Destination (Join-Path $configDstDir $cfgFile)
+        Write-Host "  Bundled config/$cfgFile"
+    }
 }
 
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
@@ -117,7 +119,10 @@ if ($sf2Exists) {
         $sf2CurrentEnv.Environment.Variables.PSObject.Properties | ForEach-Object { $sf2Vars[$_.Name] = $_.Value }
     }
     $sf2Vars["PROJECTS_TABLE_NAME"] = "zappora-projects"
-    $sf2Vars["SF2_STATE_MACHINE_ARN"] = $Sf2Arn
+    $sf2Vars["SF2_PIPELINE_VERSION"] = "v2"
+    $sf2Vars["SF2_STATE_MACHINE_ARN"] = $Sf2V2Arn
+    $sf2Vars["SF2_STATE_MACHINE_ARN_V2"] = $Sf2V2Arn
+    $sf2Vars["SF2_STATE_MACHINE_ARN_V1"] = $Sf2V1Arn
     $sf2Vars["TENANTS_TABLE_NAME"] = "zappora-tenants"
     $sf2Vars["TENANT_DATA_TABLE_NAME"] = "zappora-tenant-data"
     $sf2Vars["COGNITO_USER_POOL_ID"] = "us-east-1_QV5rdAsN8"
@@ -173,8 +178,14 @@ $currentEnv = aws lambda get-function-configuration --function-name $UnifiedLamb
 $vars = @{}
 $currentEnv.Environment.Variables.PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
 $vars["PROJECTS_TABLE_NAME"] = "zappora-projects"
-$vars["PRODUCTION_STATE_MACHINE_ARN"] = $Sf2Arn
-$vars["SF2_STATE_MACHINE_ARN"] = $Sf2Arn
+$vars["SF2_PIPELINE_VERSION"] = "v2"
+$vars["PRODUCTION_STATE_MACHINE_ARN"] = $Sf2V2Arn
+$vars["PRODUCTION_STATE_MACHINE_NAME"] = "sf2-production-deployment-v2"
+$vars["PRODUCTION_STATE_MACHINE_NAME_V2"] = "sf2-production-deployment-v2"
+$vars["PRODUCTION_STATE_MACHINE_NAME_V1"] = "sf2-production-deployment"
+$vars["SF2_STATE_MACHINE_ARN"] = $Sf2V2Arn
+$vars["SF2_STATE_MACHINE_ARN_V2"] = $Sf2V2Arn
+$vars["SF2_STATE_MACHINE_ARN_V1"] = $Sf2V1Arn
 $vars["PAYMENTS_TABLE"] = "zappora-payments"
 $vars["TENANTS_TABLE_NAME"] = "zappora-tenants"
 $vars["TENANT_DATA_TABLE_NAME"] = "zappora-tenant-data"

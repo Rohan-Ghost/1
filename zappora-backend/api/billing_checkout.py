@@ -116,7 +116,11 @@ def handle_billing_webhook(payload: Dict[str, Any]) -> Dict[str, Any]:
     if payment_id:
         execution_name = f"pay-{payment_id[-16:]}"
 
-    sf_result = start_production_deployment(deploy_payload, execution_name=execution_name)
+    sf_result = start_production_deployment(
+        {**deploy_payload, "pipelineVersion": "v2"},
+        execution_name=execution_name,
+        pipeline_version="v2",
+    )
     execution_arn = sf_result["executionArn"]
 
     mark_project_paid(user_id, project_id, sf2_execution_arn=execution_arn)

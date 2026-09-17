@@ -35,60 +35,65 @@ def production_pipeline_version() -> str:
     return os.environ.get("SF2_PIPELINE_VERSION", "v2").lower()
 
 
+def _normalize_production_kind(kind: str) -> str:
+    """Route generic 'production' to v1 or v2 based on SF2_PIPELINE_VERSION."""
+    if kind != "production":
+        return kind
+    return "production_v1" if production_pipeline_version() == "v1" else "production_v2"
+
+
+def production_state_machine_arn() -> str:
+    """Canonical SF2 production state machine ARN (v2 by default)."""
+    return state_machine_arn(_normalize_production_kind("production"))
+
+
 def state_machine_name(kind: str) -> str:
+    kind = _normalize_production_kind(kind)
+    cfg = load_production_config().get("stepFunctions", {})
+
     env_key = {
         "preview": "PREVIEW_STATE_MACHINE_NAME",
-        "production": "PRODUCTION_STATE_MACHINE_NAME",
         "production_v2": "PRODUCTION_STATE_MACHINE_NAME_V2",
         "production_v1": "PRODUCTION_STATE_MACHINE_NAME_V1",
     }.get(kind, "")
     if env_key and os.environ.get(env_key):
         return os.environ[env_key]
 
-    cfg = load_production_config().get("stepFunctions", {})
     if kind == "preview":
         return cfg.get("previewPipeline", "sf1-zappora-preview-pipeline-final")
     if kind == "production_v2":
         return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
     if kind == "production_v1":
         return cfg.get("productionDeployment", "sf2-production-deployment")
-    if kind == "production":
-        if production_pipeline_version() == "v1":
-            return cfg.get("productionDeployment", "sf2-production-deployment")
-        return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
     return cfg.get("productionDeploymentV2", "sf2-production-deployment-v2")
 
 
 def state_machine_arn(kind: str) -> str:
-    env_key = {
-        "preview": "PREVIEW_STATE_MACHINE_ARN",
-        "production": "PRODUCTION_STATE_MACHINE_ARN",
-        "production_v2": "SF2_STATE_MACHINE_ARN_V2",
-        "production_v1": "PRODUCTION_STATE_MACHINE_ARN",
-    }.get(kind, "")
-    if env_key and os.environ.get(env_key):
-        return os.environ[env_key]
-
-    explicit = os.environ.get(f"{kind.upper()}_STATE_MACHINE_ARN")
-    if explicit:
-        return explicit
-
+    kind = _normalize_production_kind(kind)
     cfg = load_production_config().get("stepFunctions", {})
-    if kind == "production_v2" and cfg.get("productionDeploymentV2Arn"):
-        return cfg["productionDeploymentV2Arn"]
-    if kind in ("production", "production_v1") and cfg.get("productionDeploymentArn"):
-        return cfg["productionDeploymentArn"]
-    if kind == "production":
-        if production_pipeline_version() == "v1" and cfg.get("productionDeploymentArn"):
-            return cfg["productionDeploymentArn"]
+
+    if kind == "preview":
+        if os.environ.get("PREVIEW_STATE_MACHINE_ARN"):
+            return os.environ["PREVIEW_STATE_MACHINE_ARN"]
+
+    if kind == "production_v2":
+        # v2 must never fall through to legacy PRODUCTION_STATE_MACHINE_ARN (v1).
+        for key in ("SF2_STATE_MACHINE_ARN_V2", "PRODUCTION_STATE_MACHINE_ARN_V2"):
+            if os.environ.get(key):
+                return os.environ[key]
         if cfg.get("productionDeploymentV2Arn"):
             return cfg["productionDeploymentV2Arn"]
+        return f"arn:aws:states:{region()}:386441242657:stateMachine:sf2-production-deployment-v2"
 
-    acct = account_id()
-    if not acct:
-        sts = __import__("boto3").client("sts")
-        acct = sts.get_caller_identity()["Account"]
+    if kind == "production_v1":
+        for key in ("SF2_STATE_MACHINE_ARN_V1", "PRODUCTION_STATE_MACHINE_ARN"):
+            if os.environ.get(key):
+                return os.environ[key]
+        if cfg.get("productionDeploymentArn"):
+            return cfg["productionDeploymentArn"]
+        return f"arn:aws:states:{region()}:386441242657:stateMachine:sf2-production-deployment"
 
+    acct = account_id() or "386441242657"
     name = state_machine_name(kind)
     return f"arn:aws:states:{region()}:{acct}:stateMachine:{name}"
 
