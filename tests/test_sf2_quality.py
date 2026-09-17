@@ -53,6 +53,9 @@ class TestQualityGate(unittest.TestCase):
         )
         self.assertTrue(any("Cognito user provisioning failed" in issue for issue in issues))
 
+    def test_cognito_blockers_ignore_missing_cognito_users(self):
+        self.assertEqual(_cognito_provisioning_blockers({"tenantId": "tenant_t1", "duplicate": True}), [])
+
     def test_validate_tenant_auth_blocks_unprovisioned_cognito(self):
         import os
 

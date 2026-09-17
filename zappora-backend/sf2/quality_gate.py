@@ -134,16 +134,19 @@ def _admin_credentials(
 
 
 def _cognito_provisioning_blockers(tenant_config: Dict[str, Any] | None) -> List[str]:
-    """Surface Cognito seed failures before auth smoke tests."""
+    """Surface explicit Cognito seed failures before auth smoke tests."""
     if not tenant_config:
         return []
-    cognito = tenant_config.get("cognitoUsers") or {}
+    cognito = tenant_config.get("cognitoUsers")
+    if not cognito:
+        # Duplicate/live tenant retries may omit cognitoUsers — auth signin smoke test is authoritative.
+        return []
     errors = [str(e) for e in (cognito.get("errors") or []) if e]
     if errors:
         return [f"Cognito user provisioning failed: {errors[0]}"]
-    provisioned = int(cognito.get("provisioned") or 0)
-    skipped = int(cognito.get("skipped") or 0)
-    if provisioned + skipped == 0 and cognito.get("mode") not in ("local", "skipped"):
+    from tenant_runtime.cognito_provisioner import cognito_users_ready
+
+    if not cognito_users_ready(cognito):
         return ["Cognito user provisioning produced zero users — auth smoke test cannot pass"]
     return []
 

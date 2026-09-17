@@ -43,7 +43,13 @@ class TestQAGates(unittest.TestCase):
         self.assertFalse(report["passed"])
 
     def test_qa_backend_fails_cognito_provisioning_errors(self):
-        report = run_qa_backend(
+        from unittest.mock import patch
+
+        with patch(
+            "sf2.qa_gates.ensure_cognito_users_for_app",
+            return_value={"provisioned": 0, "skipped": 0, "errors": ["admin@demo.in: AccessDenied"], "mode": "cognito"},
+        ):
+            report = run_qa_backend(
             {
                 "backend": {"apiUrl": "https://example.com/api/v1/apps/t1"},
                 "tenant_config": {
@@ -54,9 +60,29 @@ class TestQAGates(unittest.TestCase):
                     },
                 },
             }
-        )
+            )
         self.assertFalse(report["passed"])
         self.assertTrue(any("Cognito provisioning failed" in issue for issue in report["issues"]))
+
+    def test_qa_backend_repairs_missing_cognito_on_duplicate_tenant(self):
+        from unittest.mock import patch
+
+        with patch(
+            "sf2.qa_gates.ensure_cognito_users_for_app",
+            return_value={"provisioned": 0, "skipped": 3, "mode": "cognito"},
+        ), patch("sf2.qa_gates.validate_tenant_api", return_value=([], [])):
+            report = run_qa_backend(
+                {
+                    "backend": {
+                        "apiUrl": "https://example.com/api/v1/apps/t1",
+                        "tenantId": "tenant_t1",
+                        "tenant": {"tenantId": "tenant_t1", "duplicate": True, "vertical": "beauty"},
+                    },
+                    "ir": {"appName": "ZARY-SF-V2", "vertical": "beauty"},
+                    "tenant_config": {"tenantId": "tenant_t1", "duplicate": True, "vertical": "beauty"},
+                }
+            )
+        self.assertTrue(report["passed"])
 
     def test_qa_frontend_blocks_agent_review(self):
         state = {

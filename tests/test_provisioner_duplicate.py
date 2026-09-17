@@ -10,6 +10,7 @@ from tenant_runtime.provisioner import provision_tenant_runtime
 
 
 class TestProvisionerDuplicate(unittest.TestCase):
+    @patch("tenant_runtime.provisioner.ensure_cognito_users_for_app")
     @patch("tenant_runtime.provisioner.put_tenant")
     @patch("tenant_runtime.provisioner.get_tenant")
     @patch("tenant_runtime.provisioner.get_plan_architecture")
@@ -20,7 +21,9 @@ class TestProvisionerDuplicate(unittest.TestCase):
         mock_get_plan_arch,
         mock_get_tenant,
         mock_put_tenant,
+        mock_ensure_cognito,
     ):
+        mock_ensure_cognito.return_value = {"provisioned": 0, "skipped": 3, "mode": "cognito"}
         mock_get_tenant.return_value = {
             "tenant_id": "tenant_test",
             "project_id": "app_1",
@@ -44,7 +47,9 @@ class TestProvisionerDuplicate(unittest.TestCase):
         self.assertTrue(result.get("duplicate"))
         self.assertIn("inventory", result.get("modules", {}))
         self.assertIn("inventory", result.get("features", []))
+        self.assertEqual(result.get("cognitoUsers", {}).get("skipped"), 3)
         mock_put_tenant.assert_called_once()
+        mock_ensure_cognito.assert_called_once()
 
 
 if __name__ == "__main__":

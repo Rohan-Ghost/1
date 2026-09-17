@@ -9,6 +9,7 @@ from compliance.domain_packs import assert_vertical_deployable
 from services.html_completeness import validate_production_html
 from sf2.plan_architecture import get_plan_architecture, normalize_plan_id
 from sf2.qa_orchestrator import run_production_qa_cycle
+from tenant_runtime.cognito_provisioner import cognito_users_ready, ensure_cognito_users_for_app
 from sf2.quality_gate import validate_html_quality, validate_tenant_api
 from store.readiness_gate import validate_store_readiness
 
@@ -80,13 +81,19 @@ def run_qa_backend(state: Dict[str, Any]) -> Dict[str, Any]:
     if not tenant_config.get("tenantId"):
         issues.append("Tenant ID missing after BackendBuild")
 
-    cognito = tenant_config.get("cognitoUsers") or {}
+    ir = state.get("ir") or {}
+    project = state.get("project") or {}
+    vertical = tenant_config.get("vertical") or ir.get("vertical", "default")
+    app_name = ir.get("appName") or project.get("appName") or "App"
+    tenant_id = tenant_config.get("tenantId") or backend.get("tenantId") or ""
+    cognito = dict(tenant_config.get("cognitoUsers") or {})
+    if tenant_id and not cognito_users_ready(cognito):
+        cognito = ensure_cognito_users_for_app(tenant_id, vertical, app_name)
     cognito_errors = [str(e) for e in (cognito.get("errors") or []) if e]
     if cognito_errors:
         issues.append(f"Cognito provisioning failed during BackendBuild: {cognito_errors[0]}")
-    elif int(cognito.get("provisioned") or 0) + int(cognito.get("skipped") or 0) == 0:
-        if cognito.get("mode") not in ("local", "skipped") and _strict():
-            issues.append("Cognito provisioning produced zero users — check sf2-distributed-pipeline-role IAM")
+    elif not cognito_users_ready(cognito) and _strict():
+        issues.append("Cognito provisioning produced zero users — check sf2-distributed-pipeline-role IAM")
 
     modules = tenant_config.get("modules") or backend.get("modules") or {}
     if not modules and _strict():

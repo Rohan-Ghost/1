@@ -10,7 +10,11 @@ from typing import Any, Dict, List, Optional
 
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
 from services.plan_entitlements import resolve_entitlements
-from tenant_runtime.cognito_provisioner import provision_cognito_users, users_from_seeds
+from tenant_runtime.cognito_provisioner import (
+    ensure_cognito_users_for_app,
+    provision_cognito_users,
+    users_from_seeds,
+)
 from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
 from tenant_runtime.seed_data import seeds_for_vertical
 
@@ -91,6 +95,7 @@ def provision_tenant_runtime(
                 })
             except Exception as exc:
                 logger.warning("Could not refresh duplicate tenant modules: %s", exc)
+        cognito_result = ensure_cognito_users_for_app(tenant_id, vertical, app_name)
         return {
             "tenantId": tenant_id,
             "projectId": project_id,
@@ -98,6 +103,7 @@ def provision_tenant_runtime(
             "apiKey": existing.get("api_key", ""),
             "status": "live",
             "duplicate": True,
+            "cognitoUsers": cognito_result,
             "modules": merged_modules,
             "features": merged_features,
             "planId": plan_id,

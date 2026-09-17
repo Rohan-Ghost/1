@@ -91,6 +91,25 @@ def provision_cognito_users(
     }
 
 
+def cognito_users_ready(cognito: Dict[str, Any] | None) -> bool:
+    """True when Cognito seeding succeeded or users already exist in the pool."""
+    if not cognito:
+        return False
+    if cognito.get("errors"):
+        return False
+    if cognito.get("mode") in ("local", "skipped"):
+        return True
+    return int(cognito.get("provisioned") or 0) + int(cognito.get("skipped") or 0) > 0
+
+
+def ensure_cognito_users_for_app(tenant_id: str, vertical: str, app_name: str) -> Dict[str, Any]:
+    """Idempotent Cognito sync for a tenant's seeded vertical users."""
+    from tenant_runtime.seed_data import seeds_for_vertical
+
+    seeds = seeds_for_vertical(vertical, app_name)
+    return provision_cognito_users(tenant_id, users_from_seeds(seeds))
+
+
 def users_from_seeds(seeds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Extract USER seed records for Cognito provisioning."""
     users: List[Dict[str, Any]] = []
