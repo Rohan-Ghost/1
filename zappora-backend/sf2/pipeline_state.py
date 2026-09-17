@@ -42,6 +42,20 @@ def _s3():
     return boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 
+def ensure_artifact_bucket() -> None:
+    """Fail fast with an actionable error when the v2 artifact bucket is missing."""
+    try:
+        _s3().head_bucket(Bucket=ARTIFACT_BUCKET)
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code in ("404", "NoSuchBucket", "NotFound"):
+            raise RuntimeError(
+                f"SF2 artifact bucket '{ARTIFACT_BUCKET}' does not exist. "
+                "Run scripts/create-sf2-artifact-bucket.ps1 or deploy-sf2-distributed.ps1."
+            ) from exc
+        raise
+
+
 def artifact_prefix(deployment_id: str) -> str:
     return f"sf2/{deployment_id}/"
 
@@ -95,6 +109,7 @@ def init_pipeline(deployment_id: str, payload: Dict[str, Any]) -> Dict[str, Any]
     """Bootstrap context.json and project.json from Step Functions input."""
     from sf2.payload_normalizer import normalize_deploy_payload
 
+    ensure_artifact_bucket()
     raw = payload.get("project") if isinstance(payload.get("project"), dict) else payload
     project = dict(normalize_deploy_payload(raw))
     project.pop("production_html", None)

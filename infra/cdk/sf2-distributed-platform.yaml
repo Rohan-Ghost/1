@@ -24,7 +24,7 @@
           "PolicyDocument": {
             "Version": "2012-10-17",
             "Statement": [
-              { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"], "Resource": ["arn:aws:s3:::zappora-tenant-artifacts-prod", "arn:aws:s3:::zappora-tenant-artifacts-prod/*", "arn:aws:s3:::zappora-previews-prod-sf1/*"] },
+              { "Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3:HeadBucket"], "Resource": [{ "Fn::Sub": "arn:aws:s3:::${ArtifactBucket}" }, { "Fn::Sub": "arn:aws:s3:::${ArtifactBucket}/*" }, "arn:aws:s3:::zappora-previews-prod-sf1/*"] },
               { "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], "Resource": ["arn:aws:dynamodb:us-east-1:386441242657:table/zappora-deployments", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-projects", "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-projects/index/*"] },
               { "Effect": "Allow", "Action": ["bedrock:InvokeModel", "bedrock:Converse", "bedrock:InvokeAgent"], "Resource": "*" },
               { "Effect": "Allow", "Action": ["cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:SignUp", "cognito-idp:InitiateAuth", "cognito-idp:GetUser"], "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/*" },
@@ -63,6 +63,7 @@
     "Sf2StageFinalize": { "Type": "AWS::Lambda::Function", "Properties": { "FunctionName": "sf2-stage-finalize", "Runtime": "python3.12", "Handler": "sf2.handlers.finalize.lambda_handler", "Timeout": 120, "MemorySize": 512, "Role": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] }, "TracingConfig": { "Mode": "Active" }, "Environment": { "Variables": { "SF2_ARTIFACT_BUCKET": { "Ref": "ArtifactBucket" }, "DEPLOYMENTS_TABLE": { "Ref": "DeploymentsTable" } } }, "Code": { "ZipFile": "def lambda_handler(e,c): return {'success': True}" } } }
   },
   "Outputs": {
+    "ArtifactBucketName": { "Value": { "Ref": "ArtifactBucket" } },
     "DistributedRoleArn": { "Value": { "Fn::GetAtt": ["Sf2DistributedLambdaRole", "Arn"] } },
     "StagePlanningArn": { "Value": { "Fn::GetAtt": ["Sf2StagePlanning", "Arn"] } }
   }

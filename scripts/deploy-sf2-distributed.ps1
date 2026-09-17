@@ -23,6 +23,9 @@ if (-not (Test-Path $python)) { $python = "python" }
 Write-Host "=== SF2 Distributed Pipeline v2 Deploy ===" -ForegroundColor Cyan
 Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Account --output text)
 
+Write-Host "Ensuring SF2 artifact bucket exists..." -ForegroundColor Yellow
+& (Join-Path $PSScriptRoot "create-sf2-artifact-bucket.ps1") -Profile $Profile -Region $Region
+
 if (-not $SkipLambdas) {
     Write-Host "Building Lambda package with dependencies..." -ForegroundColor Yellow
     if (Test-Path $BuildRoot) { Remove-Item $BuildRoot -Recurse -Force }
