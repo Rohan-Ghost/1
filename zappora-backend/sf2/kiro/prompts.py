@@ -53,6 +53,8 @@ Requirements:
 App name: {project.get('appName') or project.get('app_name', 'App')}
 
 Include: information architecture, screen map, API resource model, DynamoDB entities, mobile navigation, error handling, and production hardening checklist.
+
+Architecture 2 client stack (MNC standard): TypeScript monorepo — Next.js App Router (static export) web, React Native (Expo) mobile, Kotlin Jetpack Compose Android shell, Swift SwiftUI iOS shell, shared @zappora/domain + @zappora/ui packages.
 Return markdown only."""
 
 
@@ -89,7 +91,7 @@ OUTPUT RULES (strict):
 - Tailwind CDN + vanilla JS only. Mobile-first, accessible, production polish.
 - Indian market copy with ₹ pricing where relevant.
 - Use the real business name from the prompt — never "testing123", "Your Gym", or placeholder brands.
-- UNIQUE visual design — distinct layout, typography, color palette, and section structure per app. Never copy a generic template.
+- UNIQUE visual design at ~70% creative temperature — distinct layout, typography, color palette, imagery, and section structure per app. Never copy a generic template or reuse the same layout across deployments.
 - Required sections with stable ids: hero, services, pricing (#pricing), reviews (#reviews), FAQ (#faq), contact (#contact), legal footer (#legal).
 - Header buttons: data-zp-action="login", data-zp-action="dashboard", data-zp-action="book"
 - Pricing cards: each CTA button must have data-zp-plan-id="starter|pro|enterprise" and data-zp-action="plan-select"
@@ -97,7 +99,9 @@ OUTPUT RULES (strict):
 - Do NOT implement auth/booking JS — Zappora production runtime handles Layer 2.
 - Do NOT inject preview-runtime-loader.js or production API keys in HTML.
 - Do NOT use {{template}} placeholders — use data-zp-bind attributes instead.
-- MNC quality: semantic HTML, meta viewport, og:title, consistent spacing, no lorem ipsum."""
+- MNC quality: semantic HTML, meta viewport, og:title, consistent spacing, no lorem ipsum.
+- Minimum page weight: hero with nav, 6+ service cards in #services, #about story, 3-tier #pricing, reviews, FAQ, contact — never ship a page with only FAQ/reviews fragments.
+- Use Fraunces or similar display font + DM Sans body; dark premium aesthetic with brand accent color."""
 
 
 def production_backend_prompt(

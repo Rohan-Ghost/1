@@ -71,6 +71,14 @@
       this.state = this.runtime.loadState();
       this.pack = getPack(this.state);
       this.session = this.runtime.getSession();
+      const role = this.runtime.getSession()?.user?.role || '';
+      if (role === 'admin' || role === 'owner') {
+        try {
+          this._provisionedAccess = await this.runtime.getProvisionedAccess();
+        } catch {
+          this._provisionedAccess = null;
+        }
+      }
       await this.loadVerticalData();
       this.render();
       this.bind();
@@ -118,14 +126,57 @@
       main.innerHTML = (views[this.view] || views.dashboard)();
     }
 
+    renderOAuthButtons() {
+      if (!this.runtime.supportsOAuth?.()) return '';
+      const providers = this.runtime.getConfig().oauthProviders || [];
+      const buttons = [];
+      if (providers.includes('google')) {
+        buttons.push('<button type="button" class="app-shell__oauth-btn app-shell__oauth-btn--google" data-oauth="google"><span>G</span> Continue with Google</button>');
+      }
+      if (providers.includes('apple')) {
+        buttons.push('<button type="button" class="app-shell__oauth-btn app-shell__oauth-btn--apple" data-oauth="apple"><span></span> Continue with Apple</button>');
+      }
+      if (!buttons.length) return '';
+      return `
+        <div class="app-shell__oauth">
+          ${buttons.join('')}
+        </div>
+        <p class="app-shell__oauth-divider"><span>or use email</span></p>`;
+    }
+
+    renderAdminOnboardingCard(compact) {
+      const onboarding = this.runtime.getAdminOnboarding?.() || this._provisionedAccess?.admin || null;
+      if (!onboarding || !onboarding.email) return '';
+      const email = onboarding.email || onboarding.username;
+      const password = onboarding.defaultPassword || onboarding.password || 'Admin@123';
+      const roleLabel = onboarding.roleLabel || 'App owner / admin';
+      if (compact) {
+        return `<div class="app-shell__panel app-shell__onboarding">
+          <h3>Owner sign-in</h3>
+          <p class="app-shell__muted">${escapeHtml(onboarding.instructions || 'Use your provisioned admin credentials to sign in, then update your password in settings.')}</p>
+          <dl class="app-shell__credential-list">
+            <div><dt>Role</dt><dd>${escapeHtml(roleLabel)}</dd></div>
+            <div><dt>Email</dt><dd><code>${escapeHtml(email)}</code></dd></div>
+            <div><dt>Default password</dt><dd><code>${escapeHtml(password)}</code></dd></div>
+          </dl>
+        </div>`;
+      }
+      return `<div class="app-shell__login-owner">
+        <p><strong>App owner?</strong> Sign in with your provisioned admin account:</p>
+        <p><span class="app-shell__muted">Email</span> <code>${escapeHtml(email)}</code></p>
+        <p><span class="app-shell__muted">Password</span> <code>${escapeHtml(password)}</code></p>
+        <p class="app-shell__muted">Change your password after first login in Account settings.</p>
+      </div>`;
+    }
+
     renderLogin() {
       const business = this.state?.business?.name || this.runtime.getConfig().appName || 'Your Business';
       const isProduction = (this.runtime.getConfig().mode || 'production') === 'production';
       const isSignup = this.authMode === 'signup';
-      const title = isSignup ? 'Create your account' : 'Welcome back';
       const subtitle = isSignup
-        ? 'Sign up to book appointments and manage your membership.'
-        : 'Log in with your email and password.';
+        ? 'Create your account to book, pay, and manage your profile.'
+        : 'Sign in to access your portal — customers, staff, and owners use the same secure login.';
+      const ownerHint = !isSignup ? this.renderAdminOnboardingCard(false) : '';
       return `
         <div class="app-shell__login">
           <div class="app-shell__login-card">
@@ -137,6 +188,7 @@
             </div>
             <div id="zp-shell-toast" class="app-shell__toast" hidden></div>
             ${this.loginError ? `<p class="app-shell__login-error">${escapeHtml(this.loginError)}</p>` : ''}
+            ${this.renderOAuthButtons()}
             ${isSignup ? `
             <form class="app-shell__login-form" data-form="signup">
               <label>Full name<input type="text" name="name" required autocomplete="name" placeholder="Your name" /></label>
@@ -144,14 +196,15 @@
               <label>Password<input type="password" name="password" required autocomplete="new-password" minlength="8" placeholder="At least 8 characters" /></label>
               <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Create account</button>
             </form>
-            <p class="app-shell__login-hint">Public signup creates a client account. Staff and owner accounts are provisioned by your business.</p>
+            <p class="app-shell__login-hint">By signing up you agree to our Terms &amp; Privacy Policy. Staff accounts are provisioned by your business.</p>
             ` : `
             <form class="app-shell__login-form" data-form="login">
               <label>Email<input type="email" name="email" required autocomplete="username" placeholder="you@example.com" /></label>
               <label>Password<input type="password" name="password" required autocomplete="current-password" placeholder="Your password" /></label>
               <button type="submit" class="app-shell__btn app-shell__btn--primary app-shell__btn--block">Log in</button>
             </form>
-            <p class="app-shell__login-hint">${isProduction ? 'Use your provisioned credentials. You will be routed to the correct portal for your role.' : 'Demo mode — use any provisioned test account.'}</p>
+            ${ownerHint}
+            <p class="app-shell__login-hint">${isProduction ? 'Owners and staff: use your provisioned email. You will be routed to the correct dashboard for your role.' : 'Demo mode — use any provisioned test account.'}</p>
             `}
           </div>
         </div>`;
@@ -320,7 +373,19 @@
       const theme = this.runtime.getTheme();
       const isAdmin = role === 'admin' || role === 'owner';
       const branding = this.state.branding || {};
+      const services = this.state.services || [];
+      const serviceImageRows = services.map((svc) => {
+        const img = (branding.serviceImages && branding.serviceImages[svc.id]) || svc.imageUrl || '';
+        return `<div class="app-shell__service-media" data-service-id="${escapeHtml(svc.id)}">
+          <strong>${escapeHtml(svc.name || svc.id)}</strong>
+          ${img ? `<img src="${escapeHtml(img)}" alt="" class="app-shell__media-preview" />` : ''}
+          <input type="file" accept="image/*" data-media-target="service" data-service-id="${escapeHtml(svc.id)}" />
+          <input type="url" name="imageUrl" value="${escapeHtml(img)}" placeholder="Or paste image URL" />
+          <button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="save-service-image" data-service-id="${escapeHtml(svc.id)}">Save service photo</button>
+        </div>`;
+      }).join('');
       return `<section class="app-shell__page">
+        ${isAdmin ? this.renderAdminOnboardingCard(true) : ''}
         <div class="app-shell__panel"><h3>Account settings</h3>
           <form data-form="account-settings" class="app-shell__form-grid">
             <label>Display theme
@@ -333,14 +398,20 @@
           </form>
           <p class="app-shell__muted">Tip: use the 🌓 button in the top bar for quick theme toggle.</p>
         </div>
-        ${isAdmin ? `<div class="app-shell__panel"><h3>Business branding (admin)</h3>
+        ${isAdmin ? `<div class="app-shell__panel"><h3>Business branding &amp; photos (admin)</h3>
           <form data-form="branding-settings" class="app-shell__form-grid">
             <label>App display name<input name="appName" value="${escapeHtml(branding.appName || config.appName || '')}" /></label>
             <label>Logo URL<input name="logoUrl" value="${escapeHtml(branding.logoUrl || '')}" placeholder="https://..." /></label>
+            <label>Upload logo<input type="file" accept="image/*" data-media-target="logo" /></label>
+            <label>Hero / cover image URL<input name="heroImageUrl" value="${escapeHtml(branding.heroImageUrl || '')}" placeholder="https://..." /></label>
+            <label>Upload hero image<input type="file" accept="image/*" data-media-target="hero" /></label>
+            <label>Business profile photo URL<input name="profileImageUrl" value="${escapeHtml(branding.profileImageUrl || '')}" placeholder="https://..." /></label>
+            <label>Upload profile photo<input type="file" accept="image/*" data-media-target="profile" /></label>
             <label>Primary brand color<input name="primaryColor" type="color" value="${escapeHtml(branding.primaryColor || config.brandColor || '#7c3aed')}" /></label>
             <label>Custom domain<input name="customDomain" value="${escapeHtml(branding.customDomain || '')}" placeholder="yourbrand.com" /></label>
             <button type="submit" class="app-shell__btn app-shell__btn--primary">Save branding</button>
           </form>
+          <div class="app-shell__panel-sub"><h4>Service photos</h4>${serviceImageRows || '<p class="app-shell__muted">No services yet.</p>'}</div>
         </div>` : ''}
         <div class="app-shell__panel"><h3>Integrations</h3>
           <ul class="app-shell__feature-list">
@@ -379,6 +450,7 @@
       return `<section class="app-shell__page"><div class="app-shell__panel"><h3>My profile</h3>
         <form data-form="profile-edit" class="app-shell__form-grid">
           <label>Profile photo URL<input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." /></label>
+          <label>Upload profile photo<input type="file" accept="image/*" data-media-target="avatar" /></label>
           ${avatar ? `<img src="${escapeHtml(avatar)}" alt="Profile" class="app-shell__avatar-preview" />` : ''}
           <label>Full name<input name="name" required value="${escapeHtml(user.name || '')}" /></label>
           <label>Email<input type="email" value="${escapeHtml(user.email || '')}" disabled /></label>
@@ -590,13 +662,22 @@
 
     bind() {
       this.root.onclick = async (e) => {
-        const el = e.target.closest('[data-view],[data-action],[data-role],[data-wizard-service],[data-plan-id],[data-kitchen-advance],[data-dispatch-job]');
+        const el = e.target.closest('[data-view],[data-action],[data-role],[data-wizard-service],[data-plan-id],[data-kitchen-advance],[data-dispatch-job],[data-oauth],[data-auth-mode]');
         if (!el) return;
         if (el.dataset.view) {
           this.view = el.dataset.view;
           await this.loadVerticalData();
           this.render();
           this.bind();
+          return;
+        }
+        if (el.dataset.oauth) {
+          try {
+            await this.runtime.signInWithProvider(el.dataset.oauth);
+          } catch (err) {
+            this.loginError = err.message || 'Social sign-in failed';
+            this.render(); this.bind();
+          }
           return;
         }
         if (el.dataset.authMode) { this.authMode = el.dataset.authMode; this.loginError = ''; this.render(); this.bind(); return; }
@@ -904,6 +985,8 @@
             await this.runtime.updateBranding({
               appName: form.appName.value.trim(),
               logoUrl: form.logoUrl.value.trim(),
+              heroImageUrl: form.heroImageUrl.value.trim(),
+              profileImageUrl: form.profileImageUrl.value.trim(),
               primaryColor: form.primaryColor.value,
               customDomain: form.customDomain.value.trim(),
             });
@@ -914,6 +997,59 @@
           }
         }
       };
+
+      this.root.querySelectorAll('input[data-media-target]').forEach((input) => {
+        input.onchange = async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const target = input.dataset.mediaTarget;
+          try {
+            this.toast('Uploading image…', 'info');
+            const purpose = target === 'avatar' ? 'profile' : target;
+            const url = await this.runtime.uploadMediaFile(file, purpose);
+            if (target === 'avatar') {
+              await this.runtime.updateProfile({ avatarUrl: url });
+            } else if (target === 'service') {
+              const serviceId = input.dataset.serviceId;
+              const row = input.closest('[data-service-id]');
+              const urlInput = row?.querySelector('input[name="imageUrl"]');
+              if (urlInput) urlInput.value = url;
+              await this.runtime.updateService(serviceId, { imageUrl: url });
+              const branding = await this.runtime.getBranding();
+              const serviceImages = { ...(branding.serviceImages || {}), [serviceId]: url };
+              await this.runtime.updateBranding({ serviceImages });
+            } else {
+              const form = input.closest('form');
+              const fieldMap = { logo: 'logoUrl', hero: 'heroImageUrl', profile: 'profileImageUrl' };
+              const field = fieldMap[target];
+              if (form && field && form.elements[field]) form.elements[field].value = url;
+            }
+            this.toast('Image uploaded', 'success');
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Upload failed', 'error');
+          }
+        };
+      });
+
+      this.root.querySelectorAll('[data-action="save-service-image"]').forEach((btn) => {
+        btn.onclick = async () => {
+          const serviceId = btn.dataset.serviceId;
+          const row = btn.closest('[data-service-id]');
+          const url = row?.querySelector('input[name="imageUrl"]')?.value?.trim();
+          if (!url) return this.toast('Enter or upload an image first', 'error');
+          try {
+            await this.runtime.updateService(serviceId, { imageUrl: url });
+            const branding = await this.runtime.getBranding();
+            const serviceImages = { ...(branding.serviceImages || {}), [serviceId]: url };
+            await this.runtime.updateBranding({ serviceImages });
+            this.toast('Service photo saved', 'success');
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Could not save service photo', 'error');
+          }
+        };
+      });
     }
   }
 

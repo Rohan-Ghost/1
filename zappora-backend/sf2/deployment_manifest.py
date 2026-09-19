@@ -113,11 +113,27 @@ def build_deployment_manifest(
             },
         },
         "mobile": {
-            "android": mobile_artifacts.get("androidApkUrl") or mobile_artifacts.get("expoSourceZipUrl", ""),
-            "ios": mobile_artifacts.get("iosSourceZipUrl", ""),
+            "android": mobile_artifacts.get("androidArtifacts")
+            or {
+                "apk": mobile_artifacts.get("androidApkUrl", ""),
+                "aab": mobile_artifacts.get("androidAabUrl", ""),
+                "expoSource": mobile_artifacts.get("androidExpoSourceZipUrl")
+                or mobile_artifacts.get("expoSourceZipUrl", ""),
+                "kotlinShell": mobile_artifacts.get("kotlinAndroidZipUrl", ""),
+                "buildStatus": mobile_artifacts.get("androidBuildStatus", ""),
+            },
+            "ios": mobile_artifacts.get("iosArtifacts")
+            or {
+                "expoSource": mobile_artifacts.get("iosExpoSourceZipUrl")
+                or mobile_artifacts.get("iosSourceZipUrl", ""),
+                "swiftShell": mobile_artifacts.get("swiftIosZipUrl", ""),
+                "ipa": mobile_artifacts.get("iosBuildUrl", ""),
+                "buildStatus": mobile_artifacts.get("iosBuildStatus", ""),
+            },
             "codebuildProject": plan_arch.get("mobile", {}).get("codebuildProject", ""),
             "buildProfile": plan_arch.get("mobile", {}).get("buildProfile", ""),
         },
+        "provisionedAccess": tenant_config.get("provisionedAccess") or {},
         "identity": {
             "iosBundleId": identity.get("iosBundleId"),
             "androidPackageName": identity.get("androidPackageName"),

@@ -15,7 +15,10 @@ $files = @(
     "frontend/runtime/production-site-bridge.js",
     "frontend/runtime/production-runtime-loader.js",
     "frontend/runtime/production-shell.css",
-    "frontend/config/vertical-policy.js"
+    "frontend/config/vertical-policy.js",
+    "frontend/auth/tenant-oauth-callback.html",
+    "frontend/auth/tenant-oauth-callback.js",
+    "frontend/auth/callback.css"
 )
 
 Write-Host "Syncing production runtime to s3://$Bucket/$Prefix/ ..." -ForegroundColor Cyan

@@ -776,7 +776,18 @@ def finalize_production_html(
     live_url: str = "",
 ) -> str:
     """Apply all MNC production HTML fixes before runtime injection."""
+    from services.production_vertical_templates import build_vertical_marketing_page, needs_industry_template
+
     branding = _branding_context(project, tenant_config)
+    branding["vertical"] = tenant_config.get("vertical") or project.get("vertical") or ""
+    use_template, template_reasons = needs_industry_template(page_html or "")
+    if use_template:
+        logger.info(
+            "Rebuilding production HTML from vertical template (%s) for %s",
+            ",".join(template_reasons),
+            branding.get("appName"),
+        )
+        page_html = build_vertical_marketing_page(branding)
     html = sanitize_production_html(page_html)
     html = _strip_dashboard_widgets(html)
     html = apply_business_branding(html, branding)

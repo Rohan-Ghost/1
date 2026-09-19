@@ -9,7 +9,12 @@
         "cognito-idp:AdminGetUser",
         "cognito-idp:AdminUpdateUserAttributes",
         "cognito-idp:AdminDeleteUser",
-        "cognito-idp:ListUsers"
+        "cognito-idp:ListUsers",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:UpdateUserPoolClient",
+        "cognito-idp:CreateGroup",
+        "cognito-idp:GetGroup",
+        "cognito-idp:AdminAddUserToGroup"
       ],
       "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/us-east-1_QV5rdAsN8"
     }

@@ -32,6 +32,54 @@ _DOMAIN_PACKS: Dict[str, Dict[str, Any]] = {
         },
         "publicNav": ["home", "services", "pricing", "book", "contact"],
     },
+    "food": {
+        "roles": {
+            "owner": {"label": "Restaurant Owner", "nav": ["dashboard", "menu", "orders", "analytics"]},
+            "host": {"label": "Floor Staff", "nav": ["reservations", "orders", "kitchen"]},
+            "guest": {"label": "Guest", "nav": ["menu", "reserve", "orders"]},
+        },
+        "publicNav": ["home", "menu", "pricing", "reserve", "contact"],
+    },
+    "retail": {
+        "roles": {
+            "owner": {"label": "Store Owner", "nav": ["dashboard", "catalog", "orders", "inventory"]},
+            "associate": {"label": "Sales Associate", "nav": ["catalog", "orders", "customers"]},
+            "shopper": {"label": "Customer", "nav": ["shop", "cart", "orders"]},
+        },
+        "publicNav": ["home", "shop", "pricing", "cart", "contact"],
+    },
+    "education": {
+        "roles": {
+            "owner": {"label": "Academy Owner", "nav": ["dashboard", "batches", "fees", "analytics"]},
+            "instructor": {"label": "Instructor", "nav": ["classes", "students", "schedule"]},
+            "student": {"label": "Student", "nav": ["courses", "enroll", "schedule"]},
+        },
+        "publicNav": ["home", "courses", "pricing", "enroll", "contact"],
+    },
+    "field": {
+        "roles": {
+            "owner": {"label": "Operations Manager", "nav": ["dashboard", "dispatch", "jobs", "analytics"]},
+            "technician": {"label": "Technician", "nav": ["jobs", "route", "customers"]},
+            "customer": {"label": "Customer", "nav": ["book", "track", "history"]},
+        },
+        "publicNav": ["home", "services", "pricing", "book", "contact"],
+    },
+    "real_estate": {
+        "roles": {
+            "owner": {"label": "Brokerage Owner", "nav": ["dashboard", "listings", "leads", "analytics"]},
+            "agent": {"label": "Agent", "nav": ["listings", "visits", "leads"]},
+            "buyer": {"label": "Buyer", "nav": ["search", "visits", "favourites"]},
+        },
+        "publicNav": ["home", "listings", "pricing", "visit", "contact"],
+    },
+    "business": {
+        "roles": {
+            "admin": {"label": "Admin", "nav": ["dashboard", "staff", "customers", "analytics"]},
+            "staff": {"label": "Staff", "nav": ["schedule", "customers", "projects"]},
+            "customer": {"label": "Client", "nav": ["portal", "book", "invoices"]},
+        },
+        "publicNav": ["home", "services", "pricing", "book", "contact"],
+    },
     "default": {
         "roles": {
             "admin": {"label": "Admin", "nav": ["dashboard", "staff", "customers", "analytics"]},
@@ -45,10 +93,22 @@ _DOMAIN_PACKS: Dict[str, Dict[str, Any]] = {
 
 def _vertical_key(vertical: str) -> str:
     v = (vertical or "default").lower()
-    if "fitness" in v or "gym" in v:
+    if "fitness" in v or "gym" in v or "yoga" in v:
         return "fitness"
-    if "beauty" in v or "salon" in v or "spa" in v:
+    if "beauty" in v or "salon" in v or "spa" in v or "wellness" in v:
         return "beauty"
+    if "food" in v or "restaurant" in v or "cafe" in v or "kitchen" in v:
+        return "food"
+    if "retail" in v or "shop" in v or "store" in v or "commerce" in v:
+        return "retail"
+    if "education" in v or "school" in v or "academy" in v or "coaching" in v:
+        return "education"
+    if "field" in v or "plumber" in v or "technician" in v or "hvac" in v:
+        return "field"
+    if "real" in v or "property" in v or "realtor" in v or "rera" in v:
+        return "real_estate"
+    if "business" in v or "consult" in v or "professional" in v or "agency" in v:
+        return "business"
     return "default"
 
 
@@ -445,7 +505,54 @@ def _monorepo_files(
             {"name": "@zappora/ui", "version": "1.0.0", "main": "src/index.ts", "types": "src/index.ts"},
             indent=2,
         ),
-        "packages/ui/src/index.ts": 'export { theme } from "./theme";\n',
+        "packages/ui/src/index.ts": 'export { theme } from "./theme";\nexport { Button, Card, SectionHeader } from "./components";\n',
+        "packages/ui/src/components.tsx": """import React from "react";
+import { theme } from "./theme";
+
+export function Button({ children, onClick, variant = "primary" }: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  variant?: "primary" | "secondary";
+}) {
+  const bg = variant === "primary" ? theme.colors.primary : "transparent";
+  const color = variant === "primary" ? "#fff" : theme.colors.primary;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        background: bg,
+        color,
+        border: "1px solid " + theme.colors.primary,
+        borderRadius: 12,
+        padding: "10px 18px",
+        fontWeight: 600,
+        cursor: "pointer",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <article style={{ border: "1px solid #e2e8f0", borderRadius: 16, padding: 20, background: "#fff" }}>
+      <h3 style={{ margin: "0 0 8px", color: theme.colors.primaryDark }}>{title}</h3>
+      {children}
+    </article>
+  );
+}
+
+export function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <header style={{ marginBottom: 24 }}>
+      <h2 style={{ fontSize: 28, margin: 0, color: "#0f172a" }}>{title}</h2>
+      {subtitle ? <p style={{ color: "#64748b", marginTop: 8 }}>{subtitle}</p> : null}
+    </header>
+  );
+}
+""",
         "packages/ui/src/theme.ts": _theme_ts(primary, ir),
         "packages/domain/package.json": json.dumps(
             {"name": "@zappora/domain", "version": "1.0.0", "main": "src/index.ts", "types": "src/index.ts"},
@@ -512,20 +619,37 @@ def build_static_web_zip(
     ir: Dict[str, Any],
     tenant_config: Dict[str, Any],
     project: Dict[str, Any],
+    *,
+    production_html: str = "",
 ) -> Tuple[bytes, str]:
-    """Pre-rendered Next.js static export (out/) for Amplify zip deploy."""
-    app_name = ir.get("appName", "App")
-    primary = _primary_color(ir, project)
-    screens = ir.get("screens") or ["home", "services", "contact"]
-    api_url = tenant_config.get("apiUrl", "")
-    html = _static_export_html(app_name, primary, screens, api_url)
+    """Pre-rendered Next.js static export (out/) — prefer Bedrock creative HTML, template as fallback."""
+    from services.html_completeness import _branding_context, finalize_production_html
+    from services.production_vertical_templates import build_vertical_marketing_page, needs_industry_template
+
+    branding = _branding_context(project, tenant_config)
+    branding["vertical"] = ir.get("vertical") or tenant_config.get("vertical") or ""
+    candidate = (production_html or project.get("production_html") or "").strip()
+    use_template, _ = needs_industry_template(candidate)
+    if candidate and not use_template:
+        html = finalize_production_html(
+            candidate,
+            project=project,
+            tenant_config=tenant_config,
+            live_url=project.get("liveUrl") or "",
+        )
+    else:
+        html = build_vertical_marketing_page(branding)
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", html)
         archive.writestr(
             "_next/static/chunks/manifest.json",
-            json.dumps({"framework": "nextjs", "export": True, "architecture": 2}),
+            json.dumps({"framework": "nextjs", "export": True, "architecture": 2, "language": "typescript"}),
+        )
+        archive.writestr(
+            "out/README.txt",
+            "Next.js static export placeholder — source monorepo in monorepo/source.zip on S3.\n",
         )
     return buffer.getvalue(), html
 
@@ -534,6 +658,8 @@ def generate_monorepo(
     ir: Dict[str, Any],
     tenant_config: Dict[str, Any],
     project: Dict[str, Any],
+    *,
+    production_html: str = "",
 ) -> Dict[str, Any]:
     """
     Generate Architecture 2 monorepo artifacts.
@@ -544,8 +670,17 @@ def generate_monorepo(
         staticHtml: index.html for quality gate / S3 fallback
         mobileAppTsx: Expo App.tsx from monorepo
     """
+    from sf2.native_mobile_codegen import build_kotlin_android_zip, build_swift_ios_zip
+
     files = _monorepo_files(ir, tenant_config, project)
-    static_zip, static_html = build_static_web_zip(ir, tenant_config, project)
+    static_zip, static_html = build_static_web_zip(
+        ir,
+        tenant_config,
+        project,
+        production_html=production_html or project.get("production_html") or "",
+    )
+    kotlin_zip = build_kotlin_android_zip(ir, tenant_config, project)
+    swift_zip = build_swift_ios_zip(ir, tenant_config, project)
 
     return {
         "architectureVersion": 2,
@@ -554,9 +689,21 @@ def generate_monorepo(
         "staticWebZip": static_zip,
         "staticHtml": static_html,
         "mobileAppTsx": files["apps/mobile/App.tsx"],
+        "kotlinAndroidZip": kotlin_zip,
+        "swiftIosZip": swift_zip,
         "fileCount": len(files),
-        "packages": ["packages/ui", "packages/domain", "apps/web", "apps/mobile"],
+        "packages": [
+            "packages/ui",
+            "packages/domain",
+            "apps/web",
+            "apps/mobile",
+            "apps/android-native",
+            "apps/ios-native",
+        ],
         "webFramework": "nextjs",
+        "webLanguage": "typescript",
         "mobileFramework": "react-native",
         "mobileToolchain": "expo",
+        "androidNative": "kotlin",
+        "iosNative": "swift",
     }

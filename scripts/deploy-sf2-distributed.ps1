@@ -72,6 +72,12 @@ if (-not $SkipLambdas) {
     }
 
     $AwsConfig = Get-Content (Join-Path $Root "config\aws-production.json") -Raw | ConvertFrom-Json
+    $cognitoDomainRaw = [string]$AwsConfig.cognito.domain
+    if ($cognitoDomainRaw -match 'https?://([^.]+)\.auth\.') {
+        $cognitoDomainPrefix = $Matches[1]
+    } else {
+        $cognitoDomainPrefix = $cognitoDomainRaw.Replace("https://", "").Split("/")[0].Split(".auth.")[0]
+    }
     $commonEnv = @{
         SF2_PIPELINE_VERSION = "v2"
         SF2_ARCHITECTURE_VERSION = "2"
@@ -90,6 +96,11 @@ if (-not $SkipLambdas) {
         COGNITO_USER_POOL_ID = $AwsConfig.cognito.userPoolId
         COGNITO_APP_CLIENT_ID = $AwsConfig.cognito.appClientId
         COGNITO_REGION = $AwsConfig.cognito.region
+        COGNITO_DOMAIN = $cognitoDomainPrefix
+        COGNITO_GOOGLE_ENABLED = "true"
+        COGNITO_APPLE_ENABLED = "true"
+        MOBILE_ANDROID_RELEASE_PROJECT = "zappora-mobile-android-release"
+        ANDROID_KEYSTORE_SECRET = "zappora/android-signing/platform"
         TENANT_API_BASE_URL = "https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/apps"
         GROWTH_TENANT_API_BASE_URL = "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps"
         PREVIEW_HOSTING_BUCKET = "zappora-previews-prod-sf1"

@@ -9,8 +9,8 @@
   const AUTH_KEY = 'zappora.production.session';
   const THEME_KEY = 'zappora.theme';
 
-  const PUBLIC_GET = /^\/(health|config|services|stylists|slots(\/|$)?)/;
-  const PUBLIC_POST = /^\/(auth\/(signup|signin)|bookings)$/;
+  const PUBLIC_GET = /^\/(health|config|services|stylists|slots(\/|$)?|auth\/oauth\/config)/;
+  const PUBLIC_POST = /^\/(auth\/(signup|signin|oauth\/callback|oauth\/authorize)|bookings)$/;
 
   function readConfig() {
     return global.__ZAPPORA_PRODUCTION_CONFIG__ || global.__ZAPPORA_PREVIEW_CONFIG__ || {};
@@ -238,10 +238,110 @@
         body: JSON.stringify({ email, password, name, role: role || 'customer' }),
       });
       if (result.accessToken || result.token) {
-        const user = { email, name, role: role || 'customer', id: result.userId || result.userSub };
+        const user = {
+          email: result.email || email,
+          name: result.name || name,
+          role: result.role || role || 'customer',
+          id: result.userId || result.userSub || email,
+        };
         saveSession(user, result.accessToken || result.token, result.expiresIn || 3600);
       }
       return result;
+    },
+
+    oauthRedirectUri() {
+      const config = readConfig();
+      if (config.oauthPlatformCallback) {
+        return config.oauthPlatformCallback;
+      }
+      const loc = global.location;
+      const url = new URL(loc.href);
+      url.searchParams.delete('code');
+      url.searchParams.delete('state');
+      url.searchParams.delete('zappora_oauth');
+      return `${url.origin}${url.pathname}`;
+    },
+
+    oauthReturnUrl() {
+      const loc = global.location;
+      const url = new URL(loc.href);
+      url.searchParams.delete('code');
+      url.searchParams.delete('state');
+      url.searchParams.delete('zappora_oauth');
+      return url.toString();
+    },
+
+    restoreOAuthSessionFromRelay() {
+      const config = readConfig();
+      const params = new URLSearchParams(global.location.search);
+      if (!params.get('zappora_oauth') || !config.tenantId) return false;
+      try {
+        const raw = global.localStorage.getItem(`zappora_session_${config.tenantId}`);
+        if (!raw) return false;
+        const session = JSON.parse(raw);
+        if (session.token && session.user) {
+          saveSession(session.user, session.token, Math.max(60, Math.floor((session.expiresAt - Date.now()) / 1000)));
+          params.delete('zappora_oauth');
+          const clean = params.toString();
+          global.history.replaceState({}, '', global.location.pathname + (clean ? `?${clean}` : ''));
+          return true;
+        }
+      } catch (_) { /* ignore */ }
+      return false;
+    },
+
+    supportsOAuth() {
+      const config = readConfig();
+      const providers = config.oauthProviders || [];
+      return providers.length > 0 && Boolean(config.cognitoDomain && config.cognitoClientId);
+    },
+
+    async getOAuthConfig() {
+      const redirectUri = this.oauthRedirectUri();
+      return request(readConfig(), `/auth/oauth/config?redirectUri=${encodeURIComponent(redirectUri)}`, { method: 'GET' });
+    },
+
+    async signInWithProvider(provider) {
+      const config = readConfig();
+      const redirectUri = this.oauthRedirectUri();
+      const data = await request(config, '/auth/oauth/authorize', {
+        method: 'POST',
+        body: JSON.stringify({
+          provider,
+          redirectUri,
+          returnUrl: this.oauthReturnUrl(),
+          apiUrl: config.apiUrl,
+        }),
+      });
+      if (data.authorizeUrl) {
+        global.location.href = data.authorizeUrl;
+        return data;
+      }
+      throw new Error('OAuth is not available.');
+    },
+
+    async handleOAuthCallback() {
+      const params = new URLSearchParams(global.location.search);
+      const code = params.get('code');
+      if (!code) return false;
+      const redirectUri = this.oauthRedirectUri();
+      const result = await request(readConfig(), '/auth/oauth/callback', {
+        method: 'POST',
+        body: JSON.stringify({ code, redirectUri }),
+      });
+      const user = {
+        email: result.email,
+        name: result.name || (result.email || '').split('@')[0],
+        role: result.role || 'customer',
+        id: result.userSub || result.email,
+      };
+      saveSession(user, result.accessToken || result.idToken, result.expiresIn || 3600);
+      params.delete('code');
+      params.delete('state');
+      const clean = params.toString();
+      global.history.replaceState({}, '', redirectUri + (clean ? `?${clean}` : ''));
+      await this.refreshCache();
+      return true;
     },
 
     logout() {
@@ -458,6 +558,46 @@
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
+    },
+
+    async getProvisionedAccess() {
+      const data = await request(readConfig(), '/admin/provisioned-access', { method: 'GET' });
+      return data.provisionedAccess || data;
+    },
+
+    async createMediaUploadUrl({ purpose, filename, contentType }) {
+      return request(readConfig(), '/media/upload-url', {
+        method: 'POST',
+        body: JSON.stringify({ purpose, filename, contentType }),
+      });
+    },
+
+    async uploadMediaFile(file, purpose = 'business') {
+      if (!file) throw new Error('No file selected');
+      const presign = await this.createMediaUploadUrl({
+        purpose,
+        filename: file.name || 'upload.jpg',
+        contentType: file.type || 'image/jpeg',
+      });
+      const putRes = await fetch(presign.uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': presign.contentType || file.type || 'image/jpeg' },
+      });
+      if (!putRes.ok) throw new Error('Image upload failed');
+      return presign.publicUrl;
+    },
+
+    async updateService(serviceId, payload) {
+      const data = await request(readConfig(), `/services/${encodeURIComponent(serviceId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      return data;
+    },
+
+    getAdminOnboarding() {
+      return readConfig().adminOnboarding || null;
     },
 
     getTheme() {

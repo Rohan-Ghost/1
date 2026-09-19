@@ -21,9 +21,33 @@ from services.html_completeness import (
     _repair_truncated_tail,
     _strip_dashboard_widgets,
 )
+from services.production_vertical_templates import build_vertical_marketing_page, needs_industry_template
 
 
 class TestHtmlCompleteness(unittest.TestCase):
+    def test_thin_bedrock_html_replaced_by_vertical_template(self):
+        thin = "<html><head><title>X</title></head><body><h1>ZARY-SF-V2</h1><section id='pricing'><h2>Plans</h2></section></body></html>"
+        need, reasons = needs_industry_template(thin)
+        self.assertTrue(need)
+        self.assertIn("missing_hero", reasons)
+        html = finalize_production_html(
+            thin,
+            project={"appName": "ZARY-SF-V2", "businessCategory": "Beauty & Wellness", "color": "#8a3293"},
+            tenant_config={"vertical": "beauty"},
+            runtime_base="https://cdn.example/runtime",
+        )
+        self.assertIn('id="hero"', html)
+        self.assertIn('id="services"', html)
+        self.assertIn("cdn.tailwindcss.com", html)
+        self.assertIn("data-zp-action=\"book\"", html)
+
+    def test_vertical_template_covers_fitness(self):
+        html = build_vertical_marketing_page(
+            {"appName": "FitZone", "category": "Fitness", "brandColor": "#059669", "city": "Mumbai"}
+        )
+        self.assertIn("Book a session", html)
+        self.assertIn('id="services"', html)
+
     def test_truncated_html_is_repaired(self):
         broken = '<html><head><title>T</title></head><body><section id="hero"><button class="btn'
         html = finalize_production_html(

@@ -251,6 +251,16 @@
   async function init() {
     const runtime = RT();
     if (!runtime) return;
+    try {
+      const relayRestored = runtime.restoreOAuthSessionFromRelay?.();
+      const oauthHandled = relayRestored || (await runtime.handleOAuthCallback?.());
+      if (oauthHandled || relayRestored) {
+        updateAuthUi();
+        openShell('dashboard');
+      }
+    } catch (err) {
+      console.warn('[ZapporaProduction] OAuth callback failed:', err.message);
+    }
     runtime.initTheme();
     ensureThemeToggle();
     wireDataZpActions();

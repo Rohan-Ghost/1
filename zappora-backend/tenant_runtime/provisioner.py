@@ -16,6 +16,11 @@ from tenant_runtime.cognito_provisioner import (
     users_from_seeds,
 )
 from tenant_runtime.repository import get_tenant, put_tenant, seed_entities
+from services.provisioned_access import (
+    build_provisioned_access,
+    persist_provisioned_access,
+    _owner_email_from_project,
+)
 from tenant_runtime.seed_data import seeds_for_vertical
 
 logger = logging.getLogger(__name__)
@@ -96,6 +101,8 @@ def provision_tenant_runtime(
             except Exception as exc:
                 logger.warning("Could not refresh duplicate tenant modules: %s", exc)
         cognito_result = ensure_cognito_users_for_app(tenant_id, vertical, app_name)
+        from services.provisioned_access import get_provisioned_access
+
         return {
             "tenantId": tenant_id,
             "projectId": project_id,
@@ -109,6 +116,7 @@ def provision_tenant_runtime(
             "planId": plan_id,
             "vertical": vertical,
             "apiModules": plan_arch.get("apiModules", []),
+            "provisionedAccess": get_provisioned_access(tenant_id),
         }
     api_key = _generate_api_key(tenant_id, project_id)
     api_url = f"{_api_base_url(plan_id)}/{tenant_id}"
@@ -137,14 +145,28 @@ def provision_tenant_runtime(
         "status": "live",
     }
     seeded = 0
+    provisioned_access: Dict[str, Any] = {}
     cognito_result: Dict[str, Any] = {"provisioned": 0, "mode": "skipped"}
     try:
         put_tenant(tenant_record)
-        seed_list = seeds_for_vertical(vertical, app_name)
+        owner_email = _owner_email_from_project(project)
+        seed_list = seeds_for_vertical(vertical, app_name, owner_email=owner_email)
         if bedrock_backend and bedrock_backend.get("custom") and bedrock_backend.get("data"):
             seed_list = _merge_bedrock_seeds(seed_list, bedrock_backend["data"])
         seeded = seed_entities(tenant_id, seed_list)
-        cognito_result = provision_cognito_users(tenant_id, users_from_seeds(seed_list))
+        cognito_result = provision_cognito_users(
+            tenant_id,
+            users_from_seeds(seed_list),
+            plan_id=plan_id,
+        )
+        provisioned_access = build_provisioned_access(
+            seed_list,
+            app_name=app_name,
+            vertical=vertical,
+            owner_email=owner_email,
+            api_url=api_url,
+        )
+        persist_provisioned_access(tenant_id, provisioned_access)
     except Exception as exc:
         logger.warning("Tenant persistence degraded (continuing with API config): %s", exc)
         cognito_result = {"provisioned": 0, "errors": [str(exc)]}
@@ -165,6 +187,7 @@ def provision_tenant_runtime(
         "apiModules": plan_arch.get("apiModules", []),
         "architecture": tenant_record.get("architecture", {}),
         "apiGatewayName": tenant_record.get("api_gateway_name", ""),
+        "provisionedAccess": provisioned_access,
     }
 
 

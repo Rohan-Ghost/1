@@ -193,7 +193,7 @@ VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
-def seeds_for_vertical(vertical: str, app_name: str) -> List[Dict[str, Any]]:
+def seeds_for_vertical(vertical: str, app_name: str, owner_email: str = "") -> List[Dict[str, Any]]:
     key = (vertical or "default").lower()
     if key in ("fitness", "gym", "health"):
         base = list(VERTICAL_SEEDS.get("fitness", VERTICAL_SEEDS["default"]))
@@ -212,6 +212,11 @@ def seeds_for_vertical(vertical: str, app_name: str) -> List[Dict[str, Any]]:
     else:
         base = list(VERTICAL_SEEDS.get(key, VERTICAL_SEEDS["default"]))
     users = _default_users(app_name, vertical)
+    owner = (owner_email or "").strip().lower()
+    if owner:
+        for user in users:
+            if (user.get("data") or {}).get("role") == "admin":
+                user["data"] = {**user["data"], "email": owner}
     staff: List[Dict[str, Any]] = []
     if key in ("beauty", "salon", "spa"):
         staff = list(BEAUTY_STAFF)

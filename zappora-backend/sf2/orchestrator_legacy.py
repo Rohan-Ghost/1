@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 from agents.deploy_agent import deploy as deploy_web_agent
 from compilers.ir_builder import compile_mobile
 from provisioning.mobile_builder import upload_mobile_artifacts
-from services.artifact_service import ensure_mobile_artifacts, resolve_public_artifacts
+from services.artifact_service import ensure_mobile_artifacts, merge_deployment_artifacts
 from sf2.bedrock_production import generate_production_backend_data, generate_production_mobile_source
 from sf2.payload_normalizer import normalize_deploy_payload
 from sf2.plan_architecture import is_architecture_v2
@@ -162,6 +162,7 @@ def build_mobile_platforms(
             tenant_config=tenant_config,
         )
 
+    plan_tier = (plan_architecture.get("planId") or "launch").split("_")[0]
     stored: Dict[str, Any] = {}
     try:
         stored = upload_mobile_artifacts(
@@ -172,6 +173,8 @@ def build_mobile_platforms(
             production_html=production_html,
             app_tsx=app_tsx,
             use_expo_native=use_expo_native,
+            kotlin_android_zip=monorepo.get("kotlinAndroidZip") if monorepo else None,
+            swift_ios_zip=monorepo.get("swiftIosZip") if monorepo else None,
         )
     except Exception as exc:
         logger.warning("Mobile build upload degraded: %s", exc)
@@ -188,16 +191,53 @@ def build_mobile_platforms(
             stored = {}
     artifacts.update(stored)
 
+    if use_expo_native and "android" in platforms and stored.get("expoSourceZipUrl"):
+        try:
+            from provisioning.android_release_builder import build_android_release_artifacts
+            from provisioning.mobile_builder import build_expo_project_zip
+
+            expo_zip = build_expo_project_zip(ir, tenant_config, app_tsx=app_tsx)
+            release = build_android_release_artifacts(
+                ir,
+                tenant_config,
+                expo_zip=expo_zip,
+                plan_tier=plan_tier,
+            )
+            artifacts.update(release)
+        except Exception as exc:
+            logger.warning("Android release build degraded: %s", exc)
+
+    if use_expo_native and "ios" in platforms:
+        try:
+            from provisioning.eas_ios_builder import trigger_ios_eas_build
+
+            ios_result = trigger_ios_eas_build(ir, tenant_config)
+            artifacts.update(ios_result)
+        except Exception as exc:
+            logger.warning("iOS EAS build degraded: %s", exc)
+
     for platform in ("android", "ios"):
         if platform not in platforms:
             continue
         compiled = compile_mobile(ir, ui_result, platform)
+        native_lang = None
+        if use_expo_native:
+            native_lang = "kotlin" if platform == "android" else "swift" if platform == "ios" else None
         artifacts[f"{platform}Build"] = {
             **compiled,
             "status": "built",
             "buildTool": "expo-eas" if use_expo_native else "expo",
             "framework": compiled.get("framework", "react-native"),
+            "nativeLanguage": native_lang,
             "apiUrl": tenant_config.get("apiUrl"),
         }
 
-    return resolve_public_artifacts(artifacts, app_name=ir.get("appName", "app")) if artifacts else {}
+    return (
+        merge_deployment_artifacts(
+            artifacts,
+            project_id=ir.get("projectId", ""),
+            app_name=ir.get("appName", "app"),
+        )
+        if artifacts
+        else {}
+    )

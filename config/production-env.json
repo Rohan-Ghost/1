@@ -21,6 +21,13 @@
   "unsupportedVerticals": ["finance", "fintech", "government", "gaming", "legal", "healthcare", "clinic", "medical"],
   "blockedVerticalNote": "Healthcare blocked platform-wide until Enterprise legal review. Reopen via SF2_HEALTHCARE_ENABLED after counsel sign-off.",
   "optionalIntegrations": {
+    "COGNITO_DOMAIN": "Cognito hosted UI domain prefix only (e.g. us-east-1qv5rdasn8) — auto-set from aws-production.json by deploy script",
+    "MOBILE_ANDROID_RELEASE_PROJECT": "zappora-mobile-android-release — Expo APK+AAB CodeBuild",
+    "ANDROID_KEYSTORE_SECRET": "Secrets Manager path for Play Store signing keystore",
+    "EXPO_TOKEN": "Optional — Expo access token for automated iOS EAS IPA builds",
+    "COGNITO_APP_CLIENT_SECRET": "Optional — only if Cognito app client has a secret",
+    "COGNITO_GOOGLE_ENABLED": "true — show Google sign-in when IdP configured in Cognito",
+    "COGNITO_APPLE_ENABLED": "true — show Apple sign-in when IdP configured in Cognito",
     "SNS_PUSH_TOPIC_ARN": "Scale push notifications via SNS (created by setup-production-env.ps1)",
     "WHATSAPP_ACCESS_TOKEN": "WhatsApp Cloud API — required for strict WhatsApp quality gate",
     "WHATSAPP_PHONE_NUMBER_ID": "WhatsApp sender phone number ID",

@@ -5,7 +5,19 @@ from __future__ import annotations
 import os
 from typing import Any, Dict
 
+from services.cognito_oauth_service import PLATFORM_OAUTH_CALLBACK, cognito_domain_prefix
 from services.html_completeness import _branding_context
+
+
+def _oauth_providers() -> list[str]:
+    if not cognito_domain_prefix() or not os.environ.get("COGNITO_APP_CLIENT_ID"):
+        return []
+    providers: list[str] = []
+    if os.environ.get("COGNITO_GOOGLE_ENABLED", "true").lower() in ("1", "true", "yes"):
+        providers.append("google")
+    if os.environ.get("COGNITO_APPLE_ENABLED", "true").lower() in ("1", "true", "yes"):
+        providers.append("apple")
+    return providers
 
 
 def build_client_runtime_config(
@@ -36,6 +48,11 @@ def build_client_runtime_config(
             or "Business"
         ),
         "authProvider": "cognito" if os.environ.get("COGNITO_USER_POOL_ID") else "local",
+        "cognitoDomain": cognito_domain_prefix(),
+        "cognitoRegion": os.environ.get("COGNITO_REGION") or os.environ.get("AWS_REGION", "us-east-1"),
+        "cognitoClientId": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
+        "oauthProviders": _oauth_providers(),
+        "oauthPlatformCallback": PLATFORM_OAUTH_CALLBACK if _oauth_providers() else "",
         "features": tenant_config.get("features", []),
         "brandColor": branding.get("brandColor") or "#7c3aed",
         "razorpayKeyId": key_id,
@@ -54,6 +71,18 @@ def build_client_runtime_config(
             "city": branding.get("city"),
         },
     }
+    access = tenant_config.get("provisionedAccess") or {}
+    admin = access.get("admin") or {}
+    if admin.get("email"):
+        config["adminOnboarding"] = {
+            "email": admin.get("email"),
+            "username": admin.get("username") or admin.get("email"),
+            "defaultPassword": admin.get("password") or "Admin@123",
+            "roleLabel": admin.get("roleLabel") or "App owner / admin",
+            "instructions": access.get("signInInstructions")
+            or "Sign in with the admin email below, then update your password in Account settings.",
+        }
+
     if extra:
         config.update(extra)
     return config

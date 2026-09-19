@@ -347,7 +347,16 @@ def get_branding(tenant_id: str) -> Dict[str, Any]:
     tenant_items = list_entities(tenant_id, "TENANT_META", limit=1)
     if tenant_items:
         return _public(tenant_items[0])
-    return {"logoUrl": "", "primaryColor": "#2563eb", "appName": "", "whiteLabel": True}
+    return {
+        "logoUrl": "",
+        "heroImageUrl": "",
+        "profileImageUrl": "",
+        "galleryImages": [],
+        "serviceImages": {},
+        "primaryColor": "#2563eb",
+        "appName": "",
+        "whiteLabel": True,
+    }
 
 
 def update_branding(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -363,15 +372,27 @@ def update_branding(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             custom_domain=custom_domain,
             project_id=project_id,
         )
+    existing = list_entities(tenant_id, "BRANDING", limit=1)
+    prior = existing[0] if existing else {}
+    gallery = body.get("galleryImages")
+    if gallery is None:
+        gallery = prior.get("galleryImages") or []
+    service_images = body.get("serviceImages")
+    if service_images is None:
+        service_images = prior.get("serviceImages") or {}
     item = put_entity(
         tenant_id,
         "BRANDING",
         {
-            "logoUrl": body.get("logoUrl", ""),
-            "primaryColor": body.get("primaryColor", "#2563eb"),
-            "secondaryColor": body.get("secondaryColor", "#1e40af"),
-            "appName": body.get("appName", ""),
-            "customDomain": custom_domain,
+            "logoUrl": body.get("logoUrl", prior.get("logoUrl", "")),
+            "heroImageUrl": body.get("heroImageUrl", prior.get("heroImageUrl", "")),
+            "profileImageUrl": body.get("profileImageUrl", prior.get("profileImageUrl", "")),
+            "galleryImages": gallery,
+            "serviceImages": service_images,
+            "primaryColor": body.get("primaryColor", prior.get("primaryColor", "#2563eb")),
+            "secondaryColor": body.get("secondaryColor", prior.get("secondaryColor", "#1e40af")),
+            "appName": body.get("appName", prior.get("appName", "")),
+            "customDomain": custom_domain or prior.get("customDomain", ""),
             "domainProvisioning": domain_result,
         },
         entity_id="branding",

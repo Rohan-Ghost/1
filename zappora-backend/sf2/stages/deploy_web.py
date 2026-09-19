@@ -20,18 +20,28 @@ def run_deploy_web(state: Dict[str, Any]) -> Dict[str, Any]:
 
     monorepo: Optional[Dict[str, Any]] = None
     if is_architecture_v2(plan_architecture):
-        monorepo = generate_monorepo(ir, tenant_config, project)
+        monorepo = generate_monorepo(
+            ir,
+            tenant_config,
+            project,
+            production_html=production_html or project.get("production_html") or "",
+        )
         ir["monorepo"] = {
             "architectureVersion": monorepo.get("architectureVersion"),
             "architectureName": monorepo.get("architectureName"),
             "fileCount": monorepo.get("fileCount"),
             "packages": monorepo.get("packages"),
+            "webFramework": monorepo.get("webFramework"),
+            "webLanguage": monorepo.get("webLanguage"),
+            "mobileFramework": monorepo.get("mobileFramework"),
+            "androidNative": monorepo.get("androidNative"),
+            "iosNative": monorepo.get("iosNative"),
         }
         if not production_html:
             production_html = monorepo.get("staticHtml", "")
-            project["production_html"] = production_html
-            if ir.get("productionFrontend"):
-                ir["productionFrontend"]["html"] = production_html
+        project["production_html"] = production_html
+        if ir.get("productionFrontend"):
+            ir["productionFrontend"]["html"] = production_html
 
     web_compile = compile_web(ir, ui_result)
     web_deploy = (

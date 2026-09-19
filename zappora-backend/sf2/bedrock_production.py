@@ -84,7 +84,7 @@ def generate_production_frontend(
             ),
             system="Return production HTML only. MNC-grade quality.",
             max_tokens=16000,
-            temperature=0.75,
+            temperature=0.7,
         )
         html = extract_html(raw)
         if "<html" not in html.lower():

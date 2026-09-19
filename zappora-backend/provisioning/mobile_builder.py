@@ -53,7 +53,7 @@ EAS_JSON_TEMPLATE = """{
   "build": {
     "production": {
       "android": {
-        "buildType": "apk"
+        "buildType": "app-bundle"
       },
       "ios": {
         "simulator": false
@@ -169,6 +169,42 @@ const styles = StyleSheet.create({
 });
 """
 
+PACKAGE_JSON_TEMPLATE = """{
+  "name": "%(slug)s",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "expo": "~51.0.38",
+    "expo-constants": "~16.0.2",
+    "expo-status-bar": "~1.12.1",
+    "react": "18.2.0",
+    "react-native": "0.74.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.24.0",
+    "babel-preset-expo": "~11.0.0",
+    "typescript": "~5.3.3"
+  }
+}
+"""
+
+INDEX_JS = """import { registerRootComponent } from 'expo';
+import App from './App';
+registerRootComponent(App);
+"""
+
+BABEL_CONFIG = """module.exports = function (api) {
+  api.cache(true);
+  return { presets: ['babel-preset-expo'] };
+};
+"""
+
 
 def build_expo_project_zip(
     ir: Dict[str, Any],
@@ -199,6 +235,9 @@ def build_expo_project_zip(
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("app.json", APP_JSON_TEMPLATE % context)
         archive.writestr("eas.json", EAS_JSON_TEMPLATE % context)
+        archive.writestr("package.json", PACKAGE_JSON_TEMPLATE % context)
+        archive.writestr("index.js", INDEX_JS)
+        archive.writestr("babel.config.js", BABEL_CONFIG)
         archive.writestr("App.tsx", app_tsx or (APP_TSX_TEMPLATE % context))
         archive.writestr(
             "LEGAL.md",
@@ -240,6 +279,8 @@ def upload_mobile_artifacts(
     production_html: str = "",
     app_tsx: Optional[str] = None,
     use_expo_native: bool = False,
+    kotlin_android_zip: Optional[bytes] = None,
+    swift_ios_zip: Optional[bytes] = None,
 ) -> Dict[str, str]:
     project_id = ir.get("projectId", "app")
     short_id = (ir.get("identity") or {}).get("shortId", "app")
@@ -248,13 +289,22 @@ def upload_mobile_artifacts(
 
     s3 = boto3.client("s3")
     base_key = f"artifacts/{project_id}/mobile"
+    android_only = "android" in platforms and "ios" not in platforms
+    ios_only = "ios" in platforms and "android" not in platforms
 
-    src_key = f"{base_key}/{short_id}-expo-source.zip"
-    try:
-        s3.put_object(Bucket=ARTIFACT_BUCKET, Key=src_key, Body=zip_bytes, ContentType="application/zip")
-        artifacts["expoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{src_key}"
-    except ClientError as exc:
-        logger.warning("Expo source upload failed: %s", exc)
+    if "android" in platforms:
+        android_src_key = f"{base_key}/{short_id}-android-expo-source.zip"
+        try:
+            s3.put_object(
+                Bucket=ARTIFACT_BUCKET,
+                Key=android_src_key,
+                Body=zip_bytes,
+                ContentType="application/zip",
+            )
+            artifacts["androidExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{android_src_key}"
+            artifacts["expoSourceZipUrl"] = artifacts["androidExpoSourceZipUrl"]
+        except ClientError as exc:
+            logger.warning("Android Expo source upload failed: %s", exc)
 
     if "android" in platforms and live_url and not use_expo_native:
         # Architecture 1: Capacitor WebView shell via CodeBuild
@@ -271,21 +321,78 @@ def upload_mobile_artifacts(
             logger.warning("APK CodeBuild failed: %s", exc)
             artifacts["androidBuildStatus"] = "codebuild_failed"
     elif "android" in platforms and use_expo_native:
-        # Architecture 2: React Native / Expo — EAS build from monorepo source
+        # Architecture 2: React Native / Expo + Kotlin native shell
         artifacts["androidBuildStatus"] = "expo_eas"
         artifacts["androidFramework"] = "react-native"
+        if kotlin_android_zip:
+            kotlin_key = f"{base_key}/{short_id}-kotlin-android.zip"
+            try:
+                s3.put_object(
+                    Bucket=ARTIFACT_BUCKET,
+                    Key=kotlin_key,
+                    Body=kotlin_android_zip,
+                    ContentType="application/zip",
+                )
+                artifacts["kotlinAndroidZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{kotlin_key}"
+                artifacts["androidNativeLanguage"] = "kotlin"
+                artifacts["androidNativeFramework"] = "jetpack-compose"
+            except ClientError as exc:
+                logger.warning("Kotlin Android source upload failed: %s", exc)
     elif "android" in platforms and artifacts.get("expoSourceZipUrl"):
         artifacts["androidBuildStatus"] = "source_only"
     elif "android" in platforms and not artifacts.get("androidApkUrl"):
         artifacts["androidBuildStatus"] = artifacts.get("androidBuildStatus") or "source_only"
 
     if "ios" in platforms:
-        ipa_key = f"{base_key}/{short_id}-expo-source-ios.zip"
+        ios_src_key = f"{base_key}/{short_id}-ios-expo-source.zip"
         try:
-            s3.put_object(Bucket=ARTIFACT_BUCKET, Key=ipa_key, Body=zip_bytes, ContentType="application/zip")
-            artifacts["iosSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{ipa_key}"
-            artifacts["iosBuildStatus"] = "source_only"
+            s3.put_object(
+                Bucket=ARTIFACT_BUCKET,
+                Key=ios_src_key,
+                Body=zip_bytes,
+                ContentType="application/zip",
+            )
+            artifacts["iosExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{ios_src_key}"
+            artifacts["iosSourceZipUrl"] = artifacts["iosExpoSourceZipUrl"]
+            artifacts["iosBuildStatus"] = "expo_eas" if use_expo_native else "source_only"
+            artifacts["iosFramework"] = "react-native"
         except ClientError:
             pass
+        if swift_ios_zip:
+            swift_key = f"{base_key}/{short_id}-swift-ios.zip"
+            try:
+                s3.put_object(
+                    Bucket=ARTIFACT_BUCKET,
+                    Key=swift_key,
+                    Body=swift_ios_zip,
+                    ContentType="application/zip",
+                )
+                artifacts["swiftIosZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{swift_key}"
+                artifacts["iosNativeLanguage"] = "swift"
+                artifacts["iosNativeFramework"] = "swiftui"
+            except ClientError as exc:
+                logger.warning("Swift iOS source upload failed: %s", exc)
+
+    if android_only:
+        for key in list(artifacts.keys()):
+            if key.startswith("ios") or key in ("swiftIosZipUrl", "iosBuildUrl", "iosExpoSourceZipUrl", "iosSourceZipUrl"):
+                artifacts.pop(key, None)
+    if ios_only:
+        for key in list(artifacts.keys()):
+            if (
+                key.startswith("android")
+                or key in (
+                    "expoSourceZipUrl",
+                    "androidExpoSourceZipUrl",
+                    "kotlinAndroidZipUrl",
+                    "androidApkUrl",
+                    "androidAabUrl",
+                    "androidBuildStatus",
+                    "androidFramework",
+                    "androidNativeLanguage",
+                    "androidNativeFramework",
+                )
+            ):
+                artifacts.pop(key, None)
 
     return artifacts

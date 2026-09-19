@@ -32,9 +32,16 @@ def _work(state, deployment_id):
 
 
 def _persist(deployment_id, state, result):
+    keys = ["production.json"]
     save_json(deployment_id, "production.json", result["production"])
+    store_gate = result.get("store_gate") or {}
+    manifests = store_gate.get("storeManifests") or {}
+    if manifests:
+        save_json(deployment_id, "store/google-play-data-safety.json", manifests.get("googlePlayDataSafety") or {})
+        save_json(deployment_id, "store/apple-app-privacy.json", manifests.get("appleAppPrivacy") or {})
+        keys.extend(["store/google-play-data-safety.json", "store/apple-app-privacy.json"])
     checkpoint(deployment_id, "sf2-stage-finalize", result["summary"], status="live", percent=100)
-    return ["production.json"]
+    return keys
 
 
 def handler(event, context=None):

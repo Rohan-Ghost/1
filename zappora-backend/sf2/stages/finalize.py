@@ -96,6 +96,7 @@ def run_finalize(state: Dict[str, Any]) -> Dict[str, Any]:
             "apiUrl": api_url,
             "modules": tenant_config.get("modules", {}),
         },
+        "provisionedAccess": tenant_config.get("provisionedAccess") or {},
         "compliance": ir.get("compliance"),
         "scaleProfile": state.get("scale_profile"),
         "storeGate": store_gate,

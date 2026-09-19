@@ -13,6 +13,8 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "crm": {"admin", "owner"},
     "api-keys": {"admin", "owner"},
     "branding": {"admin", "owner"},
+    "media": {"admin", "owner"},
+    "admin": {"admin", "owner"},
     "email": {"admin", "owner", "trainer", "staff"},
     "whatsapp": {"admin", "owner", "trainer", "staff"},
     "push": {"admin", "owner"},

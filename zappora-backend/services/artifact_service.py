@@ -277,7 +277,15 @@ def discover_mobile_artifacts(project_id: str) -> Dict[str, str]:
             continue
         for item in response.get("Contents", []):
             key = item.get("Key", "")
-            if key.endswith("-expo-source.zip"):
+            if key.endswith("-android-expo-source.zip"):
+                artifacts["androidExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["expoSourceZipUrl"] = artifacts["androidExpoSourceZipUrl"]
+                artifacts.setdefault("androidBuildStatus", "source_only")
+            elif key.endswith("-ios-expo-source.zip") or key.endswith("-expo-source-ios.zip"):
+                artifacts["iosExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["iosSourceZipUrl"] = artifacts["iosExpoSourceZipUrl"]
+                artifacts.setdefault("iosBuildStatus", "source_only")
+            elif key.endswith("-expo-source.zip"):
                 artifacts["expoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
                 artifacts.setdefault("androidBuildStatus", "source_only")
             elif key.endswith(".apk"):
@@ -285,12 +293,75 @@ def discover_mobile_artifacts(project_id: str) -> Dict[str, str]:
                 artifacts["androidBuildStatus"] = "SUCCEEDED"
             elif key.endswith(".aab"):
                 artifacts["androidAabUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-            elif key.endswith("-expo-source-ios.zip"):
-                artifacts["iosSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["iosBuildStatus"] = "source_only"
+            elif key.endswith("-kotlin-android.zip"):
+                artifacts["kotlinAndroidZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["androidNativeLanguage"] = "kotlin"
+                artifacts["androidNativeFramework"] = "jetpack-compose"
+            elif key.endswith("-swift-ios.zip"):
+                artifacts["swiftIosZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+                artifacts["iosNativeLanguage"] = "swift"
+                artifacts["iosNativeFramework"] = "swiftui"
             elif key.endswith(".ipa"):
                 artifacts["iosBuildUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
     return artifacts
+
+
+_ANDROID_ARTIFACT_KEYS = frozenset(
+    {
+        "expoSourceZipUrl",
+        "androidExpoSourceZipUrl",
+        "androidApkUrl",
+        "androidAabUrl",
+        "kotlinAndroidZipUrl",
+        "androidBuildStatus",
+        "androidFramework",
+        "androidNativeLanguage",
+        "androidNativeFramework",
+        "androidBuild",
+        "codebuildProject",
+        "codebuildBuildId",
+    }
+)
+
+_IOS_ARTIFACT_KEYS = frozenset(
+    {
+        "iosExpoSourceZipUrl",
+        "iosSourceZipUrl",
+        "swiftIosZipUrl",
+        "iosBuildUrl",
+        "iosBuildStatus",
+        "iosFramework",
+        "iosNativeLanguage",
+        "iosNativeFramework",
+        "iosBuild",
+        "easBuildId",
+        "easBuildUrl",
+    }
+)
+
+
+def segregate_mobile_artifacts(artifacts: Dict[str, Any]) -> Dict[str, Any]:
+    """Split flat mobile artifact dict into platform-specific buckets — no iOS/Android mixing."""
+    flat = dict(artifacts or {})
+    android: Dict[str, Any] = {}
+    ios: Dict[str, Any] = {}
+    shared: Dict[str, Any] = {}
+
+    for key, value in flat.items():
+        if key in _ANDROID_ARTIFACT_KEYS or key.startswith("android"):
+            android[key] = value
+        elif key in _IOS_ARTIFACT_KEYS or key.startswith("ios") or key == "swiftIosZipUrl":
+            ios[key] = value
+        elif key in ("skipped", "platforms"):
+            shared[key] = value
+        else:
+            shared[key] = value
+
+    return {
+        **shared,
+        "androidArtifacts": android,
+        "iosArtifacts": ios,
+    }
 
 
 def merge_deployment_artifacts(
@@ -304,7 +375,8 @@ def merge_deployment_artifacts(
         for key, value in discover_mobile_artifacts(project_id).items():
             if not merged.get(key) or str(merged.get(key)).startswith("[omitted"):
                 merged[key] = value
-    return resolve_public_artifacts(merged, app_name=app_name)
+    resolved = resolve_public_artifacts(merged, app_name=app_name)
+    return segregate_mobile_artifacts(resolved)
 
 
 def resolve_public_artifacts(artifacts: Dict[str, Any], app_name: str = "app") -> Dict[str, Any]:
@@ -319,8 +391,12 @@ def resolve_public_artifacts(artifacts: Dict[str, Any], app_name: str = "app") -
         "androidApkUrl": (f"{slug}.apk", "application/vnd.android.package-archive"),
         "androidAabUrl": (f"{slug}.aab", "application/octet-stream"),
         "iosBuildUrl": (f"{slug}.ipa", "application/octet-stream"),
-        "expoSourceZipUrl": (f"{slug}-expo-source.zip", "application/zip"),
-        "iosSourceZipUrl": (f"{slug}-expo-ios.zip", "application/zip"),
+        "expoSourceZipUrl": (f"{slug}-android-expo-source.zip", "application/zip"),
+        "androidExpoSourceZipUrl": (f"{slug}-android-expo-source.zip", "application/zip"),
+        "iosSourceZipUrl": (f"{slug}-ios-expo-source.zip", "application/zip"),
+        "iosExpoSourceZipUrl": (f"{slug}-ios-expo-source.zip", "application/zip"),
+        "kotlinAndroidZipUrl": (f"{slug}-kotlin-android.zip", "application/zip"),
+        "swiftIosZipUrl": (f"{slug}-swift-ios.zip", "application/zip"),
     }
     for field, (filename, content_type) in mapping.items():
         value = resolved.get(field)

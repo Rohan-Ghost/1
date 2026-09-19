@@ -23,6 +23,7 @@ def provision_cognito_users(
     users: List[Dict[str, Any]],
     *,
     default_passwords: Dict[str, str] | None = None,
+    plan_id: str = "launch",
 ) -> Dict[str, Any]:
     """
     Create or update Cognito users for seeded tenant accounts.
@@ -77,10 +78,24 @@ def provision_cognito_users(
                 Password=password,
                 Permanent=True,
             )
+            user_plan = user.get("planId") or user.get("plan_id") or plan_id
+            try:
+                from services.cognito_oauth_service import assign_user_plan_group
+
+                assign_user_plan_group(email, user_plan)
+            except Exception:
+                pass
             provisioned += 1
         except ClientError as exc:
             errors.append(f"{email}: {exc.response['Error'].get('Message', 'create failed')}")
             logger.warning("Cognito user provision failed for %s: %s", email, exc)
+
+    try:
+        from services.cognito_oauth_service import ensure_plan_groups
+
+        ensure_plan_groups()
+    except Exception:
+        pass
 
     return {
         "provisioned": provisioned,
@@ -88,6 +103,7 @@ def provision_cognito_users(
         "errors": errors,
         "mode": "cognito",
         "poolId": COGNITO_POOL_ID,
+        "planId": plan_id,
     }
 
 

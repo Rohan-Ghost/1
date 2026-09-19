@@ -1,5 +1,5 @@
 from sf2.handlers.base import run_stage_handler
-from sf2.pipeline_state import save_bytes, save_json
+from sf2.pipeline_state import save_bytes, save_json, save_text
 from sf2.quality_gate import validate_live_frontend_url
 
 
@@ -47,6 +47,22 @@ def _work(state, deployment_id):
         except Exception:
             pass
 
+    oauth_sync = {}
+    if live_url and tenant_id:
+        try:
+            from services.cognito_oauth_service import sync_tenant_oauth_rbac
+
+            plan_id = (state.get("plan_architecture") or {}).get("planId", "launch")
+            custom_domain = ((state.get("project") or {}).get("domain") or {}).get("customDomain", "")
+            oauth_sync = sync_tenant_oauth_rbac(
+                tenant_id=tenant_id,
+                plan_id=plan_id,
+                live_url=live_url,
+                custom_domain=custom_domain,
+            )
+        except Exception:
+            pass
+
     return {
         **result,
         "summary": {
@@ -57,6 +73,7 @@ def _work(state, deployment_id):
             "amplifyAppId": web_deploy.get("amplifyAppId", ""),
             "amplifyAppName": web_deploy.get("amplifyAppName", ""),
             "provider": web_deploy.get("provider", "amplify"),
+            "oauthSync": oauth_sync.get("oauth", {}),
         },
     }
 
@@ -74,6 +91,15 @@ def _persist(deployment_id, state, result):
         if monorepo.get("sourceZip"):
             save_bytes(deployment_id, "monorepo/source.zip", monorepo["sourceZip"], "application/zip")
             keys.append("monorepo/source.zip")
+        if monorepo.get("kotlinAndroidZip"):
+            save_bytes(deployment_id, "monorepo/kotlin-android.zip", monorepo["kotlinAndroidZip"], "application/zip")
+            keys.append("monorepo/kotlin-android.zip")
+        if monorepo.get("swiftIosZip"):
+            save_bytes(deployment_id, "monorepo/swift-ios.zip", monorepo["swiftIosZip"], "application/zip")
+            keys.append("monorepo/swift-ios.zip")
+        if monorepo.get("mobileAppTsx"):
+            save_text(deployment_id, "monorepo/mobile-App.tsx", monorepo["mobileAppTsx"], "text/plain")
+            keys.append("monorepo/mobile-App.tsx")
     save_json(deployment_id, "ir.json", {
         "identity": result["ir"].get("identity") or state.get("identity") or {},
         "ir": result["ir"],

@@ -14,7 +14,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from tenant_runtime import extended_api
-from tenant_runtime import ai_assistant, role_management, vertical_modules
+from tenant_runtime import ai_assistant, oauth_auth, role_management, vertical_modules
 from tenant_runtime.auth_rbac import normalize_role, role_allows
 from tenant_runtime.plan_gate import check_route_access
 from tenant_runtime.repository import get_entity, get_tenant, list_entities, put_entity
@@ -260,6 +260,25 @@ def get_config(tenant_id: str) -> Dict[str, Any]:
 def list_services(tenant_id: str) -> List[Dict[str, Any]]:
     items = list_entities(tenant_id, "SERVICE")
     return [_public_entity(item) for item in items]
+
+
+def update_service(tenant_id: str, service_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    existing = get_entity(tenant_id, f"SERVICE#{service_id}")
+    if not existing:
+        raise ValueError(f"Service not found: {service_id}")
+    allowed = ("name", "price", "durationMin", "category", "active", "imageUrl", "description")
+    if not any(k in body for k in allowed):
+        raise ValueError("No service fields to update.")
+    payload = {
+        k: v
+        for k, v in existing.items()
+        if k not in ("tenant_id", "entity_sk", "entity_type", "entity_id", "created_at", "updated_at")
+    }
+    for key in allowed:
+        if key in body:
+            payload[key] = body[key]
+    item = put_entity(tenant_id, "SERVICE", payload, entity_id=service_id)
+    return _public_entity(item)
 
 
 def list_stylists(tenant_id: str) -> List[Dict[str, Any]]:
@@ -576,7 +595,39 @@ def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
                 {"Name": "custom:role", "Value": role},
             ],
         )
-        return {"userSub": response.get("UserSub"), "email": email, "role": role, "mode": "cognito"}
+        user_sub = response.get("UserSub")
+        try:
+            client.admin_confirm_sign_up(UserPoolId=COGNITO_POOL_ID, Username=email)
+            client.admin_update_user_attributes(
+                UserPoolId=COGNITO_POOL_ID,
+                Username=email,
+                UserAttributes=[{"Name": "email_verified", "Value": "true"}],
+            )
+        except ClientError:
+            pass
+        try:
+            auth = client.initiate_auth(
+                ClientId=COGNITO_CLIENT_ID,
+                AuthFlow="USER_PASSWORD_AUTH",
+                AuthParameters={"USERNAME": email, "PASSWORD": password},
+            )
+            tokens = auth.get("AuthenticationResult") or {}
+            if tokens.get("AccessToken"):
+                return {
+                    "userSub": user_sub,
+                    "email": email,
+                    "name": name,
+                    "role": role,
+                    "accessToken": tokens.get("AccessToken"),
+                    "idToken": tokens.get("IdToken"),
+                    "refreshToken": tokens.get("RefreshToken"),
+                    "expiresIn": tokens.get("ExpiresIn", 3600),
+                    "mode": "cognito",
+                    "message": "Account created.",
+                }
+        except ClientError:
+            pass
+        return {"userSub": user_sub, "email": email, "name": name, "role": role, "mode": "cognito", "message": "Account created. Please sign in."}
     except ClientError as exc:
         raise ValueError(exc.response["Error"].get("Message", "Signup failed.")) from exc
 
@@ -659,7 +710,13 @@ def dispatch_tenant_request(
     query = query or {}
     public_read = segments and segments[0] in ("config", "services", "stylists", "slots", "health") and method == "GET"
     public_booking = segments and segments[0] == "bookings" and method == "POST"
-    public_auth = segments and segments[0] == "auth" and len(segments) > 1 and segments[1] in ("signup", "signin") and method == "POST"
+    public_auth = (
+        segments
+        and segments[0] == "auth"
+        and len(segments) > 1
+        and segments[1] in ("signup", "signin", "oauth")
+        and method in ("GET", "POST")
+    )
     public_webhook = (
         segments
         and segments[0] == "webhooks"
@@ -690,8 +747,13 @@ def dispatch_tenant_request(
     try:
         if resource == "config" and method == "GET":
             return 200, get_config(tenant_id)
-        if resource == "services" and method == "GET":
-            return 200, {"services": list_services(tenant_id)}
+        if resource == "services":
+            if method == "GET":
+                return 200, {"services": list_services(tenant_id)}
+            if method in ("PATCH", "PUT", "POST") and len(segments) > 1:
+                if normalize_role(caller_role or "") not in ("admin", "owner", "trainer", "staff"):
+                    return 403, {"error": "Admin or staff access required to update services."}
+                return 200, update_service(tenant_id, segments[1], body)
         if resource == "stylists" and method == "GET":
             return 200, {"stylists": list_stylists(tenant_id)}
         if resource == "slots" and method == "GET":
@@ -720,6 +782,44 @@ def dispatch_tenant_request(
             if method in ("PUT", "PATCH", "POST"):
                 return 200, update_profile(tenant_id, body, headers)
         if resource == "auth" and len(segments) > 1:
+            if segments[1] == "oauth" and len(segments) > 2 and segments[2] == "config" and method == "GET":
+                redirect_uri = (query or {}).get("redirectUri") or body.get("redirectUri") or ""
+                if not redirect_uri:
+                    raise ValueError("redirectUri query parameter is required.")
+                return 200, oauth_auth.oauth_public_config(tenant_id, redirect_uri)
+            if segments[1] == "oauth" and len(segments) > 2 and segments[2] == "authorize" and method == "POST":
+                redirect_uri = body.get("redirectUri") or ""
+                provider = body.get("provider") or body.get("identityProvider")
+                if not redirect_uri:
+                    raise ValueError("redirectUri is required.")
+                provider_map = {"google": "Google", "apple": "SignInWithApple"}
+                idp = provider_map.get(str(provider or "").lower(), provider)
+                state_extra = {
+                    "returnUrl": body.get("returnUrl") or "",
+                    "apiUrl": body.get("apiUrl") or (tenant or {}).get("apiUrl", ""),
+                }
+                return 200, {
+                    "authorizeUrl": oauth_auth.build_authorize_url(
+                        redirect_uri=redirect_uri,
+                        tenant_id=tenant_id,
+                        provider=idp,
+                        state_extra=state_extra,
+                    )
+                }
+            if segments[1] == "oauth" and len(segments) > 2 and segments[2] == "callback" and method == "POST":
+                code = body.get("code") or ""
+                redirect_uri = body.get("redirectUri") or ""
+                if not code or not redirect_uri:
+                    raise ValueError("code and redirectUri are required.")
+                result = oauth_auth.exchange_authorization_code(code, redirect_uri)
+                oauth_auth.ensure_oauth_user_tenant(
+                    tenant_id,
+                    result.get("email", ""),
+                    result.get("name", ""),
+                    result.get("role", "customer"),
+                    plan_id=(tenant or {}).get("plan_id") or (tenant or {}).get("planId") or "launch",
+                )
+                return 200, result
             if segments[1] == "signup" and method == "POST":
                 return 201, signup(tenant_id, body)
             if segments[1] == "signin" and method == "POST":
@@ -766,6 +866,19 @@ def dispatch_tenant_request(
                 return 200, extended_api.get_branding(tenant_id)
             if method == "PUT" or method == "PATCH" or method == "POST":
                 return 200, extended_api.update_branding(tenant_id, body)
+        if resource == "media" and len(segments) > 1 and segments[1] == "upload-url" and method == "POST":
+            from services.tenant_media_service import create_upload_url
+
+            return 201, create_upload_url(
+                tenant_id,
+                purpose=body.get("purpose") or "business",
+                filename=body.get("filename") or "upload.jpg",
+                content_type=body.get("contentType") or body.get("content_type") or "image/jpeg",
+            )
+        if resource == "admin" and len(segments) > 1 and segments[1] == "provisioned-access" and method == "GET":
+            from services.provisioned_access import get_provisioned_access
+
+            return 200, {"provisionedAccess": get_provisioned_access(tenant_id)}
         if resource == "api-keys":
             if method == "GET":
                 return 200, {"apiKeys": extended_api.list_api_keys(tenant_id)}

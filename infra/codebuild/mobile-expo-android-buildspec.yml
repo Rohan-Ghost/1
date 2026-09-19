@@ -1,0 +1,82 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+      java: corretto17
+    commands:
+      - set -e
+      - npm install -g eas-cli@latest
+      - export ANDROID_HOME=/tmp/android-sdk
+      - mkdir -p $ANDROID_HOME/cmdline-tools
+      - curl -sSLo /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+      - unzip -q /tmp/cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
+      - mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+      - yes | sdkmanager --licenses || true
+      - sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+  pre_build:
+    commands:
+      - set -e
+      - export ANDROID_HOME=/tmp/android-sdk
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+      - echo "Zappora Expo Android release for $ZAPPORA_PROJECT_ID"
+      - test -f zappora-build.json
+      - cat zappora-build.json
+      - npm install --legacy-peer-deps
+      - |
+        if [ -n "$ANDROID_KEYSTORE_SECRET" ]; then
+          aws secretsmanager get-secret-value --secret-id "$ANDROID_KEYSTORE_SECRET" --query SecretString --output text > /tmp/keystore.json
+          python3 - <<'PY'
+        import json, base64, pathlib
+        data = json.loads(pathlib.Path("/tmp/keystore.json").read_text())
+        pathlib.Path("android-release.keystore").write_bytes(base64.b64decode(data["keystoreBase64"]))
+        pathlib.Path("keystore.properties").write_text(
+            f"storePassword={data['storePassword']}\nkeyPassword={data['keyPassword']}\nkeyAlias={data['keyAlias']}\nstoreFile=../android-release.keystore\n"
+        )
+        PY
+        fi
+  build:
+    commands:
+      - set -e
+      - export ANDROID_HOME=/tmp/android-sdk
+      - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+      - npx expo prebuild --platform android --no-install
+      - cd android
+      - echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - |
+        if [ -f ../keystore.properties ]; then
+          mkdir -p app
+          cp ../keystore.properties app/keystore.properties
+          python3 - <<'PY'
+        from pathlib import Path
+        gradle = Path("app/build.gradle")
+        text = gradle.read_text()
+        if "signingConfigs" not in text:
+            text = text.replace(
+                "android {",
+                "android {\n    signingConfigs {\n        release {\n            def props = new Properties()\n            def propsFile = rootProject.file('app/keystore.properties')\n            if (propsFile.exists()) {\n                props.load(new FileInputStream(propsFile))\n                storeFile file(props['storeFile'])\n                storePassword props['storePassword']\n                keyAlias props['keyAlias']\n                keyPassword props['keyPassword']\n            }\n        }\n    }\n",
+            )
+            text = text.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
+            gradle.write_text(text)
+        PY
+        fi
+      - chmod +x gradlew
+      - ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+      - cp app/build/outputs/apk/release/app-release.apk ../zappora-release.apk || cp app/build/outputs/apk/release/*.apk ../zappora-release.apk
+      - cp app/build/outputs/bundle/release/app-release.aab ../zappora-release.aab || cp app/build/outputs/bundle/release/*.aab ../zappora-release.aab
+      - cd ..
+  post_build:
+    commands:
+      - SHORT_ID="${ZAPPORA_SHORT_ID:-app}"
+      - test -f zappora-release.apk
+      - test -f zappora-release.aab
+      - aws s3 cp zappora-release.apk "s3://${CODEBUILD_ARTIFACT_BUCKET}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
+      - aws s3 cp zappora-release.aab "s3://${CODEBUILD_ARTIFACT_BUCKET}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.aab"
+
+artifacts:
+  files:
+    - zappora-release.apk
+    - zappora-release.aab
+  discard-paths: yes

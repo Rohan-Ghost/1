@@ -30,7 +30,7 @@ class AgentConfig:
 
 AGENTS: Dict[str, AgentConfig] = {
     "supervisor": AgentConfig("supervisor", "SF2_AGENT_SUPERVISOR_ID", temperature=0.35, max_tokens=4096),
-    "frontend": AgentConfig("frontend", "SF2_AGENT_FRONTEND_ID", temperature=0.55, max_tokens=24000),
+    "frontend": AgentConfig("frontend", "SF2_AGENT_FRONTEND_ID", temperature=0.7, max_tokens=24000),
     "backend": AgentConfig("backend", "SF2_AGENT_BACKEND_ID", temperature=0.4, max_tokens=8192),
     "quality": AgentConfig("quality", "SF2_AGENT_QUALITY_ID", temperature=0.2, max_tokens=4096),
     "devops": AgentConfig("devops", "SF2_AGENT_DEVOPS_ID", temperature=0.3, max_tokens=4096),

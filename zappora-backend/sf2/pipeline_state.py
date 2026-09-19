@@ -105,6 +105,17 @@ def save_bytes(deployment_id: str, key: str, data: bytes, content_type: str = "a
     return artifact_uri(deployment_id, key)
 
 
+def load_bytes(deployment_id: str, key: str, default: bytes = b"") -> bytes:
+    full_key = f"{artifact_prefix(deployment_id)}{key}"
+    try:
+        obj = _s3().get_object(Bucket=ARTIFACT_BUCKET, Key=full_key)
+        return obj["Body"].read()
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] in ("NoSuchKey", "404"):
+            return default
+        raise
+
+
 def init_pipeline(deployment_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     """Bootstrap context.json and project.json from Step Functions input."""
     from sf2.payload_normalizer import normalize_deploy_payload
