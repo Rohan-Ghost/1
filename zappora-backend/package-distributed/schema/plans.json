@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "plans": {
+    "launch": {
+      "planId": "launch",
+      "billingPlanId": "launch_monthly",
+      "name": "Launch",
+      "platforms": ["web", "ios", "android"],
+      "uiTier": "basic",
+      "complianceZone": "A",
+      "maxComplianceZone": "A",
+      "scaleProfile": "SP-100K",
+      "signing": "shared_pool",
+      "features": ["auth", "analytics", "email", "payments", "booking", "crm", "whatsapp", "maps"],
+      "isolation": "shared"
+    },
+    "growth": {
+      "planId": "growth",
+      "billingPlanId": "growth_monthly",
+      "name": "Growth",
+      "platforms": ["web", "ios", "android"],
+      "uiTier": "professional",
+      "complianceZone": "A",
+      "maxComplianceZone": "A",
+      "scaleProfile": "SP-1M",
+      "signing": "per_app",
+      "features": ["auth", "analytics", "email", "booking", "crm", "whatsapp", "maps", "payments"],
+      "isolation": "bridge"
+    },
+    "scale": {
+      "planId": "scale",
+      "billingPlanId": "scale_monthly",
+      "name": "Scale",
+      "platforms": ["web", "ios", "android"],
+      "uiTier": "premium",
+      "complianceZone": "B",
+      "maxComplianceZone": "B",
+      "scaleProfile": "SP-10M",
+      "signing": "dedicated",
+      "features": ["auth", "analytics", "email", "booking", "crm", "whatsapp", "maps", "payments", "inventory", "push", "api_access", "white_label"],
+      "isolation": "network_isolated"
+    },
+    "enterprise": {
+      "planId": "enterprise",
+      "billingPlanId": null,
+      "name": "Enterprise",
+      "platforms": ["web", "ios", "android", "pwa", "sovereign"],
+      "uiTier": "bespoke",
+      "complianceZone": "C",
+      "maxComplianceZone": "C",
+      "scaleProfile": "SP-100M",
+      "signing": "native_legal",
+      "features": ["all"],
+      "isolation": "full_stack"
+    }
+  }
+}

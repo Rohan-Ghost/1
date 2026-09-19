@@ -1,0 +1,1 @@
+{"passed": false, "gate": "backend", "issues": ["Cognito provisioning produced zero users \u2014 check sf2-distributed-pipeline-role IAM"], "warnings": [], "strict": true, "generatedAt": "2026-09-17T17:54:56.271571+00:00"}

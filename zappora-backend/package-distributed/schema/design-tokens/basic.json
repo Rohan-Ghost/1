@@ -1,0 +1,8 @@
+{
+  "tier": "basic",
+  "typography": { "fontFamily": "Inter, system-ui, sans-serif", "headingScale": 1.1, "bodySize": "15px" },
+  "colors": { "primary": "#6d28d9", "secondary": "#4c1d95", "background": "#ffffff", "surface": "#f8fafc", "text": "#0f172a" },
+  "spacing": { "unit": 4, "sectionGap": 32 },
+  "radius": { "card": 8, "button": 6 },
+  "components": { "header": "simple", "navigation": "bottom-tabs", "cards": "flat" }
+}

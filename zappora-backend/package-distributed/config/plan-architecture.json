@@ -1,0 +1,227 @@
+﻿{
+    "version":  "2.0",
+    "region":  "us-east-1",
+    "accountId":  "386441242657",
+    "platformApiId":  "umb7hbo965",
+    "platformApiBaseUrl":  "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
+    "clientStack":  {
+                      "architectureVersion":  2,
+                      "architectureName":  "typescript-nextjs-expo",
+                      "language":  "typescript",
+                      "web":  {
+                                  "framework":  "nextjs",
+                                  "router":  "app",
+                                  "output":  "export",
+                                  "deployTarget":  "amplify"
+                              },
+                      "mobile":  {
+                                     "framework":  "react-native",
+                                     "toolchain":  "expo",
+                                     "buildTool":  "expo-eas",
+                                     "androidShell":  "expo",
+                                     "iosShell":  "expo"
+                                 },
+                      "monorepo":  {
+                                       "tool":  "turborepo",
+                                       "packages":  [
+                                                        "packages/ui",
+                                                        "packages/domain",
+                                                        "apps/web",
+                                                        "apps/mobile"
+                                                    ]
+                                   },
+                      "nativeOverride":  {
+                                             "android":  "kotlin",
+                                             "ios":  "swift",
+                                             "when":  "maximum_native_performance"
+                                         }
+                  },
+    "plans":  {
+                  "launch":  {
+                                 "planId":  "launch",
+                                 "tier":  "launch",
+                                 "displayName":  "Launch",
+                                 "scaleProfile":  "SP-100K",
+                                 "complianceZone":  "A",
+                                 "isolation":  "shared",
+                                 "apiGateway":  {
+                                                    "name":  "zappora-launch-tenant-api",
+                                                    "envVar":  "LAUNCH_TENANT_API_BASE_URL",
+                                                    "defaultBaseUrl":  "https://a98tu4d6c9.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                    "throttleBurst":  500,
+                                                    "throttleRate":  1000,
+                                                    "apiId":  "a98tu4d6c9"
+                                                },
+                                 "hosting":  {
+                                                 "provider":  "amplify",
+                                                 "fallback":  "cloudfront",
+                                                 "amplifyAppId":  "dwsc929pwn9h7",
+                                                 "branchPrefix":  "live-launch",
+                                                 "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                             },
+                                 "dynamodb":  {
+                                                  "tenantsTable":  "zappora-tenants",
+                                                  "tenantDataTable":  "zappora-tenant-data",
+                                                  "billingMode":  "PAY_PER_REQUEST"
+                                              },
+                                 "features":  [
+                                                  "auth",
+                                                  "analytics",
+                                                  "email",
+                                                  "payments",
+                                                  "booking",
+                                                  "crm",
+                                                  "whatsapp",
+                                                  "maps"
+                                              ],
+                                 "apiModules":  [
+                                                    "core",
+                                                    "auth",
+                                                    "analytics",
+                                                    "email",
+                                                    "services",
+                                                    "payments",
+                                                    "booking",
+                                                    "crm",
+                                                    "whatsapp",
+                                                    "maps"
+                                                ],
+                                 "mobile":  {
+                                                "codebuildProject":  "zappora-mobile-apk-build",
+                                                "buildProfile":  "launch"
+                                            },
+                                 "observability":  {
+                                                       "metricsNamespace":  "Zappora/Tenant/Launch",
+                                                       "logRetentionDays":  14
+                                                   }
+                             },
+                  "growth":  {
+                                 "planId":  "growth",
+                                 "tier":  "growth",
+                                 "displayName":  "Growth",
+                                 "scaleProfile":  "SP-1M",
+                                 "complianceZone":  "A",
+                                 "isolation":  "bridge",
+                                 "apiGateway":  {
+                                                    "name":  "zappora-growth-tenant-api",
+                                                    "envVar":  "GROWTH_TENANT_API_BASE_URL",
+                                                    "defaultBaseUrl":  "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                    "throttleBurst":  2000,
+                                                    "throttleRate":  5000,
+                                                    "apiId":  "unqwouw33f"
+                                                },
+                                 "hosting":  {
+                                                 "provider":  "amplify",
+                                                 "fallback":  "cloudfront",
+                                                 "amplifyAppId":  "dwsc929pwn9h7",
+                                                 "branchPrefix":  "live-growth",
+                                                 "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                             },
+                                 "dynamodb":  {
+                                                  "tenantsTable":  "zappora-tenants",
+                                                  "tenantDataTable":  "zappora-tenant-data",
+                                                  "billingMode":  "PAY_PER_REQUEST"
+                                              },
+                                 "features":  [
+                                                  "auth",
+                                                  "analytics",
+                                                  "email",
+                                                  "booking",
+                                                  "crm",
+                                                  "whatsapp",
+                                                  "maps",
+                                                  "payments",
+                                                  "ai_assistant",
+                                                  "role_management"
+                                              ],
+                                 "apiModules":  [
+                                                    "core",
+                                                    "auth",
+                                                    "analytics",
+                                                    "email",
+                                                    "services",
+                                                    "payments",
+                                                    "booking",
+                                                    "crm",
+                                                    "whatsapp",
+                                                    "maps",
+                                                    "ai_assistant",
+                                                    "role_management"
+                                                ],
+                                 "mobile":  {
+                                                "codebuildProject":  "zappora-mobile-apk-build",
+                                                "buildProfile":  "growth"
+                                            },
+                                 "observability":  {
+                                                       "metricsNamespace":  "Zappora/Tenant/Growth",
+                                                       "logRetentionDays":  30
+                                                   }
+                             },
+                  "scale":  {
+                                "planId":  "scale",
+                                "tier":  "scale",
+                                "displayName":  "Scale",
+                                "scaleProfile":  "SP-10M",
+                                "complianceZone":  "B",
+                                "isolation":  "network_isolated",
+                                "apiGateway":  {
+                                                   "name":  "zappora-scale-tenant-api",
+                                                   "envVar":  "SCALE_TENANT_API_BASE_URL",
+                                                   "defaultBaseUrl":  "https://ftwpksh8dj.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                   "throttleBurst":  10000,
+                                                   "throttleRate":  20000,
+                                                   "apiId":  "ftwpksh8dj"
+                                               },
+                                "hosting":  {
+                                                "provider":  "amplify",
+                                                "fallback":  "cloudfront",
+                                                "amplifyAppId":  "dwsc929pwn9h7",
+                                                "branchPrefix":  "live-scale",
+                                                "cloudFrontDomain":  "d1m9w6nt5ms7rk.cloudfront.net"
+                                            },
+                                "dynamodb":  {
+                                                 "tenantsTable":  "zappora-tenants",
+                                                 "tenantDataTable":  "zappora-tenant-data",
+                                                 "billingMode":  "PAY_PER_REQUEST"
+                                             },
+                                "features":  [
+                                                 "auth",
+                                                 "analytics",
+                                                 "email",
+                                                 "booking",
+                                                 "crm",
+                                                 "whatsapp",
+                                                 "maps",
+                                                 "payments",
+                                                 "inventory",
+                                                 "push",
+                                                 "api_access",
+                                                 "white_label"
+                                             ],
+                                "apiModules":  [
+                                                   "core",
+                                                   "auth",
+                                                   "analytics",
+                                                   "email",
+                                                   "services",
+                                                   "booking",
+                                                   "crm",
+                                                   "payments",
+                                                   "whatsapp",
+                                                   "maps",
+                                                   "inventory",
+                                                   "push",
+                                                   "white_label",
+                                                   "api_access"
+                                               ],
+                                "mobile":  {
+                                               "codebuildProject":  "zappora-mobile-apk-build",
+                                               "buildProfile":  "scale"
+                                           },
+                                "observability":  {
+                                                      "metricsNamespace":  "Zappora/Tenant/Scale",
+                                                      "logRetentionDays":  90
+                                                  }
+                            }
+              }
+}

@@ -1,0 +1,111 @@
+"""Provision seeded tenant users into Cognito for production sign-in."""
+
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any, Dict, List
+
+import boto3
+from botocore.exceptions import ClientError
+
+logger = logging.getLogger(__name__)
+
+COGNITO_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID", "")
+
+
+def _cognito_client():
+    return boto3.client("cognito-idp", region_name=os.environ.get("AWS_REGION", "us-east-1"))
+
+
+def provision_cognito_users(
+    tenant_id: str,
+    users: List[Dict[str, Any]],
+    *,
+    default_passwords: Dict[str, str] | None = None,
+) -> Dict[str, Any]:
+    """
+    Create or update Cognito users for seeded tenant accounts.
+    Idempotent — skips users that already exist in the pool.
+    """
+    if not COGNITO_POOL_ID:
+        return {"provisioned": 0, "skipped": len(users), "mode": "local"}
+
+    passwords = default_passwords or {
+        "admin": "Admin@123",
+        "trainer": "Trainer@123",
+        "customer": "Member@123",
+    }
+    client = _cognito_client()
+    provisioned = 0
+    skipped = 0
+    errors: List[str] = []
+
+    for user in users:
+        email = (user.get("email") or "").strip().lower()
+        if not email:
+            continue
+        role = user.get("role") or "customer"
+        name = user.get("name") or email.split("@")[0]
+        password = user.get("password") or passwords.get(role, passwords.get("customer", "Member@123"))
+
+        try:
+            client.admin_get_user(UserPoolId=COGNITO_POOL_ID, Username=email)
+            skipped += 1
+            continue
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] != "UserNotFoundException":
+                errors.append(f"{email}: {exc.response['Error'].get('Message', 'lookup failed')}")
+                continue
+
+        try:
+            client.admin_create_user(
+                UserPoolId=COGNITO_POOL_ID,
+                Username=email,
+                MessageAction="SUPPRESS",
+                UserAttributes=[
+                    {"Name": "email", "Value": email},
+                    {"Name": "email_verified", "Value": "true"},
+                    {"Name": "name", "Value": name},
+                    {"Name": "custom:tenant_id", "Value": tenant_id},
+                    {"Name": "custom:role", "Value": role},
+                ],
+            )
+            client.admin_set_user_password(
+                UserPoolId=COGNITO_POOL_ID,
+                Username=email,
+                Password=password,
+                Permanent=True,
+            )
+            provisioned += 1
+        except ClientError as exc:
+            errors.append(f"{email}: {exc.response['Error'].get('Message', 'create failed')}")
+            logger.warning("Cognito user provision failed for %s: %s", email, exc)
+
+    return {
+        "provisioned": provisioned,
+        "skipped": skipped,
+        "errors": errors,
+        "mode": "cognito",
+        "poolId": COGNITO_POOL_ID,
+    }
+
+
+def users_from_seeds(seeds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Extract USER seed records for Cognito provisioning."""
+    users: List[Dict[str, Any]] = []
+    role_passwords = {"admin": "Admin@123", "trainer": "Trainer@123", "customer": "Member@123"}
+    for entity in seeds:
+        if entity.get("entity_type") != "USER":
+            continue
+        data = entity.get("data") or {}
+        role = data.get("role") or "customer"
+        users.append(
+            {
+                "email": data.get("email", ""),
+                "name": data.get("name", ""),
+                "role": role,
+                "password": role_passwords.get(role, "Member@123"),
+            }
+        )
+    return users

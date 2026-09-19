@@ -1,0 +1,13 @@
+﻿{
+    "events": [
+        {
+            "logStreamName": "2026/09/15/[$LATEST]b36cf3b1e14744cd950eb1a472c37433",
+            "timestamp": 1789468672104,
+            "message": "[ERROR]\t2026-09-15T10:37:52.103Z\tb8d62ec2-6215-4249-9169-a8a9b2f4356f\tSF2_PIPELINE_FAILED\nTraceback (most recent call last):\n  File \"/var/task/sf2/handler.py\", line 45, in handler\n    result = run_pipeline(payload)\n             ^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/orchestrator.py\", line 240, in run_pipeline\n    plan_architecture = build_architecture_context(\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 99, in build_architecture_context\n    arch = get_plan_architecture(plan_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 50, in get_plan_architecture\n    catalog = load_plan_architecture_catalog()\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 34, in load_plan_architecture_catalog\n    path = _resolve_config_path()\n           ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 26, in _resolve_config_path\n    raise FileNotFoundError(\nFileNotFoundError: plan-architecture.json not found. Bundle config/plan-architecture.json into the Lambda package or set PLAN_ARCHITECTURE_CONFIG.",
+            "ingestionTime": 1789468676657,
+            "eventId": "39906484897344248047226909511244627819868740453201412098"
+        }
+    ],
+    "searchedLogStreams": [],
+    "nextToken": "Bxkq6kVGFtq2y_MoigeqscPOdhXVbhiVtLoAmXb5jCqauE7DU1DGb8CjFRuNrv5Hx6SPlpjsgOj-YCFBPBz8k1EBpdeorhIDdTKZ1PDuGaE3wq-XY7RxqFwyHkHdYPFi52xyMpjyDa8BGXPOOWU3N2mvRaFurDzHQzs_9iXmGydM_FngT5UO4PikhQLcYNrHg7WzUzHvD6KVW7ixJzqqlNq0LgoEkLcCGI66X7ZoMS--tRuYNmsbuyq-tDcBODf5SwpB4NPGIMPITyaLn0lHupNbc-3VmghPUncF-rJkGihdFA9mhUu1N3zSNsjy4jX4cUHhYgeMH-plUu6VR93B915t5Pmgv8U5OoLkQYxwVYI"
+}

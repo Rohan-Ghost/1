@@ -1,0 +1,8 @@
+{
+  "tier": "bespoke",
+  "typography": { "fontFamily": "custom", "headingScale": 1.4, "bodySize": "17px" },
+  "colors": { "primary": "custom", "secondary": "custom", "background": "custom", "surface": "custom", "text": "custom" },
+  "spacing": { "unit": 4, "sectionGap": 56 },
+  "radius": { "card": 20, "button": 12 },
+  "components": { "header": "bespoke", "navigation": "custom", "cards": "brand-system", "animations": "brand-motion", "whiteLabel": true }
+}

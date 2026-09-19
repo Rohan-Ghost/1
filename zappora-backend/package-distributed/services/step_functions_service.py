@@ -1,0 +1,387 @@
+"""
+Step Functions integration for Zappora production pipelines.
+
+- sf1-zappora-preview-pipeline-final  → app preview generation
+- sf2-production-deployment           → post-payment production deployment
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Union
+
+from services.deployments_service import get_deployment
+
+import boto3
+from botocore.exceptions import ClientError
+
+from services.artifact_service import resolve_public_artifacts, merge_deployment_artifacts
+from services.aws_resources import state_machine_arn
+
+
+def _client():
+    return boto3.client("stepfunctions")
+
+
+def _sanitize_execution_name(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "-", value)[:64]
+    return cleaned or f"deploy-{uuid.uuid4().hex[:12]}"
+
+
+def start_preview_pipeline(payload: Union[Dict[str, Any], List[Any]], execution_name: Optional[str] = None) -> Dict[str, Any]:
+    name = _sanitize_execution_name(execution_name or f"preview-{uuid.uuid4().hex[:12]}")
+    response = _client().start_execution(
+        stateMachineArn=state_machine_arn("preview"),
+        name=name,
+        input=json.dumps(payload),
+    )
+    return {
+        "executionArn": response["executionArn"],
+        "startDate": response["startDate"].isoformat(),
+        "deploymentId": name,
+        "jobId": name,
+    }
+
+
+def start_production_deployment(
+    payload: Dict[str, Any],
+    execution_name: Optional[str] = None,
+    *,
+    pipeline_version: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Direct Step Functions start — used by sf2-trigger Lambda consumer."""
+    version = (pipeline_version or payload.get("pipelineVersion") or os.environ.get("SF2_PIPELINE_VERSION", "v2")).lower()
+    kind = "production_v1" if version == "v1" else "production_v2"
+    name = _sanitize_execution_name(execution_name or f"prod-{uuid.uuid4().hex[:12]}")
+    enriched = {**payload, "deploymentId": name, "pipelineVersion": version}
+    response = _client().start_execution(
+        stateMachineArn=state_machine_arn(kind if version in ("v1", "v2") else "production"),
+        name=name,
+        input=json.dumps(enriched),
+    )
+    return {
+        "executionArn": response["executionArn"],
+        "startDate": response["startDate"].isoformat(),
+        "deploymentId": name,
+        "pipelineVersion": version,
+    }
+
+
+def _parse_output(raw_output: str) -> Dict[str, Any]:
+    if not raw_output:
+        return {}
+    try:
+        parsed = json.loads(raw_output)
+        return parsed if isinstance(parsed, dict) else {"value": parsed}
+    except json.JSONDecodeError:
+        return {"raw": raw_output}
+
+
+def _sf2_v2_stages(status: str) -> List[Dict[str, Any]]:
+    """SF2 distributed v2 pipeline stages for deployment polling UI."""
+    labels = [
+        ("sf2-stage-planning", "Planning & Compliance"),
+        ("sf2-qa-spec", "QA: Spec Gate"),
+        ("sf2-stage-ir", "IR & Identity"),
+        ("sf2-stage-backend", "Backend Provision"),
+        ("sf2-qa-backend", "QA: Backend Gate"),
+        ("sf2-stage-frontend", "Frontend Generation"),
+        ("sf2-qa-frontend", "QA: Frontend Gate"),
+        ("sf2-stage-infra", "Infrastructure"),
+        ("sf2-stage-deploy-web", "Deploy Web (Next.js)"),
+        ("sf2-stage-deploy-mobile", "Build Mobile (Expo)"),
+        ("sf2-qa-production", "QA: Production Gate"),
+        ("sf2-stage-finalize", "Finalize & Manifest"),
+    ]
+    return _build_stage_progress(labels, status)
+
+
+def _sf2_stages(status: str) -> List[Dict[str, Any]]:
+    """SF2 Hybrid Production pipeline stages for deployment polling UI."""
+    labels = [
+        ("load_config", "Load Project Config"),
+        ("segregate", "Plan & Feature Segregation"),
+        ("compliance", "Compliance Zone Routing"),
+        ("ir", "Finalize Production IR"),
+        ("identity", "Generate Unique App Identity"),
+        ("ui", "UI Compiler"),
+        ("backend", "Backend Build"),
+        ("scale", "Apply Scale Profile"),
+        ("infra", "Provision Infrastructure"),
+        ("web", "Deploy Web"),
+        ("mobile", "Build Mobile"),
+        ("store_gate", "Store Readiness Gate"),
+        ("live", "Deploy Production"),
+    ]
+    return _build_stage_progress(labels, status)
+
+
+def _build_stage_progress(labels: List[tuple], status: str) -> List[Dict[str, Any]]:
+    stages: List[Dict[str, Any]] = []
+    total = len(labels)
+    for idx, (stage_id, label) in enumerate(labels):
+        if status == "SUCCEEDED":
+            stage_status = "completed"
+            percent = 100
+        elif status == "FAILED":
+            stage_status = "failed" if idx == total - 1 else "completed"
+            percent = 100 if stage_status == "completed" else 0
+        elif status == "RUNNING":
+            progress_idx = min(int(total * 0.45), total - 2)
+            if idx < progress_idx:
+                stage_status = "completed"
+            elif idx == progress_idx:
+                stage_status = "in_progress"
+            else:
+                stage_status = "pending"
+            percent = 100 if stage_status == "completed" else (50 if stage_status == "in_progress" else 0)
+        else:
+            stage_status = "pending"
+            percent = 0
+        stages.append({"id": stage_id, "label": label, "status": stage_status, "percent": percent})
+    return stages
+
+
+def _stages_from_dynamodb(deployment_id: str, fallback_status: str) -> Optional[List[Dict[str, Any]]]:
+    record = get_deployment(deployment_id)
+    if not record:
+        return None
+    stages = record.get("stages")
+    if isinstance(stages, list) and stages:
+        normalized = []
+        for entry in stages:
+            stage_name = entry.get("stage", "")
+            normalized.append({
+                "id": stage_name,
+                "label": stage_name.replace("sf2-", "").replace("-", " ").title(),
+                "status": entry.get("status", "completed"),
+                "percent": 100 if entry.get("status") == "completed" else 0,
+            })
+        return normalized
+    return None
+
+
+def _default_stages(status: str) -> List[Dict[str, Any]]:
+    labels = [
+        ("workspace", "Workspace Created"),
+        ("subscription", "Subscription Verified"),
+        ("tenant", "Tenant Created"),
+        ("step_functions", "AWS Step Functions Started"),
+        ("amplify", "Amplify Ready"),
+        ("lambda", "Lambda Ready"),
+        ("dynamo", "DynamoDB Ready"),
+        ("cloudfront", "CloudFront Ready"),
+    ]
+    stages: List[Dict[str, Any]] = []
+    for stage_id, label in labels:
+        if status == "SUCCEEDED":
+            stage_status = "completed"
+            percent = 100
+        elif status == "FAILED":
+            stage_status = "failed" if stage_id == "cloudfront" else "completed"
+            percent = 100 if stage_status == "completed" else 0
+        elif status == "RUNNING":
+            stage_status = "in_progress" if stage_id == "step_functions" else (
+                "completed" if labels.index((stage_id, label)) < 3 else "pending"
+            )
+            percent = 45 if stage_status == "in_progress" else (100 if stage_status == "completed" else 0)
+        else:
+            stage_status = "pending"
+            percent = 0
+        stages.append({"id": stage_id, "label": label, "status": stage_status, "percent": percent})
+    return stages
+
+
+def _isoformat(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)
+
+
+def _prefer_working_url(output: Dict[str, Any], artifacts: Optional[Dict[str, Any]] = None) -> str:
+    """Pick a browser-reachable URL; skip fictional zappora.app subdomains when CloudFront exists."""
+    artifacts = artifacts or {}
+    candidates = [
+        output.get("liveUrl"),
+        output.get("websiteUrl"),
+        output.get("previewUrl"),
+        artifacts.get("liveUrl"),
+        artifacts.get("websiteUrl"),
+        artifacts.get("previewUrl"),
+        output.get("url"),
+    ]
+    cloudfront_url = ""
+    fallback = ""
+    for value in candidates:
+        if not isinstance(value, str) or not value.strip().startswith("http"):
+            continue
+        url = value.strip()
+        if "cloudfront.net" in url:
+            cloudfront_url = cloudfront_url or url
+            continue
+        if ".zappora.app" in url:
+            continue
+        fallback = fallback or url
+    return cloudfront_url or fallback or _live_domain_from_output(output, "")
+
+
+def _live_domain_from_output(output: Dict[str, Any], website_url: str = "") -> str:
+    """Return a displayable live domain string; never a nested domain object."""
+    for key in ("liveDomain", "liveUrl", "url", "websiteUrl"):
+        value = output.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, dict):
+            nested = value.get("liveDomain") or value.get("customDomain") or value.get("purchasedDomain")
+            if isinstance(nested, str) and nested.strip():
+                return nested.strip()
+    domain = output.get("domain")
+    if isinstance(domain, str) and domain.strip():
+        return domain.strip()
+    if isinstance(domain, dict):
+        nested = domain.get("liveDomain") or domain.get("customDomain") or domain.get("purchasedDomain")
+        if isinstance(nested, str) and nested.strip():
+            return nested.strip()
+    return website_url or ""
+
+
+def describe_deployment(execution_arn: str) -> Dict[str, Any]:
+    try:
+        response = _client().describe_execution(executionArn=execution_arn)
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code in ("ExecutionDoesNotExist", "ResourceNotFoundException"):
+            deployment_id = execution_arn.rsplit(":", 1)[-1]
+            return {
+                "deploymentId": deployment_id,
+                "id": deployment_id,
+                "executionArn": execution_arn,
+                "status": "queued",
+                "percent": 2,
+                "estimatedSecondsRemaining": 180,
+                "stages": _default_stages("RUNNING"),
+                "domain": {"liveDomain": "", "apiUrl": ""},
+                "artifacts": {"websiteUrl": "", "dashboardUrl": "/dashboard/dashboard.html", "amplifyAppId": ""},
+                "startedAt": None,
+                "completedAt": None,
+            }
+        raise RuntimeError(exc.response["Error"]["Message"]) from exc
+
+    status = response.get("status", "UNKNOWN")
+    output = _parse_output(response.get("output") or "")
+    execution_input = _parse_output(response.get("input") or "")
+    deployment_id = execution_arn.rsplit(":", 1)[-1]
+
+    if status in ("FAILED", "TIMED_OUT", "ABORTED") and not output.get("success"):
+        failure_error = response.get("cause") or response.get("error") or output.get("error") or "Production deployment failed."
+        output = {
+            **output,
+            "success": False,
+            "status": "failed",
+            "error": failure_error,
+        }
+
+    pipeline_version = output.get("pipelineVersion") or execution_input.get("pipelineVersion") or "v2"
+    db_stages = _stages_from_dynamodb(deployment_id, status)
+    if db_stages:
+        stage_list = db_stages
+    elif pipeline_version == "v2" or output.get("pipelineVersion") == "v2":
+        stage_list = _sf2_v2_stages(status)
+    elif output.get("stages") or output.get("ir"):
+        stage_list = _sf2_stages(status)
+    else:
+        stage_list = _default_stages(status)
+
+    mapped_status = {
+        "RUNNING": "deploying",
+        "SUCCEEDED": "ready",
+        "FAILED": "failed",
+        "TIMED_OUT": "failed",
+        "ABORTED": "failed",
+    }.get(status, "queued")
+
+    percent = 100 if mapped_status == "ready" else (65 if mapped_status == "deploying" else 0)
+    raw_artifacts = output.get("artifacts") if isinstance(output.get("artifacts"), dict) else {}
+    live_url = output.get("liveUrl") or output.get("websiteUrl") or output.get("url") or ""
+    app_name = ""
+    project_id = ""
+    if isinstance(output.get("ir"), dict):
+        app_name = output["ir"].get("appName", "")
+        project_id = output["ir"].get("projectId", "")
+    if not project_id:
+        project_id = (
+            execution_input.get("project_id")
+            or execution_input.get("projectId")
+            or ((execution_input.get("workspace") or {}).get("primaryApp") or {}).get("appId")
+            or ""
+        )
+    if not app_name:
+        app_name = execution_input.get("appName") or (execution_input.get("preview") or {}).get("appName") or ""
+    resolved_artifacts = merge_deployment_artifacts(raw_artifacts, project_id=project_id, app_name=app_name or "app")
+    preview_from_input = (
+        (execution_input.get("preview") or {}).get("previewUrl")
+        or ((execution_input.get("workspace") or {}).get("primaryApp") or {}).get("previewUrl")
+        or ""
+    )
+    website_url = _prefer_working_url(
+        {**output, "previewUrl": output.get("previewUrl") or preview_from_input},
+        resolved_artifacts,
+    )
+    api_url = output.get("apiUrl") or output.get("tenant", {}).get("apiUrl") or ""
+    if api_url and "execute-api" in api_url:
+        pass
+    elif not website_url and preview_from_input:
+        website_url = preview_from_input
+    artifacts = {
+        "websiteUrl": website_url,
+        "liveUrl": website_url,
+        "apiUrl": api_url,
+        "dashboardUrl": output.get("dashboardUrl") or "/dashboard/dashboard.html",
+        "amplifyAppId": output.get("amplifyAppId") or "",
+        "androidApkUrl": resolved_artifacts.get("androidApkUrl", ""),
+        "androidAabUrl": resolved_artifacts.get("androidAabUrl", ""),
+        "expoSourceZipUrl": resolved_artifacts.get("expoSourceZipUrl", ""),
+        "androidBuildStatus": resolved_artifacts.get("androidBuildStatus", output.get("androidBuildStatus", "")),
+        "iosBuildUrl": resolved_artifacts.get("iosBuildUrl", ""),
+        "bundleIds": output.get("bundleIds") or {},
+        "previewUrl": output.get("previewUrl") or preview_from_input,
+    }
+    domain = {
+        "liveDomain": website_url,
+        "apiUrl": output.get("apiUrl") or "",
+    }
+
+    return {
+        "deploymentId": deployment_id,
+        "id": deployment_id,
+        "executionArn": execution_arn,
+        "status": mapped_status,
+        "percent": percent,
+        "estimatedSecondsRemaining": 0 if mapped_status == "ready" else 120,
+        "stages": stage_list,
+        "pipelineVersion": pipeline_version,
+        "domain": domain,
+        "artifacts": artifacts,
+        "projectId": project_id,
+        "appName": app_name,
+        "startedAt": _isoformat(response.get("startDate")),
+        "completedAt": _isoformat(response.get("stopDate")),
+    }
+
+
+def resolve_execution_arn(deployment_id: str) -> str:
+    if deployment_id.startswith("arn:aws:states:"):
+        return deployment_id
+
+    from services.aws_resources import region as aws_region, state_machine_account_id, state_machine_name
+
+    acct = state_machine_account_id("production")
+    region = aws_region()
+    machine = state_machine_name("production")
+    return f"arn:aws:states:{region}:{acct}:execution:{machine}:{deployment_id}"

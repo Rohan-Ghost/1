@@ -1,0 +1,8 @@
+{
+  "tier": "professional",
+  "typography": { "fontFamily": "DM Sans, Inter, sans-serif", "headingScale": 1.25, "bodySize": "16px" },
+  "colors": { "primary": "#5b21b6", "secondary": "#7c3aed", "background": "#ffffff", "surface": "#f1f5f9", "text": "#0f172a", "accent": "#059669" },
+  "spacing": { "unit": 4, "sectionGap": 40 },
+  "radius": { "card": 12, "button": 8 },
+  "components": { "header": "sticky", "navigation": "sidebar-mobile-drawer", "cards": "elevated", "animations": "subtle" }
+}

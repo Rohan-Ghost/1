@@ -1,0 +1,14 @@
+{
+  "deploymentId": "rca-test-planning",
+  "init": true,
+  "pipelineVersion": "v2",
+  "paymentVerified": true,
+  "source": "api_deploy",
+  "project": {
+    "project_id": "app_rca_test",
+    "planId": "growth",
+    "appName": "RCA Test",
+    "features": ["booking", "payments"],
+    "platforms": ["web"]
+  }
+}

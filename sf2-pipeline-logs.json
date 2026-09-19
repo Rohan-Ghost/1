@@ -1,0 +1,41 @@
+﻿{
+    "events": [
+        {
+            "logStreamName": "2026/09/15/[$LATEST]d0645087e8ea49efa4c43f7e46cf9d16",
+            "timestamp": 1789468001552,
+            "message": "INIT_START Runtime Version: python:3.12.mainlinev2.v34\tRuntime Version ARN: arn:aws:lambda:us-east-1::runtime:ad4efce6fbf941f38cb9a561b741d82d70def111a72f1997379a68a175d1a780\n",
+            "ingestionTime": 1789468006773,
+            "eventId": "39906469943534953682120499898345465431135280179689160704"
+        },
+        {
+            "logStreamName": "2026/09/15/[$LATEST]d0645087e8ea49efa4c43f7e46cf9d16",
+            "timestamp": 1789468002301,
+            "message": "START RequestId: fd59b4a0-12c4-471b-bde0-154981d76975 Version: $LATEST\n",
+            "ingestionTime": 1789468006773,
+            "eventId": "39906469960238211835819936631355718417348902947668492289"
+        },
+        {
+            "logStreamName": "2026/09/15/[$LATEST]d0645087e8ea49efa4c43f7e46cf9d16",
+            "timestamp": 1789468002305,
+            "message": "[ERROR]\t2026-09-15T10:26:42.304Z\tfd59b4a0-12c4-471b-bde0-154981d76975\tSF2_PIPELINE_FAILED\nTraceback (most recent call last):\n  File \"/var/task/sf2/handler.py\", line 45, in handler\n    result = run_pipeline(payload)\n             ^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/orchestrator.py\", line 240, in run_pipeline\n    plan_architecture = build_architecture_context(\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 94, in build_architecture_context\n    arch = get_plan_architecture(plan_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 45, in get_plan_architecture\n    catalog = load_plan_architecture_catalog()\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/task/sf2/plan_architecture.py\", line 30, in load_plan_architecture_catalog\n    with path.open(encoding=\"utf-8-sig\") as handle:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/var/lang/lib/python3.12/pathlib.py\", line 1013, in open\n    return io.open(self, mode, buffering, encoding, errors, newline)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/var/config/plan-architecture.json'",
+            "ingestionTime": 1789468006773,
+            "eventId": "39906469960327414816614059123921861290439496393692413954"
+        },
+        {
+            "logStreamName": "2026/09/15/[$LATEST]d0645087e8ea49efa4c43f7e46cf9d16",
+            "timestamp": 1789468002307,
+            "message": "END RequestId: fd59b4a0-12c4-471b-bde0-154981d76975\n",
+            "ingestionTime": 1789468006773,
+            "eventId": "39906469960372016307011120370204932726984793116704374787"
+        },
+        {
+            "logStreamName": "2026/09/15/[$LATEST]d0645087e8ea49efa4c43f7e46cf9d16",
+            "timestamp": 1789468002307,
+            "message": "REPORT RequestId: fd59b4a0-12c4-471b-bde0-154981d76975\tDuration: 5.57 ms\tBilled Duration: 752 ms\tMemory Size: 2048 MB\tMax Memory Used: 71 MB\tInit Duration: 745.95 ms\t\n",
+            "ingestionTime": 1789468006773,
+            "eventId": "39906469960372016307011120370204932726984793116704374788"
+        }
+    ],
+    "searchedLogStreams": [],
+    "nextToken": "Bxkq6kVGFtq2y_MoigeqscPOdhXVbhiVtLoAmXb5jCqSrVXuMuAlV7xMeNDBzCtbRhG9opIG8BrSUHeQA3OUPxktIx2xDSSz4By20_ZLLR68fVT8BZOnGimzeD4WPpWn-fEWicAEp54P1DwvB-XM46T3rggCSANgzVX60gq7SWju5L6cmtvPI9PsllpN82npVSKdKwuZ5O5fIf6b18KBYxOHBB68Dw2K8VPZQPnb5Nkkw4F8SJcV1SFkqP60MHSKr1K_tSq7SmYhyTRwc2TXNyqU4WdUO7E1KQLvZGoc_4I9yrCoPBbeU35uvyzMkvFCgU0jmvlLdfLvkbFoKeB_6xvFGHTgtEVzx8yYKCV0MXc"
+}
