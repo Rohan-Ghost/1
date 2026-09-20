@@ -29,7 +29,11 @@
               { "Effect": "Allow", "Action": ["bedrock:InvokeModel", "bedrock:Converse", "bedrock:InvokeAgent"], "Resource": "*" },
               { "Effect": "Allow", "Action": ["cognito-idp:AdminCreateUser", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes", "cognito-idp:AdminConfirmSignUp", "cognito-idp:AdminDeleteUser", "cognito-idp:ListUsers", "cognito-idp:SignUp", "cognito-idp:InitiateAuth", "cognito-idp:GetUser"], "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/us-east-1_QV5rdAsN8" },
               { "Effect": "Allow", "Action": ["amplify:ListApps", "amplify:GetApp", "amplify:CreateApp", "amplify:UpdateApp", "amplify:CreateBranch", "amplify:CreateDeployment", "amplify:StartDeployment", "amplify:GetBranch", "amplify:GetJob"], "Resource": "arn:aws:amplify:us-east-1:386441242657:apps/*" },
-              { "Effect": "Allow", "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"], "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build" },
+              { "Effect": "Allow", "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"], "Resource": [
+                "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build",
+                "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-android-release"
+              ] },
+              { "Effect": "Allow", "Action": ["cognito-idp:UpdateUserPoolClient", "cognito-idp:DescribeUserPoolClient"], "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/us-east-1_QV5rdAsN8" },
               { "Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*" }
             ]
           }

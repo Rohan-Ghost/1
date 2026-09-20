@@ -9,7 +9,7 @@ import secrets
 from typing import Any, Dict, List, Optional
 
 from sf2.plan_architecture import build_architecture_context, get_plan_architecture, plan_features
-from services.plan_entitlements import resolve_entitlements
+from services.plan_entitlements import merge_project_features, resolve_entitlements
 from tenant_runtime.cognito_provisioner import (
     ensure_cognito_users_for_app,
     provision_cognito_users,
@@ -81,7 +81,7 @@ def provision_tenant_runtime(
         existing = None
     plan_id = ir.get("planId", "launch")
     plan_arch = plan_architecture or get_plan_architecture(plan_id)
-    ui_features = project.get("features") or ir.get("features") or features or []
+    ui_features = merge_project_features(project, ir.get("features") or features or [])
     entitlements = resolve_entitlements(plan_id, ui_features)
     entitled_features = entitlements["enabledFeatures"]
     modules = _modules_for_features(entitled_features, compliance_zone)
@@ -128,7 +128,7 @@ def provision_tenant_runtime(
         "vertical": vertical,
         "plan_id": plan_id,
         "features": entitled_features,
-        "api_modules": entitlements.get("apiModules") or plan_arch.get("apiModules", []),
+        "api_modules": list(entitlements.get("apiModules") or plan_arch.get("apiModules", [])),
         "compliance_zone": compliance_zone,
         "scale_profile": scale_profile,
         "identity": identity,

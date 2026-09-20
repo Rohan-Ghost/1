@@ -57,11 +57,11 @@ def _get_json(url: str, headers: Dict[str, str] | None = None) -> Tuple[int, Dic
 
 
 def _tenant_features(ir: Dict[str, Any], tenant_config: Dict[str, Any] | None = None) -> List[str]:
-    features = (
-        ir.get("features")
-        or (tenant_config or {}).get("features")
-        or []
-    )
+    """Prefer provisioned tenant features — avoids QA testing unpaid add-ons."""
+    if tenant_config and tenant_config.get("features"):
+        features = tenant_config.get("features") or []
+    else:
+        features = ir.get("features") or []
     return [str(f).lower() for f in features]
 
 

@@ -166,6 +166,12 @@ def _admin_credentials(
         password = role_passwords.get(role, password)
         break
     if tenant_config:
+        access = tenant_config.get("provisionedAccess") or {}
+        admin = access.get("admin") or {}
+        if admin.get("email"):
+            email = admin.get("email", email).strip().lower()
+            password = admin.get("password") or password
+            role = admin.get("role") or role
         for user in tenant_config.get("seedUsers") or []:
             if (user.get("role") or "") == "admin":
                 email = (user.get("email") or email).strip().lower()
@@ -254,10 +260,17 @@ def validate_tenant_auth(
 
 
 def validate_mobile_artifacts(artifacts: Dict[str, Any]) -> Tuple[List[str], List[str]]:
+    from services.artifact_service import flatten_mobile_artifacts
+
     issues: List[str] = []
     warnings: List[str] = []
-    apk_url = artifacts.get("androidApkUrl") or ""
-    expo_url = artifacts.get("expoSourceZipUrl") or ""
+    flat = flatten_mobile_artifacts(artifacts)
+    apk_url = flat.get("androidApkUrl") or ""
+    expo_url = (
+        flat.get("androidExpoSourceZipUrl")
+        or flat.get("expoSourceZipUrl")
+        or ""
+    )
 
     if not apk_url and not expo_url:
         warnings.append("No mobile artifacts produced")
@@ -363,21 +376,31 @@ def run_quality_gate(
         warnings.extend(vert_issues)
     warnings.extend(vert_warnings)
 
+    from services.artifact_service import flatten_mobile_artifacts
+
+    mobile_flat = flatten_mobile_artifacts(artifacts)
     mobile_issues, mobile_warnings = validate_mobile_artifacts(artifacts)
     if _strict_mode():
         issues.extend(mobile_issues)
         platforms = [str(p).lower() for p in (ir.get("platforms") or [])]
         if "android" in platforms:
-            if not artifacts.get("expoSourceZipUrl") and not artifacts.get("androidApkUrl"):
+            has_expo = bool(
+                mobile_flat.get("androidExpoSourceZipUrl") or mobile_flat.get("expoSourceZipUrl")
+            )
+            if not has_expo and not mobile_flat.get("androidApkUrl"):
                 issues.append("Android platform selected but no mobile artifacts (expo source or APK)")
-            elif not artifacts.get("androidApkUrl") and artifacts.get("androidBuildStatus") != "SUCCEEDED":
-                warnings.append("Installable APK not ready — Expo source available for download")
+            elif not mobile_flat.get("androidApkUrl") and mobile_flat.get("androidBuildStatus") != "SUCCEEDED":
+                if has_expo:
+                    warnings.append("Installable APK not ready — Expo source available for download")
     else:
         warnings.extend(mobile_issues)
     warnings.extend(mobile_warnings)
 
     platforms = ir.get("platforms") or []
-    if "android" in platforms and not artifacts.get("androidApkUrl") and not artifacts.get("expoSourceZipUrl"):
+    has_android_source = bool(
+        mobile_flat.get("androidExpoSourceZipUrl") or mobile_flat.get("expoSourceZipUrl")
+    )
+    if "android" in platforms and not mobile_flat.get("androidApkUrl") and not has_android_source:
         msg = "Android platform selected but no mobile artifacts"
         if _strict_mode():
             issues.append(msg)

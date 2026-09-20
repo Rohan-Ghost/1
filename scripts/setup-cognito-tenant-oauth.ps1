@@ -46,16 +46,28 @@ $current = aws cognito-idp describe-user-pool-client `
 $mergedCallbacks = @($current.UserPoolClient.CallbackURLs + $Callbacks | Select-Object -Unique)
 $mergedLogouts = @($current.UserPoolClient.LogoutURLs + $Logouts | Select-Object -Unique)
 
+$authFlows = @(
+    "ALLOW_USER_PASSWORD_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH",
+    "ALLOW_USER_SRP_AUTH"
+)
+if ($current.UserPoolClient.ExplicitAuthFlows) {
+    $authFlows = @($current.UserPoolClient.ExplicitAuthFlows + $authFlows | Select-Object -Unique)
+}
+
 aws cognito-idp update-user-pool-client `
     --user-pool-id $UserPoolId `
     --client-id $ClientId `
+    --client-name $current.UserPoolClient.ClientName `
     --callback-urls $mergedCallbacks `
     --logout-urls $mergedLogouts `
     --supported-identity-providers COGNITO Google `
     --allowed-o-auth-flows code `
     --allowed-o-auth-scopes "openid" "email" "profile" `
     --allowed-o-auth-flows-user-pool-client `
+    --explicit-auth-flows $authFlows `
     --profile $Profile --region $Region | Out-Null
+Write-Host "Enabled USER_PASSWORD_AUTH for tenant admin sign-in." -ForegroundColor Green
 
 Write-Host "Ensuring plan-tier Cognito groups..." -ForegroundColor Yellow
 foreach ($g in @("zappora-plan-launch", "zappora-plan-growth", "zappora-plan-scale")) {

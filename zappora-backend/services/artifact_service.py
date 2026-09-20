@@ -340,6 +340,18 @@ _IOS_ARTIFACT_KEYS = frozenset(
 )
 
 
+def flatten_mobile_artifacts(artifacts: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge segregated android/ios buckets into a flat dict for QA gates and legacy consumers."""
+    flat = dict(artifacts or {})
+    for bucket_key in ("androidArtifacts", "iosArtifacts"):
+        bucket = flat.get(bucket_key) or {}
+        if isinstance(bucket, dict):
+            for key, value in bucket.items():
+                if value and not flat.get(key):
+                    flat[key] = value
+    return flat
+
+
 def segregate_mobile_artifacts(artifacts: Dict[str, Any]) -> Dict[str, Any]:
     """Split flat mobile artifact dict into platform-specific buckets — no iOS/Android mixing."""
     flat = dict(artifacts or {})
