@@ -152,23 +152,115 @@ def _build_stage_progress(labels: List[tuple], status: str) -> List[Dict[str, An
     return stages
 
 
+_TERMINAL_DEPLOYMENT_STATUSES = frozenset({"ready", "live", "completed", "succeeded"})
+
+
+def is_deployment_complete(status: str) -> bool:
+    return (status or "").lower() in _TERMINAL_DEPLOYMENT_STATUSES
+
+
+def normalize_deployment_status(status: str) -> str:
+    """Map pipeline/DynamoDB statuses to the UI completion token."""
+    lowered = (status or "").lower()
+    if lowered in _TERMINAL_DEPLOYMENT_STATUSES:
+        return "ready"
+    if lowered in ("deploying", "running", "queued"):
+        return lowered
+    if lowered == "failed":
+        return "failed"
+    return lowered or "queued"
+
+
+def _infer_status_from_record(record: Optional[Dict[str, Any]]) -> Optional[str]:
+    if not record:
+        return None
+    stored = (record.get("status") or "").lower()
+    if is_deployment_complete(stored):
+        return "ready"
+    percent = int(record.get("percent") or 0)
+    stages = record.get("stages") or []
+    finalize_done = any(
+        (entry.get("stage") or "") == "sf2-stage-finalize" and (entry.get("status") or "") == "completed"
+        for entry in stages
+    )
+    if finalize_done and percent >= 100:
+        return "ready"
+    return None
+
+
 def _stages_from_dynamodb(deployment_id: str, fallback_status: str) -> Optional[List[Dict[str, Any]]]:
     record = get_deployment(deployment_id)
     if not record:
         return None
     stages = record.get("stages")
     if isinstance(stages, list) and stages:
+        sf_done = fallback_status == "SUCCEEDED" or _infer_status_from_record(record) == "ready"
         normalized = []
-        for entry in stages:
+        for index, entry in enumerate(stages):
             stage_name = entry.get("stage", "")
+            entry_status = entry.get("status", "completed")
+            if sf_done:
+                stage_status = "completed"
+                percent = 100
+            elif entry_status == "failed":
+                stage_status = "failed"
+                percent = 0
+            elif entry_status == "completed":
+                stage_status = "completed"
+                percent = 100
+            else:
+                stage_status = "pending"
+                percent = 0
             normalized.append({
                 "id": stage_name,
                 "label": stage_name.replace("sf2-", "").replace("-", " ").title(),
-                "status": entry.get("status", "completed"),
-                "percent": 100 if entry.get("status") == "completed" else 0,
+                "status": stage_status,
+                "percent": percent,
             })
+        if sf_done and normalized:
+            normalized[-1]["status"] = "completed"
+            normalized[-1]["percent"] = 100
         return normalized
     return None
+
+
+def resolve_effective_execution_arn(deployment_id: str, stored_arn: str = "") -> str:
+    """
+    Return the Step Functions execution ARN that actually exists for a deployment.
+
+    Repairs legacy records that point at the v1 state machine while v2 ran the job.
+    """
+    client = _client()
+    candidates: List[str] = []
+    for value in (stored_arn, resolve_execution_arn(deployment_id)):
+        if value and value not in candidates:
+            candidates.append(value)
+    for kind in ("production_v2", "production_v1"):
+        candidate = f"{state_machine_arn(kind).replace(':stateMachine:', ':execution:')}:{deployment_id}"
+        if candidate not in candidates:
+            candidates.append(candidate)
+
+    best_running = ""
+    best_succeeded = ""
+    for arn in candidates:
+        try:
+            response = client.describe_execution(executionArn=arn)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
+            if code in ("ExecutionDoesNotExist", "ResourceNotFoundException"):
+                continue
+            raise RuntimeError(exc.response["Error"]["Message"]) from exc
+        status = response.get("status", "")
+        if status == "SUCCEEDED" and not best_succeeded:
+            best_succeeded = arn
+        elif status == "RUNNING" and not best_running:
+            best_running = arn
+
+    if best_succeeded:
+        return best_succeeded
+    if best_running:
+        return best_running
+    return candidates[0] if candidates else resolve_execution_arn(deployment_id)
 
 
 def _default_stages(status: str) -> List[Dict[str, Any]]:
@@ -211,30 +303,38 @@ def _isoformat(value: Any) -> Optional[str]:
 
 
 def _prefer_working_url(output: Dict[str, Any], artifacts: Optional[Dict[str, Any]] = None) -> str:
-    """Pick a browser-reachable URL; skip fictional zappora.app subdomains when CloudFront exists."""
+    """Pick the production live URL — Amplify tenant app beats SF1 preview CloudFront."""
     artifacts = artifacts or {}
     candidates = [
         output.get("liveUrl"),
         output.get("websiteUrl"),
-        output.get("previewUrl"),
         artifacts.get("liveUrl"),
         artifacts.get("websiteUrl"),
-        artifacts.get("previewUrl"),
         output.get("url"),
+        output.get("previewUrl"),
+        artifacts.get("previewUrl"),
     ]
-    cloudfront_url = ""
+    amplify_url = ""
+    production_cloudfront = ""
+    preview_cloudfront = ""
     fallback = ""
     for value in candidates:
         if not isinstance(value, str) or not value.strip().startswith("http"):
             continue
         url = value.strip()
+        if "amplifyapp.com" in url:
+            amplify_url = amplify_url or url
+            continue
         if "cloudfront.net" in url:
-            cloudfront_url = cloudfront_url or url
+            if "/previews/" in url:
+                preview_cloudfront = preview_cloudfront or url
+            else:
+                production_cloudfront = production_cloudfront or url
             continue
         if ".zappora.app" in url:
             continue
         fallback = fallback or url
-    return cloudfront_url or fallback or _live_domain_from_output(output, "")
+    return amplify_url or production_cloudfront or fallback or preview_cloudfront or _live_domain_from_output(output, "")
 
 
 def _live_domain_from_output(output: Dict[str, Any], website_url: str = "") -> str:
@@ -257,7 +357,9 @@ def _live_domain_from_output(output: Dict[str, Any], website_url: str = "") -> s
     return website_url or ""
 
 
-def describe_deployment(execution_arn: str) -> Dict[str, Any]:
+def describe_deployment(execution_arn: str, *, deployment_id: str = "", stored_record: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    deployment_id = deployment_id or execution_arn.rsplit(":", 1)[-1]
+    stored_record = stored_record if stored_record is not None else get_deployment(deployment_id)
     try:
         response = _client().describe_execution(executionArn=execution_arn)
     except ClientError as exc:
@@ -311,8 +413,15 @@ def describe_deployment(execution_arn: str) -> Dict[str, Any]:
         "TIMED_OUT": "failed",
         "ABORTED": "failed",
     }.get(status, "queued")
+    if mapped_status == "queued":
+        inferred = _infer_status_from_record(stored_record)
+        if inferred:
+            mapped_status = inferred
+            status = "SUCCEEDED"
 
     percent = 100 if mapped_status == "ready" else (65 if mapped_status == "deploying" else 0)
+    if mapped_status == "ready" and int((stored_record or {}).get("percent") or 0) >= 100:
+        percent = 100
     raw_artifacts = output.get("artifacts") if isinstance(output.get("artifacts"), dict) else {}
     live_url = output.get("liveUrl") or output.get("websiteUrl") or output.get("url") or ""
     app_name = ""

@@ -13,7 +13,12 @@ from router import parse_body, register, response
 from services.deployments_service import get_deployment, save_deployment, update_deployment
 from services.onboarding_service import save_onboarding
 from services.artifact_service import presign_s3_uri, resolve_public_artifacts, merge_deployment_artifacts
-from services.step_functions_service import describe_deployment, resolve_execution_arn
+from services.step_functions_service import (
+    describe_deployment,
+    is_deployment_complete,
+    normalize_deployment_status,
+    resolve_effective_execution_arn,
+)
 
 
 def _start_production_pipeline(payload: Dict[str, Any], payment: Dict[str, Any]) -> Dict[str, Any]:
@@ -148,8 +153,11 @@ def _handle_deploy(event: Dict[str, Any], context) -> Dict[str, Any]:
 def _handle_deploy_status(event: Dict[str, Any], context) -> Dict[str, Any]:
     route_param = event.get("_route_param")
     stored = get_deployment(route_param)
-    execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(route_param)
-    deployment = describe_deployment(execution_arn)
+    stored_arn = (stored or {}).get("executionArn") or ""
+    execution_arn = resolve_effective_execution_arn(route_param, stored_arn)
+    deployment = describe_deployment(execution_arn, deployment_id=route_param, stored_record=stored)
+    deployment["status"] = normalize_deployment_status(deployment.get("status", ""))
+    deployment["executionArn"] = execution_arn
     if stored:
         merged_domain = {**(stored.get("domain") or {}), **(deployment.get("domain") or {})}
         live_domain = deployment.get("domain", {}).get("liveDomain")
@@ -167,10 +175,18 @@ def _handle_deploy_status(event: Dict[str, Any], context) -> Dict[str, Any]:
             "artifacts": _resolve_deployment_artifacts(stored, deployment),
         }
         try:
-            update_deployment(route_param, {"artifacts": deployment["artifacts"], "status": deployment.get("status")})
+            persisted_status = deployment.get("status") or stored.get("status") or "deploying"
+            updates: Dict[str, Any] = {
+                "artifacts": deployment["artifacts"],
+                "status": "ready" if is_deployment_complete(persisted_status) else persisted_status,
+                "percent": deployment.get("percent", stored.get("percent", 0)),
+            }
+            if execution_arn and execution_arn != stored_arn:
+                updates["execution_arn"] = execution_arn
+            update_deployment(route_param, updates)
         except Exception:
             pass
-    elif deployment.get("status") == "ready":
+    elif is_deployment_complete(deployment.get("status")):
         deployment["artifacts"] = _resolve_deployment_artifacts(None, deployment)
     return response(200, {"success": True, "deployment": deployment})
 
@@ -182,8 +198,9 @@ def _handle_deploy_artifact(event: Dict[str, Any], context) -> Dict[str, Any]:
         return response(400, {"error": "deploymentId and artifact type are required."})
 
     stored = get_deployment(deployment_id)
-    execution_arn = (stored or {}).get("executionArn") or resolve_execution_arn(deployment_id)
-    deployment = describe_deployment(execution_arn)
+    stored_arn = (stored or {}).get("executionArn") or ""
+    execution_arn = resolve_effective_execution_arn(deployment_id, stored_arn)
+    deployment = describe_deployment(execution_arn, deployment_id=deployment_id, stored_record=stored)
     artifacts = _resolve_deployment_artifacts(stored, deployment)
 
     field_map = {

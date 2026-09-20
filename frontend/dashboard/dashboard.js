@@ -481,7 +481,7 @@ function renderDeployments() {
       <div class="dashboard-card__actions">
         ${(deployment.artifacts?.liveUrl || deployment.artifacts?.websiteUrl) ? `<a class="btn btn--primary" href="${escapeHtml(deployment.artifacts.liveUrl || deployment.artifacts.websiteUrl)}" target="_blank" rel="noopener noreferrer">Open Website</a>` : ''}
         <a class="btn btn--secondary" href="${escapeHtml(getWorkspaceHref())}">Open Workspace</a>
-        ${deployment.status && deployment.status !== 'ready' ? '<button type="button" class="btn btn--ghost" data-action="refresh-deployment">Refresh Status</button>' : ''}
+        ${deployment.status && !globalThis.ZapporaDeployAPI?.isDeploymentComplete?.(deployment.status) ? '<button type="button" class="btn btn--ghost" data-action="refresh-deployment">Refresh Status</button>' : ''}
       </div>
     </article>
   `).join('');
@@ -556,7 +556,7 @@ async function refreshDeploymentStatus() {
   try {
     await refreshDeploymentFromApi(deploymentId);
     await reloadState();
-    if (state.deployment.status === 'ready') stopDeploymentPolling();
+    if (globalThis.ZapporaDeployAPI?.isDeploymentComplete?.(state.deployment.status)) stopDeploymentPolling();
   } catch (error) {
     console.warn('[Dashboard] Could not refresh deployment status:', error);
   }
@@ -571,7 +571,7 @@ function stopDeploymentPolling() {
 
 function startDeploymentPolling() {
   const deploymentId = state?.deployment?.id;
-  if (!deploymentId || state.deployment.status === 'ready') return;
+  if (!deploymentId || globalThis.ZapporaDeployAPI?.isDeploymentComplete?.(state.deployment.status)) return;
   stopDeploymentPolling();
   deploymentPoll = window.setInterval(() => refreshDeploymentStatus(), 5000);
 }

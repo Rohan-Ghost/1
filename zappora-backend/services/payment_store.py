@@ -217,11 +217,14 @@ def _queue_sf2_deploy(
         deploy_payload=deploy_payload,
     )
     if queued.get("queued"):
+        from services.aws_resources import production_state_machine_arn
+
         execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
+        execution_arn = f"{production_state_machine_arn().replace(':stateMachine:', ':execution:')}:{execution_name}"
         return {
             "queued": True,
             "deployment_id": execution_name,
-            "execution_arn": resolve_execution_arn(execution_name),
+            "execution_arn": execution_arn,
             "sqs_message_id": queued.get("message_id"),
             "duplicate": queued.get("duplicate", False),
         }
@@ -236,11 +239,14 @@ def _queue_sf2_deploy(
             "deployment_id": execution["deploymentId"],
             "execution_arn": execution["executionArn"],
         }
+    from services.aws_resources import production_state_machine_arn
+
     execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
+    execution_arn = f"{production_state_machine_arn().replace(':stateMachine:', ':execution:')}:{execution_name}"
     return {
         "queued": True,
         "deployment_id": execution_name,
-        "execution_arn": resolve_execution_arn(execution_name),
+        "execution_arn": execution_arn,
     }
 
 

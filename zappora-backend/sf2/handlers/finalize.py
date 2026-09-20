@@ -23,6 +23,9 @@ def _work(state, deployment_id):
     production = result["production"]
     return {
         **result,
+        "skipProgressCheckpoint": True,
+        "checkpointStatus": "ready",
+        "checkpointPercent": 100,
         "summary": {
             "liveUrl": production.get("liveUrl"),
             "tenantId": production.get("tenantId"),
@@ -40,7 +43,18 @@ def _persist(deployment_id, state, result):
         save_json(deployment_id, "store/google-play-data-safety.json", manifests.get("googlePlayDataSafety") or {})
         save_json(deployment_id, "store/apple-app-privacy.json", manifests.get("appleAppPrivacy") or {})
         keys.extend(["store/google-play-data-safety.json", "store/apple-app-privacy.json"])
-    checkpoint(deployment_id, "sf2-stage-finalize", result["summary"], status="live", percent=100)
+    checkpoint(deployment_id, "sf2-stage-finalize", result["summary"], status="ready", percent=100)
+    project = state.get("project") or {}
+    ir = state.get("ir") or {}
+    user_id = project.get("user_id") or (project.get("workspace") or {}).get("tenantId") or ""
+    project_id = ir.get("projectId") or ""
+    if user_id and project_id:
+        try:
+            from services.dynamodb_service import mark_project_live
+
+            mark_project_live(user_id, project_id, result["production"].get("artifacts") or {})
+        except Exception:
+            pass
     return keys
 
 

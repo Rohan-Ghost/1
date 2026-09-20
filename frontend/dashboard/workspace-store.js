@@ -100,11 +100,18 @@ function buildAppFromPreview(preview = {}) {
   };
 }
 
+function isDeploymentComplete(status) {
+  return globalThis.ZapporaDeployAPI?.isDeploymentComplete
+    ? globalThis.ZapporaDeployAPI.isDeploymentComplete(status)
+    : ['ready', 'live', 'completed', 'succeeded'].includes(String(status || '').toLowerCase());
+}
+
 function normalizeDeployment(item) {
   const source = item && typeof item === 'object' ? item : {};
+  const rawStatus = source.status || 'unknown';
   return {
     id: source.id || source.deploymentId || '',
-    status: source.status || 'unknown',
+    status: isDeploymentComplete(rawStatus) ? 'ready' : rawStatus,
     percent: source.percent || source.percentComplete || 0,
     startedAt: source.startedAt || source.createdAt || '',
     platforms: source.platforms || [],
@@ -224,7 +231,10 @@ export function loadWorkspaceState() {
     features: dashboardState?.features || onboarding.features || [],
     platforms: dashboardState?.platforms || onboarding.platforms || ['web'],
     developerAccounts: dashboardState?.developerAccounts || onboarding.developerAccounts || {},
-    hasCompletedOnboarding: Boolean(dashboardState?.deployment?.status === 'ready' || latestDeployment.status === 'ready'),
+    hasCompletedOnboarding: Boolean(
+      isDeploymentComplete(dashboardState?.deployment?.status)
+      || isDeploymentComplete(latestDeployment.status),
+    ),
     isEmpty: apps.length === 0 && allDeployments.length === 0,
     localPreview,
   };

@@ -163,6 +163,12 @@
     return request('/deploy', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  const COMPLETE_DEPLOYMENT_STATUSES = new Set(['ready', 'live', 'completed', 'succeeded']);
+
+  function isDeploymentComplete(status) {
+    return COMPLETE_DEPLOYMENT_STATUSES.has(String(status || '').toLowerCase());
+  }
+
   function getDeploymentStatus(deploymentId) {
     return request(`/deploy/${deploymentId}`, { method: 'GET' });
   }
@@ -184,6 +190,7 @@
     contactSales,
     createDeployment,
     getDeploymentStatus,
+    isDeploymentComplete,
     getArtifactDownloadUrl,
     getOnboardingState,
     saveOnboardingState,

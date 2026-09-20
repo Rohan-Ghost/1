@@ -91,7 +91,19 @@ def run_stage_handler(
         state = load_state(deployment_id)
         result = work(state, deployment_id)
         artifact_keys = persist(deployment_id, state, result)
-        checkpoint(deployment_id, stage_name, result.get("summary") or {}, percent=None)
+        if not result.get("skipProgressCheckpoint"):
+            checkpoint_status = result.get("checkpointStatus") or "deploying"
+            checkpoint_percent = result.get("checkpointPercent")
+            if stage_name == "sf2-stage-finalize":
+                checkpoint_status = result.get("checkpointStatus") or "ready"
+                checkpoint_percent = result.get("checkpointPercent", 100)
+            checkpoint(
+                deployment_id,
+                stage_name,
+                result.get("summary") or {},
+                percent=checkpoint_percent,
+                status=checkpoint_status,
+            )
         return stage_response(deployment_id, success=True, summary=result.get("summary"), artifact_keys=artifact_keys)
     except PermissionError as exc:
         deployment_id = resolve_deployment_id(parse_event(event))

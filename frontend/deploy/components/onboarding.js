@@ -1880,7 +1880,7 @@ if (typeof window !== 'undefined' && window.ZapporaDeployAPI?.setAuthTokenProvid
         const result = await global.ZapporaDeployAPI.getDeploymentStatus(deploymentId);
         saveState({ deployment: result.deployment });
         updateDeploymentProgress();
-        if (result.deployment.status === 'ready') {
+        if (global.ZapporaDeployAPI?.isDeploymentComplete?.(result.deployment.status)) {
           stopPolling();
           finalizeDeployment(result.deployment);
         }
