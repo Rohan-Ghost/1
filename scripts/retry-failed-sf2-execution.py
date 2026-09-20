@@ -75,19 +75,19 @@ def main() -> int:
         retry_name = f"{original_name}-{args.suffix}"
     else:
         if args.execution_name:
+            original_name = args.execution_name
             if args.execution_name.startswith("pay-"):
                 razorpay_payment_id = f"pay_{args.execution_name[4:]}"
-            else:
-                original_name = args.execution_name
-                failed_arn = (
-                    f"arn:aws:states:{REGION}:{ACCOUNT}:execution:"
-                    f"sf2-production-deployment-v2:{args.execution_name}"
-                )
-                try:
-                    failed = sfn.describe_execution(executionArn=failed_arn)
-                    payload = json.loads(failed.get("input") or "{}")
-                    retry_name = f"{original_name}-{args.suffix}"
-                except ClientError:
+            failed_arn = (
+                f"arn:aws:states:{REGION}:{ACCOUNT}:execution:"
+                f"sf2-production-deployment-v2:{args.execution_name}"
+            )
+            try:
+                failed = sfn.describe_execution(executionArn=failed_arn)
+                payload = json.loads(failed.get("input") or "{}")
+                retry_name = f"{original_name}-{args.suffix}"
+            except ClientError:
+                if not args.execution_name.startswith("pay-"):
                     raise SystemExit("execution-name must start with pay- or be a valid v2 execution id")
 
         if not payload:

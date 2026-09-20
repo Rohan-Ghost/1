@@ -46,15 +46,7 @@ $current = aws cognito-idp describe-user-pool-client `
 $mergedCallbacks = @($current.UserPoolClient.CallbackURLs + $Callbacks | Select-Object -Unique)
 $mergedLogouts = @($current.UserPoolClient.LogoutURLs + $Logouts | Select-Object -Unique)
 
-$authFlows = @(
-    "ALLOW_USER_PASSWORD_AUTH",
-    "ALLOW_REFRESH_TOKEN_AUTH",
-    "ALLOW_USER_SRP_AUTH"
-)
-if ($current.UserPoolClient.ExplicitAuthFlows) {
-    $authFlows = @($current.UserPoolClient.ExplicitAuthFlows + $authFlows | Select-Object -Unique)
-}
-
+# AWS CLI on Windows requires space-separated auth flow tokens (not a PowerShell array variable).
 aws cognito-idp update-user-pool-client `
     --user-pool-id $UserPoolId `
     --client-id $ClientId `
@@ -65,7 +57,7 @@ aws cognito-idp update-user-pool-client `
     --allowed-o-auth-flows code `
     --allowed-o-auth-scopes "openid" "email" "profile" `
     --allowed-o-auth-flows-user-pool-client `
-    --explicit-auth-flows $authFlows `
+    --explicit-auth-flows ALLOW_USER_PASSWORD_AUTH ALLOW_REFRESH_TOKEN_AUTH ALLOW_USER_SRP_AUTH `
     --profile $Profile --region $Region | Out-Null
 Write-Host "Enabled USER_PASSWORD_AUTH for tenant admin sign-in." -ForegroundColor Green
 

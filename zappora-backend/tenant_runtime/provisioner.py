@@ -115,7 +115,7 @@ def provision_tenant_runtime(
             "features": merged_features,
             "planId": plan_id,
             "vertical": vertical,
-            "apiModules": plan_arch.get("apiModules", []),
+            "apiModules": list(entitlements.get("apiModules") or plan_arch.get("apiModules", [])),
             "provisionedAccess": get_provisioned_access(tenant_id),
         }
     api_key = _generate_api_key(tenant_id, project_id)
@@ -184,7 +184,7 @@ def provision_tenant_runtime(
         "planId": plan_id,
         "vertical": vertical,
         "features": entitled_features,
-        "apiModules": plan_arch.get("apiModules", []),
+        "apiModules": list(entitlements.get("apiModules") or plan_arch.get("apiModules", [])),
         "architecture": tenant_record.get("architecture", {}),
         "apiGatewayName": tenant_record.get("api_gateway_name", ""),
         "provisionedAccess": provisioned_access,

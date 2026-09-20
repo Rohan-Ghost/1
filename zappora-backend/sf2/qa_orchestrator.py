@@ -128,6 +128,9 @@ def _refresh_tenant_entitlements(
 
 def _ensure_cognito_users(*, tenant_id: str, app_name: str, vertical: str) -> Dict[str, Any]:
     try:
+        from services.cognito_oauth_service import ensure_password_auth_flows
+
+        ensure_password_auth_flows()
         seeds = seeds_for_vertical(vertical, app_name)
         users = users_from_seeds(seeds)
         return provision_cognito_users(tenant_id, users)

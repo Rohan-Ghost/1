@@ -252,10 +252,16 @@ def validate_tenant_auth(
                     if bookings_resp.status != 200:
                         issues.append(f"Authenticated bookings check returned HTTP {bookings_resp.status}")
     except Exception as exc:
+        detail = str(exc)
+        if "400" in detail and "USER_PASSWORD_AUTH" not in detail.upper():
+            detail = (
+                f"{detail} — verify Cognito app client ExplicitAuthFlows includes "
+                "ALLOW_USER_PASSWORD_AUTH (register_tenant_oauth_urls must preserve password auth)"
+            )
         if _strict_mode():
-            issues.append(f"Production auth smoke test failed: {exc}")
+            issues.append(f"Production auth smoke test failed: {detail}")
         else:
-            warnings.append(f"Production auth smoke test: {exc}")
+            warnings.append(f"Production auth smoke test: {detail}")
     return issues, warnings
 
 

@@ -33,6 +33,59 @@ PLATFORM_LOGOUT_URLS = [
 ]
 MAX_CALLBACK_URLS = 100
 
+REQUIRED_PASSWORD_AUTH_FLOWS = (
+    "ALLOW_USER_PASSWORD_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH",
+    "ALLOW_USER_SRP_AUTH",
+)
+
+
+def _password_auth_flows(existing: Optional[List[str]] = None) -> List[str]:
+    """Merge required production sign-in flows with any already configured on the client."""
+    merged: List[str] = []
+    for flow in list(existing or []) + list(REQUIRED_PASSWORD_AUTH_FLOWS):
+        if flow and flow not in merged:
+            merged.append(flow)
+    return merged
+
+
+def ensure_password_auth_flows(
+    *,
+    pool_id: str = "",
+    client_id: str = "",
+) -> Dict[str, Any]:
+    """
+    Ensure Cognito app client supports USER_PASSWORD_AUTH for tenant /auth/signin and SF2 QA.
+    Idempotent — safe to call before every OAuth callback registration.
+    """
+    pool = pool_id or COGNITO_POOL_ID
+    client_id = client_id or COGNITO_CLIENT_ID
+    if not pool or not client_id:
+        return {"skipped": True, "reason": "cognito not configured"}
+
+    client = _client()
+    try:
+        current = client.describe_user_pool_client(UserPoolId=pool, ClientId=client_id)["UserPoolClient"]
+    except ClientError as exc:
+        logger.warning("describe_user_pool_client failed: %s", exc)
+        return {"skipped": True, "error": str(exc)}
+
+    flows = _password_auth_flows(current.get("ExplicitAuthFlows"))
+    if set(REQUIRED_PASSWORD_AUTH_FLOWS).issubset(set(flows)) and set(flows) == set(current.get("ExplicitAuthFlows") or []):
+        return {"updated": False, "explicitAuthFlows": flows}
+
+    try:
+        client.update_user_pool_client(
+            UserPoolId=pool,
+            ClientId=client_id,
+            ExplicitAuthFlows=flows,
+        )
+    except ClientError as exc:
+        logger.warning("ensure_password_auth_flows failed: %s", exc)
+        return {"skipped": True, "error": str(exc)}
+
+    return {"updated": True, "explicitAuthFlows": flows}
+
 
 def normalize_cognito_domain(raw: str) -> str:
     """Return Cognito hosted UI prefix (not full URL)."""
@@ -170,6 +223,7 @@ def register_tenant_oauth_urls(
 
     callbacks = _merge_urls(current.get("CallbackURLs") or [], additions)
     logouts = _merge_urls(current.get("LogoutURLs") or [], additions)
+    auth_flows = _password_auth_flows(current.get("ExplicitAuthFlows"))
 
     try:
         client.update_user_pool_client(
@@ -177,6 +231,7 @@ def register_tenant_oauth_urls(
             ClientId=COGNITO_CLIENT_ID,
             CallbackURLs=callbacks,
             LogoutURLs=logouts,
+            ExplicitAuthFlows=auth_flows,
         )
     except ClientError as exc:
         logger.warning("update_user_pool_client failed for tenant %s: %s", tenant_id, exc)

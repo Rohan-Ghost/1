@@ -32,6 +32,13 @@ def provision_cognito_users(
     if not COGNITO_POOL_ID:
         return {"provisioned": 0, "skipped": len(users), "mode": "local"}
 
+    try:
+        from services.cognito_oauth_service import ensure_password_auth_flows
+
+        ensure_password_auth_flows(pool_id=COGNITO_POOL_ID)
+    except Exception as exc:
+        logger.warning("Cognito password auth flow check failed: %s", exc)
+
     passwords = default_passwords or {
         "admin": "Admin@123",
         "trainer": "Trainer@123",
@@ -52,6 +59,17 @@ def provision_cognito_users(
 
         try:
             client.admin_get_user(UserPoolId=COGNITO_POOL_ID, Username=email)
+            try:
+                client.admin_set_user_password(
+                    UserPoolId=COGNITO_POOL_ID,
+                    Username=email,
+                    Password=password,
+                    Permanent=True,
+                )
+            except ClientError as pwd_exc:
+                errors.append(
+                    f"{email}: password sync failed — {pwd_exc.response['Error'].get('Message', 'unknown')}"
+                )
             skipped += 1
             continue
         except ClientError as exc:
