@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from datetime import date
 import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
@@ -180,13 +181,17 @@ def validate_runtime_assets() -> Tuple[List[str], List[str]]:
 
         root = Path(__file__).resolve().parents[2]
         bridge = (root / "frontend" / "runtime" / "production-site-bridge.js").read_text(encoding="utf-8")
+        shell = (root / "frontend" / "runtime" / "production-app-shell.js").read_text(encoding="utf-8")
         css = (root / "frontend" / "runtime" / "production-shell.css").read_text(encoding="utf-8")
-        for needle, label in (
-            ("hideDuplicateAccountControls", "integrated auth badge (no duplicate My account)"),
-            ("zp-shell-open", "hide marketing badge while portal open"),
-            ("app-shell__form-grid", "production-grade profile/settings forms"),
-        ):
-            if needle not in bridge and needle not in css:
+        checks = (
+            ("hideDuplicateAccountControls", "integrated auth badge (no duplicate My account)", bridge),
+            ("zp-shell-open", "hide marketing badge while portal open", bridge + css),
+            ("app-shell__form-grid", "production-grade profile/settings forms", css),
+            ("data-wizard-stylist", "booking wizard stylist step click handling", shell),
+            ("pick-profile-photo", "tap-to-upload profile photo UX", shell),
+        )
+        for needle, label, haystack in checks:
+            if needle not in haystack:
                 issues.append(f"Production runtime missing {label} ({needle})")
     except Exception as exc:
         warnings.append(f"Runtime asset static check skipped: {exc}")
@@ -253,6 +258,28 @@ def validate_customer_portal_journey(
         issues.append("Customer cannot list own bookings")
     elif book_status != 200:
         warnings.append(f"Customer bookings GET returned HTTP {book_status}")
+
+    stylist_status, stylist_body = _json_request(f"{base}/stylists", method="GET")
+    if stylist_status != 200:
+        issues.append(f"Public stylists list failed (HTTP {stylist_status}) — booking wizard step 2 broken")
+    elif not (stylist_body.get("stylists") or []):
+        warnings.append("No stylists seeded — wizard should still offer 'any available' fallback")
+
+    slot_status, _ = _json_request(
+        f"{base}/slots/{date.today().isoformat()}?stylistId=any",
+        method="GET",
+    )
+    if slot_status != 200:
+        issues.append(f"Slot availability API failed (HTTP {slot_status}) — booking wizard cannot pick time")
+
+    patch_status, patch_body = _json_request(
+        f"{base}/profile",
+        method="PATCH",
+        payload={"name": "QA Customer", "phone": "+910000000000"},
+        headers=auth_headers,
+    )
+    if patch_status not in (200, 201):
+        issues.append(f"Customer profile save failed (HTTP {patch_status}): {patch_body.get('error', patch_body)}")
     return issues, warnings
 
 

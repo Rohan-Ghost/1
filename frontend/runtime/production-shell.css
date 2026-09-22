@@ -75,6 +75,7 @@ body.zp-user-authenticated nav a[data-zp-heuristic="login"],
 body.zp-user-authenticated nav button[data-zp-heuristic="login"] { display: none !important; }
 body.zp-user-authenticated [data-zp-hide-when-badge] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
 body.zp-shell-open #zp-auth-user-badge { display: none !important; }
+#zp-theme-toggle { display: none !important; }
 body.zp-shell-open #zp-theme-toggle { display: none !important; }
 
 .app-shell { --preview-accent: var(--zp-accent); min-height: 100%; overflow: visible; }
@@ -105,6 +106,11 @@ body.zp-shell-open #zp-theme-toggle { display: none !important; }
   background: linear-gradient(135deg, var(--zp-accent), #4f46e5); font-weight: 700; font-size: 16px;
 }
 .app-shell__profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.app-shell__profile-avatar--editable {
+  border: 2px dashed color-mix(in srgb, var(--zp-accent) 55%, transparent);
+  cursor: pointer; padding: 0; transition: transform .15s ease, box-shadow .15s ease;
+}
+.app-shell__profile-avatar--editable:hover { transform: scale(1.03); box-shadow: 0 8px 24px rgba(124,58,237,.35); }
 
 .app-shell__plan-badge {
   display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;

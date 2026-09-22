@@ -13,7 +13,7 @@ ROUTE_ROLES: Dict[str, Set[str]] = {
     "crm": {"admin", "owner"},
     "api-keys": {"admin", "owner"},
     "branding": {"admin", "owner"},
-    "media": {"admin", "owner"},
+    "media": {"admin", "owner", "customer", "trainer", "staff"},
     "admin": {"admin", "owner"},
     "email": {"admin", "owner", "trainer", "staff"},
     "whatsapp": {"admin", "owner", "trainer", "staff"},
@@ -62,6 +62,8 @@ def role_allows(resource: str, method: str, role: str) -> Tuple[bool, Optional[s
         return False, f"Customers have read-only access to {resource}."
     if resource == "payments" and normalized == "customer" and method == "GET":
         return False, "Payment history is available to business admins only."
+    if resource == "media" and normalized == "customer" and method == "GET":
+        return False, "Media library is available to business admins only."
     return True, None
 
 

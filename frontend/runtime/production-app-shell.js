@@ -68,6 +68,13 @@
 
     async refresh() {
       await this.runtime.refreshCache().catch(() => {});
+      const session = this.runtime.getSession();
+      if (session.authenticated) {
+        try {
+          const profile = await this.runtime.getProfile();
+          if (profile) this.runtime.syncSessionProfile(profile);
+        } catch { /* profile optional until first save */ }
+      }
       this.state = this.runtime.loadState();
       this.pack = getPack(this.state);
       this.session = this.runtime.getSession();
@@ -230,7 +237,6 @@
             <header class="app-shell__topbar">
               <div><p class="app-shell__topbar-eyebrow">${escapeHtml(eyebrow)}</p><h2>${escapeHtml(nav.find((n) => n.id === this.view)?.label || 'Dashboard')}</h2></div>
               <div class="app-shell__topbar-actions">
-                <button type="button" class="app-shell__icon-btn" data-action="toggle-theme" title="Toggle theme">🌓</button>
                 <button type="button" class="app-shell__user-btn" data-action="logout">${escapeHtml(session.user?.name || 'User')} · Sign out</button>
               </div>
             </header>
@@ -435,7 +441,6 @@
             </label>
             <button type="submit" class="app-shell__btn app-shell__btn--primary">Save preferences</button>
           </form>
-          <p class="app-shell__muted">Tip: use the 🌓 button in the top bar for quick theme toggle.</p>
         </div>
         ${isAdmin ? `<div class="app-shell__panel"><h3>Business branding &amp; photos (admin)</h3>
           <form data-form="branding-settings" class="app-shell__form-grid">
@@ -500,18 +505,19 @@
       return `<section class="app-shell__page app-shell__page--profile">
         <div class="app-shell__panel app-shell__profile-card">
           <div class="app-shell__profile-header">
-            <div class="app-shell__profile-avatar" aria-hidden="true">${avatar ? `<img src="${escapeHtml(avatar)}" alt="" />` : escapeHtml(initials)}</div>
+            <button type="button" class="app-shell__profile-avatar app-shell__profile-avatar--editable" data-action="pick-profile-photo" title="Change photo">
+              ${avatar ? `<img src="${escapeHtml(avatar)}" alt="" />` : escapeHtml(initials)}
+            </button>
+            <input type="file" accept="image/jpeg,image/png,image/webp" data-profile-photo-input hidden />
             <div>
               <h3>${escapeHtml(user.name || 'Your profile')}</h3>
-              <p class="app-shell__muted">${escapeHtml(user.email || '')}</p>
+              <p class="app-shell__muted">Tap your photo to upload a new picture (JPG, PNG, WebP).</p>
             </div>
           </div>
           <form data-form="profile-edit" class="app-shell__form-grid app-shell__form-grid--profile">
-            <label class="app-shell__field app-shell__field--full"><span>Profile photo URL</span><input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." autocomplete="off" /></label>
-            <label class="app-shell__field app-shell__field--full"><span>Upload photo</span><input type="file" accept="image/*" data-media-target="avatar" /></label>
             <label class="app-shell__field"><span>Full name</span><input name="name" required value="${escapeHtml(user.name || '')}" autocomplete="name" /></label>
             <label class="app-shell__field"><span>Phone</span><input name="phone" type="tel" value="${escapeHtml(user.phone || '')}" placeholder="+91" autocomplete="tel" /></label>
-            <label class="app-shell__field"><span>Email</span><input type="email" value="${escapeHtml(user.email || '')}" disabled /></label>
+            <label class="app-shell__field app-shell__field--full"><span>Email</span><input name="email" type="email" required value="${escapeHtml(user.email || '')}" autocomplete="email" /></label>
             <label class="app-shell__field"><span>Account type</span><input value="${escapeHtml(user.role || 'customer')}" disabled /></label>
             <div class="app-shell__form-actions app-shell__field--full">
               <button type="submit" class="app-shell__btn app-shell__btn--primary">Save changes</button>
@@ -704,10 +710,14 @@
     }
 
     async loadWizardStylists() {
+      const fallback = [{ id: 'any', name: `Any available ${(this.pack.staffSingular || 'staff').toLowerCase()}`, specialty: 'general' }];
       try {
         this.wizardStylists = await this.runtime.getStylists();
       } catch {
-        this.wizardStylists = [{ id: 'any', name: `Any available ${(this.pack.staffSingular || 'staff').toLowerCase()}`, specialty: 'general' }];
+        this.wizardStylists = fallback;
+      }
+      if (!this.wizardStylists || !this.wizardStylists.length) {
+        this.wizardStylists = fallback;
       }
     }
 
@@ -722,7 +732,9 @@
 
     bind() {
       this.root.onclick = async (e) => {
-        const el = e.target.closest('[data-view],[data-action],[data-role],[data-wizard-service],[data-plan-id],[data-kitchen-advance],[data-dispatch-job],[data-oauth],[data-auth-mode]');
+        const el = e.target.closest(
+          '[data-view],[data-action],[data-role],[data-wizard-service],[data-wizard-stylist],[data-wizard-slot],[data-plan-id],[data-kitchen-advance],[data-dispatch-job],[data-oauth],[data-auth-mode]',
+        );
         if (!el) return;
         if (el.dataset.view) {
           this.view = el.dataset.view;
@@ -750,7 +762,11 @@
           global.ZapporaProductionSiteBridge?.updateAuthUi?.();
           return;
         }
-        if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
+        if (el.dataset.action === 'pick-profile-photo') {
+          const input = this.root.querySelector('[data-profile-photo-input]');
+          input?.click();
+          return;
+        }
         if (el.dataset.action === 'book-wizard') {
           if ((this.pack.bookFlow || 'appointment') === 'shop') {
             this.view = 'classes';
@@ -862,6 +878,21 @@
         }
       };
       this.root.onchange = async (e) => {
+        const photoInput = e.target.closest('[data-profile-photo-input]');
+        if (photoInput?.files?.[0]) {
+          const file = photoInput.files[0];
+          try {
+            this.toast('Uploading photo…', 'info');
+            const url = await this.runtime.uploadMediaFile(file, 'avatar');
+            await this.runtime.updateProfile({ avatarUrl: url });
+            this.toast('Profile photo updated', 'success');
+            photoInput.value = '';
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Photo upload failed', 'error');
+          }
+          return;
+        }
         const dateInput = e.target.closest('[data-wizard-date]');
         if (dateInput) {
           this.wizardDraft.date = dateInput.value;
@@ -976,11 +1007,14 @@
         }
         if (form.dataset.form === 'profile-edit') {
           e.preventDefault();
+          const nameInput = form.querySelector('[name="name"]');
+          const phoneInput = form.querySelector('[name="phone"]');
+          const emailInput = form.querySelector('[name="email"]');
           try {
             await this.runtime.updateProfile({
-              name: form.name.value.trim(),
-              phone: form.phone.value.trim(),
-              avatarUrl: form.avatarUrl.value.trim(),
+              name: (nameInput?.value || '').trim(),
+              phone: (phoneInput?.value || '').trim(),
+              email: (emailInput?.value || '').trim(),
             });
             this.toast('Profile updated', 'success');
             await this.refresh();
@@ -1168,10 +1202,9 @@
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = OVERLAY_ID;
-      overlay.innerHTML = `<div class="zp-shell-backbar"><button type="button" data-action="close-shell">← Back to website</button><span>Production App</span><button type="button" data-action="toggle-theme">🌓</button></div><div id="zp-shell-mount"></div>`;
+      overlay.innerHTML = `<div class="zp-shell-backbar"><button type="button" data-action="close-shell">← Back to website</button><span>Production App</span></div><div id="zp-shell-mount"></div>`;
       document.body.appendChild(overlay);
       overlay.querySelector('[data-action="close-shell"]').onclick = close;
-      overlay.querySelector('[data-action="toggle-theme"]').onclick = () => RT()?.toggleTheme();
     }
     overlay.hidden = false;
     const mount = overlay.querySelector('#zp-shell-mount');

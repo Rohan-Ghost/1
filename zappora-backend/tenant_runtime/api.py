@@ -540,9 +540,13 @@ def get_profile(tenant_id: str, headers: Dict[str, str]) -> Dict[str, Any]:
 def update_profile(tenant_id: str, body: Dict[str, Any], headers: Dict[str, str]) -> Dict[str, Any]:
     current = _caller_profile(tenant_id, headers)
     updates: Dict[str, Any] = {}
-    for field in ("name", "phone", "avatarUrl"):
-        if field in body:
+    for field in ("name", "phone", "avatarUrl", "email"):
+        if field in body and body[field] is not None:
             updates[field] = body[field]
+    if "email" in updates:
+        updates["email"] = str(updates["email"]).strip().lower()
+        if "@" not in updates["email"]:
+            raise ValueError("Invalid email address.")
     if not updates:
         raise ValueError("No profile fields to update.")
 
@@ -553,7 +557,7 @@ def update_profile(tenant_id: str, body: Dict[str, Any], headers: Dict[str, str]
                 tenant_id,
                 "USER",
                 {
-                    "email": user.get("email") or current.get("email"),
+                    "email": updates.get("email", user.get("email") or current.get("email")),
                     "name": updates.get("name", user.get("name")),
                     "phone": updates.get("phone", user.get("phone", "")),
                     "avatarUrl": updates.get("avatarUrl", user.get("avatarUrl", "")),
@@ -564,7 +568,7 @@ def update_profile(tenant_id: str, body: Dict[str, Any], headers: Dict[str, str]
             )
             return {"profile": _public_entity(item), "updated": True}
 
-    email = (current.get("email") or body.get("email") or "").lower()
+    email = (updates.get("email") or current.get("email") or body.get("email") or "").lower()
     if not email:
         raise ValueError("email is required to update profile.")
     profile_id = email.replace("@", "_at_")

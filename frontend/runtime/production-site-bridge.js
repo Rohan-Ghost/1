@@ -475,7 +475,6 @@
       console.warn('[ZapporaProduction] OAuth callback failed:', err.message);
     }
     runtime.initTheme();
-    ensureThemeToggle();
     wireDataZpActions();
     wireHashNav();
     wireMarketingNav();

@@ -586,6 +586,22 @@
       return data.profile || data;
     },
 
+    syncSessionProfile(profile) {
+      const session = getSession();
+      if (!session.authenticated || !profile) return;
+      saveSession(
+        {
+          ...session.user,
+          name: profile.name || session.user.name,
+          email: profile.email || session.user.email,
+          phone: profile.phone || session.user.phone,
+          avatarUrl: profile.avatarUrl || session.user.avatarUrl,
+        },
+        session.token,
+        Math.max(60, Math.floor(((session.expiresAt || Date.now() + 3600000) - Date.now()) / 1000)),
+      );
+    },
+
     async updateProfile(payload) {
       const data = await request(readConfig(), '/profile', {
         method: 'PATCH',
@@ -598,6 +614,7 @@
           {
             ...session.user,
             name: profile.name || session.user.name,
+            email: profile.email || session.user.email,
             phone: profile.phone || session.user.phone,
             avatarUrl: profile.avatarUrl || session.user.avatarUrl,
           },
