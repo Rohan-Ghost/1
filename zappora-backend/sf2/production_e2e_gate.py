@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import urllib.error
 import urllib.request
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 
@@ -142,6 +143,119 @@ def validate_oauth_authorize(api_url: str, live_url: str) -> Tuple[List[str], Li
     return issues, warnings
 
 
+def _json_request(
+    url: str,
+    *,
+    method: str = "GET",
+    payload: Optional[Dict[str, Any]] = None,
+    headers: Optional[Dict[str, str]] = None,
+    timeout: int = 15,
+) -> Tuple[int, Dict[str, Any]]:
+    data = json.dumps(payload or {}).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={"Content-Type": "application/json", "Accept": "application/json", **(headers or {})},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = json.loads(resp.read().decode("utf-8") or "{}")
+            return resp.status, body
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        try:
+            body = json.loads(raw) if raw else {}
+        except json.JSONDecodeError:
+            body = {"error": raw or str(exc)}
+        return exc.code, body
+
+
+def validate_runtime_assets() -> Tuple[List[str], List[str]]:
+    """Layer-2 runtime must include customer-portal UX fixes (badge, forms, shell)."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    try:
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        bridge = (root / "frontend" / "runtime" / "production-site-bridge.js").read_text(encoding="utf-8")
+        css = (root / "frontend" / "runtime" / "production-shell.css").read_text(encoding="utf-8")
+        for needle, label in (
+            ("hideDuplicateAccountControls", "integrated auth badge (no duplicate My account)"),
+            ("zp-shell-open", "hide marketing badge while portal open"),
+            ("app-shell__form-grid", "production-grade profile/settings forms"),
+        ):
+            if needle not in bridge and needle not in css:
+                issues.append(f"Production runtime missing {label} ({needle})")
+    except Exception as exc:
+        warnings.append(f"Runtime asset static check skipped: {exc}")
+    return issues, warnings
+
+
+def validate_customer_portal_journey(
+    api_url: str,
+    tenant_config: Optional[Dict[str, Any]] = None,
+) -> Tuple[List[str], List[str]]:
+    """E2E: customer can sign in/up and create a Razorpay order (not blocked by RBAC)."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not api_url:
+        return issues, warnings
+    base = api_url.rstrip("/")
+    token = ""
+    email = ""
+    password = "Member@123"
+    accounts = ((tenant_config or {}).get("provisionedAccess") or {}).get("accounts") or []
+    customer_account = next((a for a in accounts if (a.get("role") or "").lower() == "customer"), None)
+    if customer_account and customer_account.get("email"):
+        email = str(customer_account["email"]).strip().lower()
+        password = str(customer_account.get("password") or password)
+    else:
+        email = f"qa-e2e-{secrets.token_hex(4)}@customers.zappora-qa.invalid"
+        password = "Member@12345!"
+        status, body = _json_request(
+            f"{base}/auth/signup",
+            method="POST",
+            payload={"email": email, "password": password, "name": "QA Customer", "role": "customer"},
+        )
+        if status not in (200, 201):
+            warnings.append(f"Customer signup smoke skipped (HTTP {status}): {body.get('error', body)}")
+        token = body.get("accessToken") or body.get("token") or ""
+    if not token:
+        status, body = _json_request(
+            f"{base}/auth/signin",
+            method="POST",
+            payload={"email": email, "password": password},
+        )
+        if status != 200:
+            issues.append(f"Customer sign-in smoke failed (HTTP {status}): {body.get('error', 'unknown')}")
+            return issues, warnings
+        token = body.get("accessToken") or body.get("token") or ""
+    if not token:
+        issues.append("Customer auth smoke did not return accessToken")
+        return issues, warnings
+    auth_headers = {"Authorization": f"Bearer {token}"}
+    pay_status, pay_body = _json_request(
+        f"{base}/payments",
+        method="POST",
+        payload={"amount": 10000, "currency": "INR", "customerEmail": email, "notes": {"qa": "e2e"}},
+        headers=auth_headers,
+    )
+    if pay_status == 403:
+        issues.append("Customer cannot create payment order — Razorpay packages/booking checkout will fail")
+    elif pay_status not in (200, 201):
+        issues.append(f"Customer payment order smoke failed (HTTP {pay_status}): {pay_body.get('error', pay_body)}")
+    elif not (pay_body.get("orderId") or pay_body.get("order_id")):
+        warnings.append("Payment order response missing orderId (test/mock path may still work)")
+    book_status, book_body = _json_request(f"{base}/bookings", method="GET", headers=auth_headers)
+    if book_status == 403:
+        issues.append("Customer cannot list own bookings")
+    elif book_status != 200:
+        warnings.append(f"Customer bookings GET returned HTTP {book_status}")
+    return issues, warnings
+
+
 def run_production_e2e_gate(
     *,
     api_url: str,
@@ -190,6 +304,16 @@ def run_production_e2e_gate(
             admin_signin_ok = False
             issues.append(f"Provisioned admin sign-in smoke test failed: {exc}")
     checks["adminPasswordSignIn"] = admin_signin_ok
+
+    runtime_issues, runtime_warnings = validate_runtime_assets()
+    issues.extend(runtime_issues)
+    warnings.extend(runtime_warnings)
+    checks["runtimeAssets"] = len(runtime_issues) == 0
+
+    cust_issues, cust_warnings = validate_customer_portal_journey(api_url, tenant_config)
+    issues.extend(cust_issues)
+    warnings.extend(cust_warnings)
+    checks["customerPortalE2E"] = len(cust_issues) == 0
 
     return {
         "passed": len(issues) == 0,

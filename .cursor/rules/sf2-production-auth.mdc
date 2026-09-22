@@ -60,8 +60,9 @@ Required Lambda env for Growth/Scale payments: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_
 
 ### QA gate (blocks go-live when `SF2_QUALITY_GATE_STRICT=true`)
 
-1. `sf2/production_e2e_gate.py` — CORS preflight from live Amplify origin, live config has `oauthProviders` + `cognitoClientId`, OAuth authorize smoke, provisioned admin sign-in.
+1. `sf2/production_e2e_gate.py` — CORS preflight from live Amplify origin, live config has `oauthProviders` + `cognitoClientId`, OAuth authorize smoke, provisioned admin sign-in, **customer sign-in + payment order + bookings RBAC**, runtime asset checks (badge/forms/shell).
 2. Wired in `run_quality_gate()` with `live_url` from `run_qa_production()`.
+3. **Customer UX (automation must verify)** — Single top-right account badge (no duplicate header “My account”), portal hidden badge when shell open, profile/settings form grid, packages → Razorpay checkout end-to-end, customers see only their bookings.
 
 ### After changing `frontend/runtime/*` or auth backend
 

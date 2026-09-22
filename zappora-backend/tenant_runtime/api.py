@@ -377,9 +377,31 @@ def get_available_slots(
     return slots[:24]
 
 
-def list_bookings(tenant_id: str) -> List[Dict[str, Any]]:
+def _booking_matches_actor(item: Dict[str, Any], actor: str) -> bool:
+    """Scope bookings to the signed-in customer (email or display name)."""
+    actor_key = (actor or "").strip().lower()
+    if not actor_key:
+        return False
+    data = item if "customer" in item else item
+    customer = str(data.get("customer") or "").strip().lower()
+    email = str(data.get("email") or data.get("customerEmail") or "").strip().lower()
+    if email and email == actor_key:
+        return True
+    if customer and customer == actor_key:
+        return True
+    if "@" in actor_key:
+        local = actor_key.split("@", 1)[0]
+        if local and (local in customer or local in email):
+            return True
+    return False
+
+
+def list_bookings(tenant_id: str, *, actor: str = "", role: str = "") -> List[Dict[str, Any]]:
     items = list_entities(tenant_id, "BOOKING")
-    return [_public_entity(item) for item in items]
+    entities = [_public_entity(item) for item in items]
+    if role and normalize_role(role) == "customer" and actor:
+        entities = [b for b in entities if _booking_matches_actor(b, actor)]
+    return entities
 
 
 def create_booking(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -396,6 +418,7 @@ def create_booking(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
             "stylistId": body.get("stylistId", ""),
             "stylistName": body.get("stylistName", ""),
             "customer": customer,
+            "customerEmail": (body.get("customerEmail") or body.get("email") or "").strip().lower(),
             "phone": body.get("phone", ""),
             "start": start,
             "status": body.get("status", "confirmed"),
@@ -801,7 +824,16 @@ def dispatch_tenant_request(
             }
         if resource == "bookings":
             if method == "GET":
-                return 200, {"bookings": list_bookings(tenant_id)}
+                actor = ""
+                if caller_role and normalize_role(caller_role) == "customer":
+                    actor = _resolve_actor(tenant_id, headers)
+                return 200, {
+                    "bookings": list_bookings(
+                        tenant_id,
+                        actor=actor,
+                        role=caller_role or "",
+                    )
+                }
             if method == "POST":
                 return 201, create_booking(tenant_id, body)
         if resource == "customers":
@@ -864,6 +896,8 @@ def dispatch_tenant_request(
                 return 200, signin(tenant_id, body)
         if resource == "payments":
             if method == "GET":
+                if caller_role and normalize_role(caller_role) not in ("admin", "owner"):
+                    return 403, {"error": "Admin access required for payment history."}
                 return 200, {"payments": extended_api.list_payments(tenant_id)}
             if method == "POST" and len(segments) > 1 and segments[1] == "verify":
                 return 200, extended_api.verify_payment(tenant_id, body)

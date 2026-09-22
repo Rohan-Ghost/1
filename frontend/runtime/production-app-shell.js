@@ -326,8 +326,19 @@
     }
 
     renderBookings() {
+      const role = this.runtime.getSession().user?.role || 'customer';
+      const isStaff = this.runtime.isAdminRole(role) || this.runtime.isTrainerRole(role);
       const bookings = this.runtime.listBookings();
-      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>All bookings</h3>
+      const title = isStaff ? 'All appointments' : 'My appointments';
+      if (!isStaff) {
+        return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(title)}</h3>
+          <table class="app-shell__table"><thead><tr><th>Service</th><th>When</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+          ${bookings.map((b) => `<tr><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td>${formatCurrency(b.amount)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || '<tr><td colspan="4">No appointments yet. Book one from the homepage.</td></tr>'}
+          </tbody></table>
+          <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="book-wizard" style="margin-top:16px">Book appointment</button>
+          </div></section>`;
+      }
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(title)}</h3>
         <table class="app-shell__table"><thead><tr><th>Customer</th><th>Service</th><th>When</th><th>Amount</th><th>Status</th></tr></thead><tbody>
         ${bookings.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td>${formatCurrency(b.amount)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || '<tr><td colspan="5">None yet.</td></tr>'}
         </tbody></table></div></section>`;
@@ -372,6 +383,34 @@
       const config = this.runtime.getConfig();
       const theme = this.runtime.getTheme();
       const isAdmin = role === 'admin' || role === 'owner';
+      const testMode = (config.razorpayMode || 'test') === 'test';
+      if (!isAdmin && !this.runtime.isTrainerRole(role)) {
+        return `<section class="app-shell__page app-shell__page--settings">
+          <div class="app-shell__panel">
+            <h3>Preferences</h3>
+            <form data-form="account-settings" class="app-shell__form-grid app-shell__form-grid--compact">
+              <label class="app-shell__field app-shell__field--full"><span>Display theme</span>
+                <select name="theme">
+                  <option value="dark"${theme === 'dark' ? ' selected' : ''}>Dark</option>
+                  <option value="light"${theme === 'light' ? ' selected' : ''}>Light</option>
+                </select>
+              </label>
+              <div class="app-shell__form-actions app-shell__field--full">
+                <button type="submit" class="app-shell__btn app-shell__btn--primary">Save preferences</button>
+              </div>
+            </form>
+          </div>
+          <div class="app-shell__panel">
+            <h3>Payments</h3>
+            <p class="app-shell__muted">${testMode ? 'Checkout runs in Razorpay test mode when you book or subscribe to a package.' : 'Live Razorpay checkout is enabled for bookings and memberships.'}</p>
+          </div>
+          <div class="app-shell__panel">
+            <h3>Support</h3>
+            <p class="app-shell__muted">Need help? Use Book appointment from the menu or contact the business from the website.</p>
+            ${config.privacyPolicyUrl ? `<p class="app-shell__muted app-shell__legal"><a href="${escapeHtml(config.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy policy</a>${config.termsUrl ? ` · <a href="${escapeHtml(config.termsUrl)}" target="_blank" rel="noopener">Terms</a>` : ''}</p>` : ''}
+          </div>
+        </section>`;
+      }
       const branding = this.state.branding || {};
       const services = this.state.services || [];
       const serviceImageRows = services.map((svc) => {
@@ -436,9 +475,19 @@
 
     renderMembership() {
       const plans = this.runtime.listPlans();
-      return `<section class="app-shell__page"><div class="app-shell__plans-grid">
-        ${plans.map((p) => `<article class="app-shell__plan-card"><h3>${escapeHtml(p.name)}</h3><p>${formatCurrency(p.price)}/month</p>
-          <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="checkout-plan" data-plan-id="${p.id}">Upgrade</button></article>`).join('')}
+      const config = this.runtime.getConfig();
+      const testMode = (config.razorpayMode || 'test') === 'test';
+      const payLabel = testMode ? 'Subscribe (test checkout)' : 'Subscribe with Razorpay';
+      return `<section class="app-shell__page app-shell__page--packages">
+        <p class="app-shell__lede">Membership plans for ${escapeHtml(config.appName || 'your business')}. ${testMode ? 'Razorpay test mode — no real charges.' : 'Secure UPI, cards & netbanking via Razorpay.'}</p>
+        <div class="app-shell__plans-grid">
+        ${plans.map((p) => `<article class="app-shell__plan-card${p.popular ? ' is-popular' : ''}">
+          ${p.popular ? '<span class="app-shell__plan-badge">Most popular</span>' : ''}
+          <h3>${escapeHtml(p.name)}</h3>
+          <p class="app-shell__plan-price">${formatCurrency(p.price)}<small>/month</small></p>
+          <ul class="app-shell__plan-features">${(p.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+          <button type="button" class="app-shell__btn app-shell__btn--primary app-shell__btn--block" data-action="checkout-plan" data-plan-id="${escapeHtml(p.id)}">${payLabel}</button>
+        </article>`).join('')}
       </div></section>`;
     }
 
@@ -446,21 +495,32 @@
       const user = this.runtime.getSession().user || {};
       const avatar = user.avatarUrl || '';
       const config = this.runtime.getConfig();
-      const legal = config.privacyPolicyUrl ? `<p class="app-shell__muted"><a href="${escapeHtml(config.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy</a> · <a href="${escapeHtml(config.termsUrl || '#')}" target="_blank" rel="noopener">Terms</a></p>` : '';
-      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>My profile</h3>
-        <form data-form="profile-edit" class="app-shell__form-grid">
-          <label>Profile photo URL<input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." /></label>
-          <label>Upload profile photo<input type="file" accept="image/*" data-media-target="avatar" /></label>
-          ${avatar ? `<img src="${escapeHtml(avatar)}" alt="Profile" class="app-shell__avatar-preview" />` : ''}
-          <label>Full name<input name="name" required value="${escapeHtml(user.name || '')}" /></label>
-          <label>Email<input type="email" value="${escapeHtml(user.email || '')}" disabled /></label>
-          <label>Phone<input name="phone" type="tel" value="${escapeHtml(user.phone || '')}" placeholder="+91" /></label>
-          <label>Role<input value="${escapeHtml(user.role || '')}" disabled /></label>
-          <button type="submit" class="app-shell__btn app-shell__btn--primary">Save profile</button>
-        </form>
-        ${legal}
-        <button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="delete-account" style="margin-top:12px">Delete my account</button>
-      </div></section>`;
+      const legal = config.privacyPolicyUrl ? `<p class="app-shell__muted app-shell__legal"><a href="${escapeHtml(config.privacyPolicyUrl)}" target="_blank" rel="noopener">Privacy</a> · <a href="${escapeHtml(config.termsUrl || '#')}" target="_blank" rel="noopener">Terms</a></p>` : '';
+      const initials = (user.name || user.email || 'U').replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase();
+      return `<section class="app-shell__page app-shell__page--profile">
+        <div class="app-shell__panel app-shell__profile-card">
+          <div class="app-shell__profile-header">
+            <div class="app-shell__profile-avatar" aria-hidden="true">${avatar ? `<img src="${escapeHtml(avatar)}" alt="" />` : escapeHtml(initials)}</div>
+            <div>
+              <h3>${escapeHtml(user.name || 'Your profile')}</h3>
+              <p class="app-shell__muted">${escapeHtml(user.email || '')}</p>
+            </div>
+          </div>
+          <form data-form="profile-edit" class="app-shell__form-grid app-shell__form-grid--profile">
+            <label class="app-shell__field app-shell__field--full"><span>Profile photo URL</span><input name="avatarUrl" value="${escapeHtml(avatar)}" placeholder="https://..." autocomplete="off" /></label>
+            <label class="app-shell__field app-shell__field--full"><span>Upload photo</span><input type="file" accept="image/*" data-media-target="avatar" /></label>
+            <label class="app-shell__field"><span>Full name</span><input name="name" required value="${escapeHtml(user.name || '')}" autocomplete="name" /></label>
+            <label class="app-shell__field"><span>Phone</span><input name="phone" type="tel" value="${escapeHtml(user.phone || '')}" placeholder="+91" autocomplete="tel" /></label>
+            <label class="app-shell__field"><span>Email</span><input type="email" value="${escapeHtml(user.email || '')}" disabled /></label>
+            <label class="app-shell__field"><span>Account type</span><input value="${escapeHtml(user.role || 'customer')}" disabled /></label>
+            <div class="app-shell__form-actions app-shell__field--full">
+              <button type="submit" class="app-shell__btn app-shell__btn--primary">Save changes</button>
+              <button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="delete-account">Delete account</button>
+            </div>
+          </form>
+          ${legal}
+        </div>
+      </section>`;
     }
 
     renderOrders() {
@@ -684,7 +744,12 @@
           return;
         }
         if (el.dataset.authMode) { this.authMode = el.dataset.authMode; this.loginError = ''; this.render(); this.bind(); return; }
-        if (el.dataset.action === 'logout') { this.runtime.logout(); this.view = 'dashboard'; this.render(); this.bind(); global.ZapporaProductionSiteBridge?.updateAuthUi?.(); return; }
+        if (el.dataset.action === 'logout') {
+          this.runtime.logout();
+          global.ZapporaProductionAppShell?.close?.();
+          global.ZapporaProductionSiteBridge?.updateAuthUi?.();
+          return;
+        }
         if (el.dataset.action === 'toggle-theme') { this.runtime.toggleTheme(); return; }
         if (el.dataset.action === 'book-wizard') {
           if ((this.pack.bookFlow || 'appointment') === 'shop') {
@@ -723,8 +788,18 @@
         if (el.dataset.action === 'checkout-plan' || el.dataset.planId) {
           const planId = el.dataset.planId || el.dataset.action?.split('-').pop();
           const plan = this.runtime.listPlans().find((p) => p.id === planId);
-          try { await this.runtime.checkoutPlan(planId, plan); this.toast('Payment successful!', 'success'); await this.refresh(); }
-          catch (err) { this.toast(err.message || 'Payment failed', 'error'); }
+          if (!plan) {
+            this.toast('Plan not found', 'error');
+            return;
+          }
+          this.toast('Opening secure checkout…', 'info');
+          try {
+            await this.runtime.checkoutPlan(planId, plan);
+            this.toast(`Subscribed to ${plan.name}!`, 'success');
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Payment failed', 'error');
+          }
           return;
         }
         if (el.dataset.kitchenAdvance) {
@@ -806,11 +881,18 @@
           try {
             await this.runtime.signIn(email, password);
             this.loginError = '';
-            this.view = 'dashboard';
-            this.render();
-            this.bind();
-            await this.refresh();
-            global.ZapporaProductionSiteBridge?.afterAuthSuccess?.(false);
+            const role = this.runtime.getSession().user?.role || 'customer';
+            const bridge = global.ZapporaProductionSiteBridge;
+            if (this.runtime.isAdminRole(role) || this.runtime.isTrainerRole(role)) {
+              this.view = 'dashboard';
+              this.render();
+              this.bind();
+              await this.refresh();
+              bridge?.afterAuthSuccess?.(true);
+            } else {
+              global.ZapporaProductionAppShell?.close?.();
+              bridge?.afterAuthSuccess?.(false);
+            }
           } catch (err) {
             this.loginError = err.message || 'Log in failed';
             this.render(); this.bind();
@@ -836,11 +918,18 @@
             }
             this.loginError = '';
             this.authMode = 'login';
-            this.view = 'dashboard';
-            this.render();
-            this.bind();
-            await this.refresh();
-            global.ZapporaProductionSiteBridge?.afterAuthSuccess?.(false);
+            const role = this.runtime.getSession().user?.role || 'customer';
+            const bridge = global.ZapporaProductionSiteBridge;
+            if (this.runtime.isAdminRole(role) || this.runtime.isTrainerRole(role)) {
+              this.view = 'dashboard';
+              this.render();
+              this.bind();
+              await this.refresh();
+              bridge?.afterAuthSuccess?.(true);
+            } else {
+              global.ZapporaProductionAppShell?.close?.();
+              bridge?.afterAuthSuccess?.(false);
+            }
           } catch (err) {
             this.loginError = err.message || 'Sign up failed';
             this.render(); this.bind();
@@ -863,12 +952,14 @@
               phone: this.wizardDraft.phone,
               description: `${this.wizardDraft.serviceName} deposit`,
             });
+            const session = this.runtime.getSession();
             await this.runtime.createBooking({
               serviceId: this.wizardDraft.serviceId,
               serviceName: this.wizardDraft.serviceName,
               stylistId: this.wizardDraft.stylistId,
               stylistName: this.wizardDraft.stylistName,
               customer: this.wizardDraft.name,
+              customerEmail: session.user?.email || '',
               phone: this.wizardDraft.phone,
               amount: deposit,
               start: this.wizardDraft.start,
@@ -1072,6 +1163,7 @@
   }
 
   function open(options) {
+    document.body.classList.add('zp-shell-open');
     let overlay = document.getElementById(OVERLAY_ID);
     if (!overlay) {
       overlay = document.createElement('div');
@@ -1089,6 +1181,7 @@
   }
 
   function close() {
+    document.body.classList.remove('zp-shell-open');
     const overlay = document.getElementById(OVERLAY_ID);
     if (overlay) overlay.hidden = true;
     if (activeShell) { activeShell.destroy(); activeShell = null; }

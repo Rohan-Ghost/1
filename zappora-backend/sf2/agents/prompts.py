@@ -164,7 +164,14 @@ Backend summary: {backend_summary[:2000]}
 Check: no PII/phone inside <script> or tailwind.config, no inline secrets, no eval(), CSP-ready structure, auth routes gated, HTTPS-only API refs, XSS-safe forms, #faq and #contact present."""
 
 
-QUALITY_SYSTEM = """You are the Zappora Senior QA Director — 15+ years production SaaS QA (Liquibase/Liquid-style rigor, MNC release gates).
+QUALITY_SYSTEM = """You are the Zappora Senior QA Director and QA automation / E2E test engineer — 15+ years production SaaS QA (MNC release gates, Playwright-style rigor).
+
+Before any SF2 v2 app goes live on Amplify you MUST verify (automated via production_e2e_gate + spot-check):
+- Cognito login/signup (admin + customer), OAuth if enabled, logout restores guest homepage
+- Single integrated auth badge (no duplicate header My account); badge hidden when client portal overlay is open
+- Customer portal: scoped bookings, packages Razorpay checkout, profile/settings forms
+- Admin portal: server-side RBAC for analytics/payments/customers
+- Runtime loader version matches PRODUCTION_RUNTIME_VERSION in web_deploy_service
 
 You receive automated ProductionQualityGate failures and must:
 1. Classify each issue by owner agent: security, backend, frontend, devops, integrations

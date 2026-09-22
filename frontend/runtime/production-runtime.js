@@ -167,7 +167,29 @@
     },
 
     listBookings() {
-      return this._cache?.bookings || [];
+      return this.bookingsForSession();
+    },
+
+    bookingsForSession() {
+      const all = this._cache?.bookings || [];
+      const session = getSession();
+      if (!session.authenticated) return [];
+      const role = session.user?.role || 'customer';
+      if (isAdminRole(role) || isTrainerRole(role)) return all;
+      const email = String(session.user?.email || '').toLowerCase();
+      const name = String(session.user?.name || '').toLowerCase();
+      return all.filter((b) => {
+        const em = String(b.customerEmail || b.email || '').toLowerCase();
+        const cust = String(b.customer || '').toLowerCase();
+        if (email && em === email) return true;
+        if (email && cust === email) return true;
+        if (name && cust === name) return true;
+        if (email && email.includes('@')) {
+          const local = email.split('@')[0];
+          if (local && (cust.includes(local) || em.includes(local))) return true;
+        }
+        return false;
+      });
     },
 
     listServices() {
@@ -201,16 +223,18 @@
     },
 
     getDashboard() {
+      const session = getSession();
       const analytics = this._cache?.analytics || {};
-      const bookings = this._cache?.bookings || [];
+      const bookings = this.bookingsForSession();
       const today = new Date().toISOString().slice(0, 10);
       const todayBookings = bookings.filter((b) => String(b.start || '').startsWith(today)).length;
-      const pending = bookings.filter((b) => b.status === 'pending').length;
+      const pending = bookings.filter((b) => (b.status || 'pending') === 'pending').length;
+      const isStaff = session.authenticated && (isAdminRole(session.user?.role) || isTrainerRole(session.user?.role));
       return {
         todayBookings,
         pendingBookings: pending,
-        activeCustomers: analytics.customers || (this._cache?.customers || []).length,
-        monthlyRevenue: analytics.revenue || 0,
+        activeCustomers: isStaff ? (analytics.customers || (this._cache?.customers || []).length) : bookings.length,
+        monthlyRevenue: isStaff ? (analytics.revenue || 0) : 0,
       };
     },
 
@@ -219,7 +243,7 @@
         method: 'POST',
         body: JSON.stringify({ email, password, role: roleHint }),
       });
-      let role = result.role || roleHint || inferRole(email);
+      const role = result.role || roleHint || 'customer';
       const user = {
         email: result.email || email,
         name: result.name || email.split('@')[0],
@@ -386,12 +410,13 @@
     async refreshCache() {
       const config = readConfig();
       const session = getSession();
-      const isAdmin = session.user?.role === 'admin' || session.user?.role === 'owner';
+      const isAdmin = isAdminRole(session.user?.role);
+      const isStaff = isAdmin || isTrainerRole(session.user?.role);
       const [services, bookings, customers, analytics, branding] = await Promise.all([
         this.getServices().catch(() => []),
-        this.getBookings().catch(() => []),
-        this.getCustomers().catch(() => []),
-        this.getAnalytics().catch(() => ({})),
+        session.authenticated ? this.getBookings().catch(() => []) : Promise.resolve([]),
+        isStaff ? this.getCustomers().catch(() => []) : Promise.resolve([]),
+        isAdmin ? this.getAnalytics().catch(() => ({})) : Promise.resolve({}),
         isAdmin ? this.getBranding().catch(() => ({})) : Promise.resolve({}),
       ]);
       this._cache = { services, bookings, customers, analytics, branding };

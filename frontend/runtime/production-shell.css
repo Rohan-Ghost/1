@@ -62,15 +62,60 @@
   background: #111827; border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
   padding: 6px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 16px 40px rgba(0,0,0,.35);
 }
+.zp-auth-user-badge__menu[hidden] { display: none !important; }
 .zp-auth-user-badge__menu button {
   border: none; background: transparent; color: #f9fafb; text-align: left;
   padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
 }
 .zp-auth-user-badge__menu button:hover { background: rgba(255,255,255,.08); }
-body.zp-user-authenticated header nav button:has(+ *),
 body.zp-user-authenticated [data-zp-heuristic="signup"] { display: none !important; }
+body.zp-user-authenticated header a[data-zp-heuristic="login"],
+body.zp-user-authenticated header button[data-zp-heuristic="login"],
+body.zp-user-authenticated nav a[data-zp-heuristic="login"],
+body.zp-user-authenticated nav button[data-zp-heuristic="login"] { display: none !important; }
+body.zp-user-authenticated [data-zp-hide-when-badge] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
+body.zp-shell-open #zp-auth-user-badge { display: none !important; }
+body.zp-shell-open #zp-theme-toggle { display: none !important; }
 
 .app-shell { --preview-accent: var(--zp-accent); min-height: 100%; overflow: visible; }
+.app-shell__muted { color: var(--zp-muted); font-size: 13px; line-height: 1.5; margin: 0; }
+.app-shell__lede { color: var(--zp-muted); font-size: 14px; line-height: 1.6; margin: 0 0 20px; max-width: 52ch; }
+.app-shell__legal a { color: var(--zp-accent); text-decoration: none; }
+.app-shell__legal a:hover { text-decoration: underline; }
+
+.app-shell__form-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-shell__form-grid--profile { margin-top: 20px; }
+.app-shell__form-grid--compact { grid-template-columns: 1fr; max-width: 420px; }
+.app-shell__field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.app-shell__field--full { grid-column: 1 / -1; }
+.app-shell__field span { font-size: 12px; font-weight: 600; color: var(--zp-muted); letter-spacing: .02em; }
+.app-shell__field input, .app-shell__field select, .app-shell__field textarea {
+  width: 100%; box-sizing: border-box; border: 1px solid var(--zp-border); border-radius: 10px;
+  padding: 11px 12px; background: var(--zp-bg); color: var(--zp-text); font-size: 14px;
+}
+.app-shell__field input:disabled { opacity: .65; cursor: not-allowed; }
+.app-shell__form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+.app-shell__profile-card { max-width: 720px; }
+.app-shell__profile-header { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--zp-border); margin-bottom: 4px; }
+.app-shell__profile-header h3 { margin: 0 0 4px; font-size: 18px; }
+.app-shell__profile-avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: linear-gradient(135deg, var(--zp-accent), #4f46e5); font-weight: 700; font-size: 16px;
+}
+.app-shell__profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.app-shell__plan-badge {
+  display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--zp-accent); margin-bottom: 8px;
+}
+.app-shell__plan-features { list-style: none; padding: 0; margin: 12px 0 16px; font-size: 13px; color: var(--zp-muted); }
+.app-shell__plan-features li { padding: 6px 0; border-bottom: 1px solid var(--zp-border); }
+.app-shell__plan-features li:last-child { border-bottom: none; }
+.app-shell__plan-price small { font-size: 14px; font-weight: 500; color: var(--zp-muted); }
+.app-shell__page--packages .app-shell__plan-card { display: flex; flex-direction: column; }
+.app-shell__page--packages .app-shell__btn--block { margin-top: auto; }
 .app-shell__login {
   min-height: 100%;
   display: flex;
@@ -165,6 +210,13 @@ body.zp-user-authenticated [data-zp-heuristic="signup"] { display: none !importa
 .app-shell__toast { padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-size: 13px; }
 .app-shell__toast.is-success { background: #052e16; color: #86efac; }
 .app-shell__toast.is-error { background: #450a0a; color: #fca5a5; }
+.app-shell__toast.is-info { background: #1e1b4b; color: #c4b5fd; }
+
+@media (max-width: 640px) {
+  .app-shell__form-grid { grid-template-columns: 1fr; }
+  .zp-auth-user-badge { top: 10px; right: 10px; max-width: calc(100vw - 20px); }
+  .zp-auth-user-badge__name { max-width: 100px; }
+}
 
 .zp-booking-row { padding: 8px 0; border-bottom: 1px solid var(--zp-border); font-size: 13px; }
 .zp-muted { color: var(--zp-muted); font-size: 13px; }

@@ -4,7 +4,7 @@
 (function (global) {
   'use strict';
 
-  const BRIDGE_VERSION = '2.1.0';
+  const BRIDGE_VERSION = '2.3.0';
   const THEME_TOGGLE_ID = 'zp-theme-toggle';
   const AUTH_BADGE_ID = 'zp-auth-user-badge';
 
@@ -50,7 +50,13 @@
   function portalLabel(role) {
     if (RT().isAdminRole(role)) return 'Dashboard';
     if (RT().isTrainerRole(role)) return 'Staff portal';
-    return 'My account';
+    return 'My portal';
+  }
+
+  function portalMenuLabel(role) {
+    if (RT().isAdminRole(role)) return 'Open dashboard';
+    if (RT().isTrainerRole(role)) return 'Open staff portal';
+    return 'Open my portal';
   }
 
   function userDisplayName(session) {
@@ -91,6 +97,8 @@
       case 'logout':
         runtime.logout();
         setPendingView('');
+        Shell()?.close?.();
+        resetMarketingAuthUi();
         updateAuthUi();
         break;
       case 'plan-select':
@@ -220,6 +228,7 @@
       if (el.closest(`#${AUTH_BADGE_ID}`)) return;
       const text = (el.textContent || '').toLowerCase();
       if (dashPattern.test(text)) {
+        if (isAuthenticated() && /^(my account|my portal)$/i.test(text.trim())) return;
         el.dataset.zpBound = '1';
         el.addEventListener('click', (e) => { e.preventDefault(); handleAction('dashboard', el); }, true);
         return;
@@ -302,7 +311,7 @@
           </span>
         </button>
         <div class="zp-auth-user-badge__menu" hidden>
-          <button type="button" data-zp-badge-account>${escapeHtml(label)}</button>
+          <button type="button" data-zp-badge-account>${escapeHtml(portalMenuLabel(session.user?.role))}</button>
           <button type="button" data-zp-badge-book>Book appointment</button>
           <button type="button" data-zp-badge-logout>Log out</button>
         </div>`;
@@ -327,9 +336,50 @@
       badge.querySelector('.zp-auth-user-badge__avatar').textContent = initials;
       badge.querySelector('.zp-auth-user-badge__name').textContent = name;
       badge.querySelector('.zp-auth-user-badge__role').textContent = label;
-      badge.querySelectorAll('[data-zp-badge-account]').forEach((btn) => { btn.textContent = label; });
+      const menuLabel = portalMenuLabel(session.user?.role);
+      badge.querySelector('.zp-auth-user-badge__role').textContent = label;
+      badge.querySelectorAll('[data-zp-badge-account]').forEach((btn) => { btn.textContent = menuLabel; });
     }
     if (email) badge.title = email;
+    hideDuplicateAccountControls();
+  }
+
+  function hideDuplicateAccountControls() {
+    const dupPattern = /^(my account|my portal|dashboard|staff portal|log\s*out|sign\s*out)$/i;
+    document.querySelectorAll('header a, header button, nav a, nav button, [role="banner"] a, [role="banner"] button').forEach((el) => {
+      if (el.closest(`#${AUTH_BADGE_ID}`) || el.closest('#zp-production-shell-overlay')) return;
+      const text = (el.textContent || '').trim();
+      if (!dupPattern.test(text)) return;
+      el.setAttribute('data-zp-hide-when-badge', '1');
+      el.style.display = 'none';
+      el.setAttribute('aria-hidden', 'true');
+      el.tabIndex = -1;
+    });
+  }
+
+  function resetMarketingAuthUi() {
+    document.body.classList.remove('zp-user-authenticated');
+    document.querySelectorAll('[data-zp-auth-original]').forEach((el) => {
+      const original = el.getAttribute('data-zp-auth-original');
+      if (original) el.textContent = original;
+      el.removeAttribute('data-zp-auth-original');
+      if (el.dataset.zpAuthAction) {
+        el.setAttribute('data-zp-action', el.dataset.zpAuthAction);
+        delete el.dataset.zpAuthAction;
+      }
+      el.style.display = '';
+      el.removeAttribute('aria-hidden');
+    });
+    document.querySelectorAll('[data-zp-heuristic="signup"]').forEach((el) => {
+      el.style.display = '';
+      el.removeAttribute('aria-hidden');
+    });
+    document.querySelectorAll('[data-zp-hide-when-badge]').forEach((el) => {
+      el.style.display = '';
+      el.removeAttribute('aria-hidden');
+      el.removeAttribute('data-zp-hide-when-badge');
+      el.tabIndex = 0;
+    });
   }
 
   function syncMarketingAuthButtons(session) {
@@ -338,16 +388,34 @@
     const signupPattern = /sign\s*up|create\s*account|register/i;
     document.querySelectorAll('[data-zp-heuristic="login"], [data-zp-heuristic="signup"]').forEach((el) => {
       if (!authenticated) return;
+      if (!el.getAttribute('data-zp-auth-original')) {
+        el.setAttribute('data-zp-auth-original', (el.textContent || '').trim());
+      }
+      if (/^(my account|my portal)$/i.test((el.textContent || '').trim())) {
+        el.setAttribute('data-zp-hide-when-badge', '1');
+        el.style.display = 'none';
+        el.setAttribute('aria-hidden', 'true');
+        return;
+      }
       el.textContent = portalLabel(session.user?.role);
       el.setAttribute('aria-label', `${userDisplayName(session)} — open account`);
     });
     document.querySelectorAll('a, button, [role="button"]').forEach((el) => {
       if (el.closest(`#${AUTH_BADGE_ID}`)) return;
       const text = (el.textContent || '').trim();
+      if (authenticated && /^(my account|my portal)$/i.test(text) && !el.dataset.zpHeuristic) {
+        el.setAttribute('data-zp-hide-when-badge', '1');
+        el.style.display = 'none';
+        el.setAttribute('aria-hidden', 'true');
+        return;
+      }
       if (authenticated && signupPattern.test(text)) {
         el.style.display = 'none';
         el.setAttribute('aria-hidden', 'true');
       } else if (authenticated && authPattern.test(text) && !el.dataset.zpHeuristic) {
+        if (!el.getAttribute('data-zp-auth-original')) {
+          el.setAttribute('data-zp-auth-original', text);
+        }
         el.textContent = portalLabel(session.user?.role);
       }
     });
@@ -370,6 +438,10 @@
     });
     document.querySelectorAll('[data-zp-action="login"]').forEach((el) => {
       if (authenticated) {
+        if (!el.dataset.zpAuthAction) el.dataset.zpAuthAction = 'login';
+        if (!el.getAttribute('data-zp-auth-original')) {
+          el.setAttribute('data-zp-auth-original', (el.textContent || '').trim());
+        }
         el.textContent = portalLabel(session.user?.role);
         el.setAttribute('data-zp-action', 'dashboard');
         el.dataset.zpBound = '0';
@@ -385,7 +457,9 @@
       openShell(pending);
       return;
     }
-    if (openDefaultDashboard) openShell('dashboard');
+    const role = RT()?.getSession()?.user?.role;
+    const openAdmin = openDefaultDashboard || RT()?.isAdminRole?.(role) || RT()?.isTrainerRole?.(role);
+    if (openAdmin) openShell('dashboard');
   }
 
   async function init() {
@@ -416,7 +490,11 @@
     }
     global.addEventListener('zappora-production-runtime', (e) => {
       if (e.detail?.type === 'auth.login') afterAuthSuccess(false);
-      if (e.detail?.type === 'auth.logout') updateAuthUi();
+      if (e.detail?.type === 'auth.logout') {
+        Shell()?.close?.();
+        resetMarketingAuthUi();
+        updateAuthUi();
+      }
       if (e.detail?.type === 'data.refresh') runtime.bindLiveData();
     });
     const observer = new MutationObserver(() => {

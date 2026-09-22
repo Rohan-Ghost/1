@@ -9,7 +9,7 @@
     const match = src.match(/^(.*\/runtime)\//);
     return match ? match[1] : 'https://d1m9w6nt5ms7rk.cloudfront.net/runtime';
   })();
-  const v = 'v=10';
+  const v = 'v=12';
   const assets = [
     `${base}/production-shell.css?${v}`,
     `${base}/production-domain-packs.js?${v}`,

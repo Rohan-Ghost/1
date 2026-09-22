@@ -15,7 +15,7 @@ from services.runtime_config import build_client_runtime_config
 
 PRODUCTION_MARKER = "<!-- zappora-production-runtime -->"
 # Bump when production runtime JS/CSS changes; must match production-runtime-loader.js cache key.
-PRODUCTION_RUNTIME_VERSION = "v=10"
+PRODUCTION_RUNTIME_VERSION = "v=12"
 
 
 def post_process_production_html(page_html: str, *, project: Dict[str, Any] | None = None, tenant_config: Dict[str, Any] | None = None, live_url: str = "") -> str:

@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 ROUTE_ROLES: Dict[str, Set[str]] = {
     "analytics": {"admin", "owner"},
     "customers": {"admin", "owner", "trainer", "staff", "employee"},
-    "payments": {"admin", "owner"},
+    "payments": {"admin", "owner", "customer", "trainer", "staff"},
     "inventory": {"admin", "owner", "trainer", "staff"},
     "crm": {"admin", "owner"},
     "api-keys": {"admin", "owner"},
@@ -60,6 +60,8 @@ def role_allows(resource: str, method: str, role: str) -> Tuple[bool, Optional[s
         if method == "POST" and resource == "bookings":
             return True, None
         return False, f"Customers have read-only access to {resource}."
+    if resource == "payments" and normalized == "customer" and method == "GET":
+        return False, "Payment history is available to business admins only."
     return True, None
 
 
