@@ -9,8 +9,33 @@ from services.cognito_oauth_service import PLATFORM_OAUTH_CALLBACK, cognito_doma
 from services.html_completeness import _branding_context
 
 
+def _production_cognito_ids() -> tuple[str, str]:
+    pool_id = os.environ.get("COGNITO_USER_POOL_ID", "")
+    client_id = os.environ.get("COGNITO_APP_CLIENT_ID", "")
+    if pool_id and client_id:
+        return pool_id, client_id
+    try:
+        import json
+        from pathlib import Path
+
+        for candidate in (
+            Path("/var/task/config/aws-production.json"),
+            Path(__file__).resolve().parents[2] / "config" / "aws-production.json",
+        ):
+            if candidate.exists():
+                data = json.loads(candidate.read_text(encoding="utf-8-sig"))
+                cognito = data.get("cognito") or {}
+                pool_id = pool_id or str(cognito.get("userPoolId") or "")
+                client_id = client_id or str(cognito.get("appClientId") or "")
+                break
+    except Exception:
+        pass
+    return pool_id, client_id
+
+
 def _oauth_providers() -> list[str]:
-    if not cognito_domain_prefix() or not os.environ.get("COGNITO_APP_CLIENT_ID"):
+    pool_id, client_id = _production_cognito_ids()
+    if not cognito_domain_prefix() or not client_id or not pool_id:
         return []
     providers: list[str] = []
     if os.environ.get("COGNITO_GOOGLE_ENABLED", "true").lower() in ("1", "true", "yes"):
@@ -47,10 +72,10 @@ def build_client_runtime_config(
             or project.get("businessCategory")
             or "Business"
         ),
-        "authProvider": "cognito" if os.environ.get("COGNITO_USER_POOL_ID") else "local",
+        "authProvider": "cognito" if _production_cognito_ids()[0] else "local",
         "cognitoDomain": cognito_domain_prefix(),
         "cognitoRegion": os.environ.get("COGNITO_REGION") or os.environ.get("AWS_REGION", "us-east-1"),
-        "cognitoClientId": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
+        "cognitoClientId": _production_cognito_ids()[1],
         "oauthProviders": _oauth_providers(),
         "oauthPlatformCallback": PLATFORM_OAUTH_CALLBACK if _oauth_providers() else "",
         "features": tenant_config.get("features", []),

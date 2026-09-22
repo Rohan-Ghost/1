@@ -260,6 +260,7 @@ def run_production_qa_cycle(
     tenant_config: Optional[Dict[str, Any]] = None,
     backend_data: Optional[Dict[str, Any]] = None,
     plan_architecture: Optional[Dict[str, Any]] = None,
+    live_url: str = "",
 ) -> Dict[str, Any]:
     """
     Senior QA workflow:
@@ -286,6 +287,7 @@ def run_production_qa_cycle(
             artifacts=artifacts,
             ir=ir,
             tenant_config=working_tenant,
+            live_url=live_url,
         )
         gate = _finalize_gate(gate)
         gate["cycle"] = cycle

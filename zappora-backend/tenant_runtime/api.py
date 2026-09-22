@@ -205,15 +205,42 @@ def _issue_local_session(tenant_id: str, user: Dict[str, Any]) -> Tuple[str, str
 
 
 def _cognito_role_from_token(token: str, tenant_id: str) -> Optional[str]:
+    from tenant_runtime.cognito_tokens import decode_jwt_payload, fetch_oauth_userinfo, resolve_user_from_cognito_tokens
+    from services.cognito_oauth_service import cognito_domain_prefix
+
     try:
         client = boto3.client("cognito-idp")
         response = client.get_user(AccessToken=token)
         attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
         if attrs.get("custom:tenant_id", tenant_id) != tenant_id:
             return None
-        return attrs.get("custom:role") or "customer"
+        return normalize_role(attrs.get("custom:role") or "customer")
     except ClientError:
-        return None
+        pass
+
+    claims = decode_jwt_payload(token)
+    email = (claims.get("email") or "").lower()
+    if not email:
+        domain = cognito_domain_prefix()
+        info = fetch_oauth_userinfo(token, domain) if domain else {}
+        email = (info.get("email") or "").lower()
+        claims = {**claims, **info}
+    if email:
+        seeded = _find_local_user(tenant_id, email)
+        if seeded and seeded.get("role"):
+            return normalize_role(seeded.get("role"))
+        custom_role = claims.get("custom:role")
+        if custom_role:
+            return normalize_role(custom_role)
+        profile = resolve_user_from_cognito_tokens(
+            access_token=token,
+            region=os.environ.get("COGNITO_REGION") or os.environ.get("AWS_REGION", "us-east-1"),
+            domain=cognito_domain_prefix(),
+        )
+        if profile.get("email"):
+            return normalize_role(profile.get("role") or "customer")
+        return "customer"
+    return None
 
 
 def _verify_cognito_token(token: str, tenant_id: str) -> bool:
@@ -652,13 +679,21 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         result = response.get("AuthenticationResult", {})
         role = "customer"
         name = email.split("@")[0]
-        try:
-            user_info = client.get_user(AccessToken=result.get("AccessToken", ""))
-            attrs = {a["Name"]: a["Value"] for a in user_info.get("UserAttributes", [])}
-            role = attrs.get("custom:role") or role
-            name = attrs.get("name") or name
-        except ClientError:
-            pass
+        from tenant_runtime.cognito_tokens import resolve_user_from_cognito_tokens
+
+        profile = resolve_user_from_cognito_tokens(
+            access_token=result.get("AccessToken", "") or "",
+            id_token=result.get("IdToken", "") or "",
+            region=os.environ.get("COGNITO_REGION") or os.environ.get("AWS_REGION", "us-east-1"),
+        )
+        if profile.get("email"):
+            role = profile.get("role") or role
+            name = profile.get("name") or name
+        else:
+            seeded = _find_local_user(tenant_id, email)
+            if seeded:
+                role = seeded.get("role") or role
+                name = seeded.get("name") or name
         return {
             "accessToken": result.get("AccessToken"),
             "idToken": result.get("IdToken"),
@@ -819,6 +854,9 @@ def dispatch_tenant_request(
                     result.get("role", "customer"),
                     plan_id=(tenant or {}).get("plan_id") or (tenant or {}).get("planId") or "launch",
                 )
+                seeded = _find_local_user(tenant_id, result.get("email", ""))
+                if seeded and seeded.get("role"):
+                    result["role"] = normalize_role(seeded.get("role"))
                 return 200, result
             if segments[1] == "signup" and method == "POST":
                 return 201, signup(tenant_id, body)

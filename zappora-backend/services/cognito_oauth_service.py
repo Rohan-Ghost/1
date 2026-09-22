@@ -49,6 +49,22 @@ def _password_auth_flows(existing: Optional[List[str]] = None) -> List[str]:
     return merged
 
 
+def _oauth_client_settings(current: Dict[str, Any]) -> Dict[str, Any]:
+    """Preserve OAuth + password auth settings when updating the shared app client."""
+    providers = list(current.get("SupportedIdentityProviders") or ["COGNITO", "Google"])
+    if "COGNITO" not in providers:
+        providers.insert(0, "COGNITO")
+    if "Google" not in providers:
+        providers.append("Google")
+    return {
+        "ExplicitAuthFlows": _password_auth_flows(current.get("ExplicitAuthFlows")),
+        "SupportedIdentityProviders": providers,
+        "AllowedOAuthFlows": list(current.get("AllowedOAuthFlows") or ["code"]),
+        "AllowedOAuthScopes": list(current.get("AllowedOAuthScopes") or ["openid", "email", "profile"]),
+        "AllowedOAuthFlowsUserPoolClient": True,
+    }
+
+
 def ensure_password_auth_flows(
     *,
     pool_id: str = "",
@@ -70,15 +86,20 @@ def ensure_password_auth_flows(
         logger.warning("describe_user_pool_client failed: %s", exc)
         return {"skipped": True, "error": str(exc)}
 
-    flows = _password_auth_flows(current.get("ExplicitAuthFlows"))
-    if set(REQUIRED_PASSWORD_AUTH_FLOWS).issubset(set(flows)) and set(flows) == set(current.get("ExplicitAuthFlows") or []):
+    settings = _oauth_client_settings(current)
+    flows = settings["ExplicitAuthFlows"]
+    if (
+        set(REQUIRED_PASSWORD_AUTH_FLOWS).issubset(set(flows))
+        and current.get("SupportedIdentityProviders")
+        and "Google" in (current.get("SupportedIdentityProviders") or [])
+    ):
         return {"updated": False, "explicitAuthFlows": flows}
 
     try:
         client.update_user_pool_client(
             UserPoolId=pool,
             ClientId=client_id,
-            ExplicitAuthFlows=flows,
+            **settings,
         )
     except ClientError as exc:
         logger.warning("ensure_password_auth_flows failed: %s", exc)
@@ -223,7 +244,7 @@ def register_tenant_oauth_urls(
 
     callbacks = _merge_urls(current.get("CallbackURLs") or [], additions)
     logouts = _merge_urls(current.get("LogoutURLs") or [], additions)
-    auth_flows = _password_auth_flows(current.get("ExplicitAuthFlows"))
+    oauth_settings = _oauth_client_settings(current)
 
     try:
         client.update_user_pool_client(
@@ -231,7 +252,7 @@ def register_tenant_oauth_urls(
             ClientId=COGNITO_CLIENT_ID,
             CallbackURLs=callbacks,
             LogoutURLs=logouts,
-            ExplicitAuthFlows=auth_flows,
+            **oauth_settings,
         )
     except ClientError as exc:
         logger.warning("update_user_pool_client failed for tenant %s: %s", tenant_id, exc)
@@ -284,7 +305,7 @@ def cognito_domain_prefix() -> str:
             Path(__file__).resolve().parents[2] / "config" / "aws-production.json",
         ):
             if candidate.exists():
-                data = json.loads(candidate.read_text(encoding="utf-8"))
+                data = json.loads(candidate.read_text(encoding="utf-8-sig"))
                 domain = (data.get("cognito") or {}).get("domain", "")
                 return normalize_cognito_domain(domain)
     except Exception:

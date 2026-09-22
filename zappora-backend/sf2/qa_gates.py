@@ -161,6 +161,7 @@ def run_qa_production(state: Dict[str, Any]) -> Dict[str, Any]:
         tenant_config=tenant_config,
         backend_data=backend,
         plan_architecture=plan_architecture,
+        live_url=live_url,
     )
 
     store_gate = validate_store_readiness(ir)

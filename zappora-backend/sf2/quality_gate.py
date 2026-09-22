@@ -320,6 +320,7 @@ def run_quality_gate(
     artifacts: Dict[str, Any],
     ir: Dict[str, Any],
     tenant_config: Dict[str, Any] | None = None,
+    live_url: str = "",
 ) -> Dict[str, Any]:
     """
     Production quality gate — blocks go-live when critical checks fail.
@@ -355,6 +356,22 @@ def run_quality_gate(
     else:
         warnings.extend(auth_issues)
     warnings.extend(auth_warnings)
+
+    e2e_checks: Dict[str, Any] = {}
+    if live_url and api_url:
+        from sf2.production_e2e_gate import run_production_e2e_gate
+
+        e2e_gate = run_production_e2e_gate(
+            api_url=api_url,
+            live_url=live_url,
+            tenant_config=tenant_config,
+        )
+        e2e_checks = e2e_gate.get("checks") or {}
+        if _strict_mode():
+            issues.extend(e2e_gate.get("issues") or [])
+        else:
+            warnings.extend(e2e_gate.get("issues") or [])
+        warnings.extend(e2e_gate.get("warnings") or [])
 
     feature_issues, feature_warnings, feature_checks = validate_tenant_features(
         api_url,
@@ -428,5 +445,6 @@ def run_quality_gate(
             "providers": feature_checks.get("providers", {}),
             "verticalGate": vert_checks,
             "mobileArtifacts": len(mobile_issues) == 0,
+            "productionE2E": e2e_checks,
         },
     }

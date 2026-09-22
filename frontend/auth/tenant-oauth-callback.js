@@ -25,7 +25,14 @@ async function exchangeViaTenantApi(apiUrl, code, redirectUri) {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `OAuth callback failed (${res.status})`);
+    let message = text || `OAuth callback failed (${res.status})`;
+    try {
+      const parsed = JSON.parse(text);
+      message = parsed.error || parsed.message || message;
+    } catch {
+      /* plain text error body */
+    }
+    throw new Error(message);
   }
   return res.json();
 }
@@ -68,14 +75,29 @@ async function main() {
     };
     const session = {
       user,
-      token: result.accessToken || result.idToken,
+      token: result.idToken || result.accessToken,
       expiresAt: Date.now() + (result.expiresIn || 3600) * 1000,
     };
-    localStorage.setItem(sessionKey(tenantId), JSON.stringify(session));
+    const relay = {
+      user,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      tenantId,
+    };
+    if (tenantId) {
+      try {
+        localStorage.setItem(sessionKey(tenantId), JSON.stringify(session));
+      } catch (_) { /* ignore */ }
+    }
     status.textContent = 'Success! Redirecting to your app…';
     const target = returnUrl || '/';
     const url = new URL(target, window.location.origin);
     url.searchParams.set('zappora_oauth', '1');
+    const relayPayload = btoa(unescape(encodeURIComponent(JSON.stringify(relay))))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    url.hash = `zappora_session=${relayPayload}`;
     window.location.replace(url.toString());
   } catch (err) {
     status.textContent = err.message || 'Sign-in failed. Please close this window and try again.';

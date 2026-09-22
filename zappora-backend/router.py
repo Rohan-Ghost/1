@@ -22,15 +22,33 @@ def register(method: str, path: str, handler: Handler) -> None:
     _ROUTES[(method.upper(), _normalize_path(path))] = handler
 
 
+def _is_tenant_app_origin(origin: str) -> bool:
+    lowered = (origin or "").strip().lower()
+    if not lowered.startswith("http"):
+        return False
+    return any(
+        lowered.endswith(suffix)
+        for suffix in (
+            ".amplifyapp.com",
+            ".cloudfront.net",
+            ".zappora.co",
+            ".zappora.app",
+        )
+    ) or lowered in ("https://zappora.co", "https://www.zappora.co")
+
+
 def _cors_headers(event: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     allowed_raw = os.environ.get("ALLOWED_ORIGINS") or os.environ.get("ALLOWED_ORIGIN", "*")
     origins = [item.strip() for item in allowed_raw.split(",") if item.strip()]
     origin = origins[0] if origins else "*"
-    if event and origins and origins[0] != "*":
+    if event:
         headers = event.get("headers") or {}
         request_origin = headers.get("origin") or headers.get("Origin") or ""
-        if request_origin in origins:
-            origin = request_origin
+        if request_origin:
+            if origins and (origins[0] == "*" or request_origin in origins):
+                origin = request_origin if origins[0] != "*" else request_origin
+            elif _is_tenant_app_origin(request_origin):
+                origin = request_origin
     return {
         "Access-Control-Allow-Origin": origin,
         "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Tenant-Api-Key",

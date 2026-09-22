@@ -14,6 +14,8 @@ from services.runtime_config import build_client_runtime_config
 
 
 PRODUCTION_MARKER = "<!-- zappora-production-runtime -->"
+# Bump when production runtime JS/CSS changes; must match production-runtime-loader.js cache key.
+PRODUCTION_RUNTIME_VERSION = "v=10"
 
 
 def post_process_production_html(page_html: str, *, project: Dict[str, Any] | None = None, tenant_config: Dict[str, Any] | None = None, live_url: str = "") -> str:
@@ -79,7 +81,7 @@ def inject_production_runtime(page_html: str, config: Dict[str, Any]) -> str:
     safe_config.pop("apiKey", None)
 
     config_payload = json.dumps(safe_config, ensure_ascii=True)
-    v = "v=7"
+    v = PRODUCTION_RUNTIME_VERSION
     base = _runtime_assets_base()
     injection = (
         f"{PRODUCTION_MARKER}\n"

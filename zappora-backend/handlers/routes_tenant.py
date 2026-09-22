@@ -50,16 +50,7 @@ def _handle_tenant_api(event: Dict[str, Any], context) -> Dict[str, Any]:
         query=query,
         raw_body=raw_bytes,
     )
-    result = response(status_code, payload)
-    origin = _headers_from_event(event).get("origin", "")
-    if origin and (
-        origin.endswith(".cloudfront.net")
-        or origin.endswith(".zappora.co")
-        or origin.endswith(".zappora.app")
-        or origin.endswith(".amplifyapp.com")
-    ):
-        result["headers"]["Access-Control-Allow-Origin"] = origin
-    return result
+    return response(status_code, payload, event)
 
 
 def register_tenant_routes() -> None:

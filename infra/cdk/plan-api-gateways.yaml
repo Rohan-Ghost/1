@@ -15,8 +15,7 @@ Resources:
       ProtocolType: HTTP
       CorsConfiguration:
         AllowOrigins:
-          - https://zappora.co
-          - https://d1m9w6nt5ms7rk.cloudfront.net
+          - "*"
         AllowMethods:
           - GET
           - POST
@@ -35,8 +34,7 @@ Resources:
       ProtocolType: HTTP
       CorsConfiguration:
         AllowOrigins:
-          - https://zappora.co
-          - https://d1m9w6nt5ms7rk.cloudfront.net
+          - "*"
         AllowMethods:
           - GET
           - POST
@@ -55,8 +53,7 @@ Resources:
       ProtocolType: HTTP
       CorsConfiguration:
         AllowOrigins:
-          - https://zappora.co
-          - https://d1m9w6nt5ms7rk.cloudfront.net
+          - "*"
         AllowMethods:
           - GET
           - POST

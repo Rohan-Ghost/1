@@ -124,24 +124,32 @@ def exchange_authorization_code(code: str, redirect_uri: str) -> Dict[str, Any]:
         raise ValueError("OAuth sign-in failed. Please try again.") from exc
 
     access_token = payload.get("access_token") or ""
+    id_token = payload.get("id_token") or ""
     if not access_token:
         raise ValueError("OAuth response missing access token.")
 
-    client = boto3.client("cognito-idp", region_name=COGNITO_REGION)
-    user_info = client.get_user(AccessToken=access_token)
-    attrs = {a["Name"]: a["Value"] for a in user_info.get("UserAttributes", [])}
-    email = (attrs.get("email") or "").lower()
-    name = attrs.get("name") or (email.split("@")[0] if email else "User")
-    role = normalize_role(attrs.get("custom:role") or "customer")
+    from tenant_runtime.cognito_tokens import resolve_user_from_cognito_tokens
+
+    profile = resolve_user_from_cognito_tokens(
+        access_token=access_token,
+        id_token=id_token,
+        region=COGNITO_REGION,
+        domain=COGNITO_DOMAIN,
+    )
+    email = profile.get("email") or ""
+    if not email:
+        raise ValueError("OAuth sign-in did not return an email address.")
+    name = profile.get("name") or email.split("@")[0]
+    role = normalize_role(profile.get("role") or "customer")
     return {
         "accessToken": access_token,
-        "idToken": payload.get("id_token"),
+        "idToken": id_token,
         "refreshToken": payload.get("refresh_token"),
         "expiresIn": payload.get("expires_in", 3600),
         "email": email,
         "name": name,
         "role": role,
-        "userSub": attrs.get("sub") or user_info.get("Username"),
+        "userSub": profile.get("userSub") or email,
         "mode": "cognito_oauth",
     }
 
@@ -153,9 +161,19 @@ def ensure_oauth_user_tenant(
     role: str = "customer",
     plan_id: str = "launch",
 ) -> None:
-    """Tag federated users with tenant + customer role when attributes are missing."""
+    """Tag federated users with tenant + seeded role when attributes are missing."""
     if not COGNITO_POOL_ID or not email:
         return
+    try:
+        from tenant_runtime.repository import list_entities
+
+        for item in list_entities(tenant_id, "USER", limit=50):
+            if (item.get("email") or "").lower() == email.lower():
+                role = item.get("role") or role
+                name = item.get("name") or name
+                break
+    except Exception:
+        pass
     client = boto3.client("cognito-idp", region_name=COGNITO_REGION)
     try:
         client.admin_update_user_attributes(

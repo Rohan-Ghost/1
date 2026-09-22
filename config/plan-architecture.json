@@ -5,37 +5,37 @@
     "platformApiId":  "umb7hbo965",
     "platformApiBaseUrl":  "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
     "clientStack":  {
-                      "architectureVersion":  2,
-                      "architectureName":  "typescript-nextjs-expo",
-                      "language":  "typescript",
-                      "web":  {
-                                  "framework":  "nextjs",
-                                  "router":  "app",
-                                  "output":  "export",
-                                  "deployTarget":  "amplify"
-                              },
-                      "mobile":  {
-                                     "framework":  "react-native",
-                                     "toolchain":  "expo",
-                                     "buildTool":  "expo-eas",
-                                     "androidShell":  "expo",
-                                     "iosShell":  "expo"
-                                 },
-                      "monorepo":  {
-                                       "tool":  "turborepo",
-                                       "packages":  [
-                                                        "packages/ui",
-                                                        "packages/domain",
-                                                        "apps/web",
-                                                        "apps/mobile"
-                                                    ]
+                        "architectureVersion":  2,
+                        "architectureName":  "typescript-nextjs-expo",
+                        "language":  "typescript",
+                        "web":  {
+                                    "framework":  "nextjs",
+                                    "router":  "app",
+                                    "output":  "export",
+                                    "deployTarget":  "amplify"
+                                },
+                        "mobile":  {
+                                       "framework":  "react-native",
+                                       "toolchain":  "expo",
+                                       "buildTool":  "expo-eas",
+                                       "androidShell":  "expo",
+                                       "iosShell":  "expo"
                                    },
-                      "nativeOverride":  {
-                                             "android":  "kotlin",
-                                             "ios":  "swift",
-                                             "when":  "maximum_native_performance"
-                                         }
-                  },
+                        "monorepo":  {
+                                         "tool":  "turborepo",
+                                         "packages":  [
+                                                          "packages/ui",
+                                                          "packages/domain",
+                                                          "apps/web",
+                                                          "apps/mobile"
+                                                      ]
+                                     },
+                        "nativeOverride":  {
+                                               "android":  "kotlin",
+                                               "ios":  "swift",
+                                               "when":  "maximum_native_performance"
+                                           }
+                    },
     "plans":  {
                   "launch":  {
                                  "planId":  "launch",

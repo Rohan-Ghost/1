@@ -673,6 +673,9 @@
         }
         if (el.dataset.oauth) {
           try {
+            if (this.view === 'booking-wizard') {
+              global.ZapporaProductionSiteBridge?.setPendingView?.('booking-wizard');
+            }
             await this.runtime.signInWithProvider(el.dataset.oauth);
           } catch (err) {
             this.loginError = err.message || 'Social sign-in failed';
@@ -796,38 +799,53 @@
         const form = e.target;
         if (form.dataset.form === 'login') {
           e.preventDefault();
-          const email = form.email.value.trim();
-          const password = form.password.value;
+          const email = (form.querySelector('[name="email"]')?.value || '').trim();
+          const password = form.querySelector('[name="password"]')?.value || '';
+          const submitBtn = form.querySelector('button[type="submit"]');
+          if (submitBtn) submitBtn.disabled = true;
           try {
             await this.runtime.signIn(email, password);
             this.loginError = '';
             this.view = 'dashboard';
+            this.render();
+            this.bind();
             await this.refresh();
-            global.ZapporaProductionSiteBridge?.updateAuthUi?.();
+            global.ZapporaProductionSiteBridge?.afterAuthSuccess?.(false);
           } catch (err) {
             this.loginError = err.message || 'Log in failed';
             this.render(); this.bind();
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
           }
           return;
         }
         if (form.dataset.form === 'signup') {
           e.preventDefault();
-          const name = form.name.value.trim();
-          const email = form.email.value.trim();
-          const password = form.password.value;
+          const name = (form.querySelector('[name="name"]')?.value || '').trim();
+          const email = (form.querySelector('[name="email"]')?.value || '').trim();
+          const password = form.querySelector('[name="password"]')?.value || '';
+          const submitBtn = form.querySelector('button[type="submit"]');
+          if (submitBtn) submitBtn.disabled = true;
           try {
             await this.runtime.signUp(email, password, name, 'customer');
             if (!this.runtime.getSession().authenticated) {
               await this.runtime.signIn(email, password);
             }
+            if (!this.runtime.getSession().authenticated) {
+              throw new Error('Account created. Please sign in with your email and password.');
+            }
             this.loginError = '';
             this.authMode = 'login';
             this.view = 'dashboard';
+            this.render();
+            this.bind();
             await this.refresh();
-            global.ZapporaProductionSiteBridge?.updateAuthUi?.();
+            global.ZapporaProductionSiteBridge?.afterAuthSuccess?.(false);
           } catch (err) {
             this.loginError = err.message || 'Sign up failed';
             this.render(); this.bind();
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
           }
           return;
         }

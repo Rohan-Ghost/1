@@ -38,3 +38,33 @@ Every app that completes the **SF2 production Step Function** must ship with **w
 3. **Quality gate** — `sf2/feature_quality_gate.py` runs smoke tests for every feature in `tenant.features[]` / plan modules before go-live. Set `SF2_QUALITY_GATE_STRICT=true` to block deploy on failure.
 
 Required Lambda env for Growth/Scale payments: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
+
+## Platform auth pipeline (every new app — do not regress)
+
+### Deploy-time (SF2 `sf2-stage-deploy-web`)
+
+1. **Amplify live URL** — `amplify_hosting_service.deploy_to_amplify()` injects `build_client_runtime_config()` (Cognito + `oauthProviders` + `adminOnboarding` from `provisionedAccess`).
+2. **Cognito callbacks** — `sync_tenant_oauth_rbac()` in `deploy_web` handler registers Amplify/custom URLs and preserves `ExplicitAuthFlows` + `SupportedIdentityProviders` (`cognito_oauth_service.py`).
+3. **Runtime loader** — HTML must include `production-runtime-loader.js?{PRODUCTION_RUNTIME_VERSION}` from `web_deploy_service.py` (keep in sync with `frontend/runtime/production-runtime-loader.js`).
+
+### Tenant API (Launch/Growth/Scale gateways)
+
+1. **CORS** — `infra/cdk/plan-api-gateways.yaml` allows `*` origins; `router.py` echoes Amplify/CloudFront origins on responses.
+2. **OAuth token exchange** — `tenant_runtime/oauth_auth.py` + `cognito_tokens.py`: use **ID token / userInfo**, not `GetUser` on OAuth access tokens (scope error).
+3. **Password sign-in** — `ALLOW_USER_PASSWORD_AUTH` via `ensure_password_auth_flows()` before provision; admin role from ID token + seeded USER entities.
+
+### Browser runtime (Layer 2)
+
+1. **Google/Apple** — Redirect via `zappora.co/auth/tenant-oauth-callback.html`; session relay `#zappora_session=` + `production-site-bridge.js` auth badge + pending booking intent.
+2. **Public site UX** — Logged-in users see top-right account badge; Book appointment must not re-prompt login when session exists.
+
+### QA gate (blocks go-live when `SF2_QUALITY_GATE_STRICT=true`)
+
+1. `sf2/production_e2e_gate.py` — CORS preflight from live Amplify origin, live config has `oauthProviders` + `cognitoClientId`, OAuth authorize smoke, provisioned admin sign-in.
+2. Wired in `run_quality_gate()` with `live_url` from `run_qa_production()`.
+
+### After changing `frontend/runtime/*` or auth backend
+
+1. Run `scripts/sync-production-runtime-s3.ps1` and invalidate CloudFront `E3QNG00FON1BAQ` (`/runtime/*`).
+2. Deploy `Order-Creation-Lambda` and SF2 distributed Lambdas (`scripts/deploy-lambda-umb7hbo965.ps1`, `scripts/deploy-sf2-distributed.ps1`).
+3. Bump `PRODUCTION_RUNTIME_VERSION` in `web_deploy_service.py` and `production-runtime-loader.js` together.

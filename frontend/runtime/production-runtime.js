@@ -219,7 +219,7 @@
         method: 'POST',
         body: JSON.stringify({ email, password, role: roleHint }),
       });
-      const role = result.role || roleHint || 'customer';
+      let role = result.role || roleHint || inferRole(email);
       const user = {
         email: result.email || email,
         name: result.name || email.split('@')[0],
@@ -274,20 +274,53 @@
     restoreOAuthSessionFromRelay() {
       const config = readConfig();
       const params = new URLSearchParams(global.location.search);
-      if (!params.get('zappora_oauth') || !config.tenantId) return false;
+      const oauthReturn = params.get('zappora_oauth') === '1';
       try {
-        const raw = global.localStorage.getItem(`zappora_session_${config.tenantId}`);
-        if (!raw) return false;
-        const session = JSON.parse(raw);
-        if (session.token && session.user) {
-          saveSession(session.user, session.token, Math.max(60, Math.floor((session.expiresAt - Date.now()) / 1000)));
-          params.delete('zappora_oauth');
-          const clean = params.toString();
-          global.history.replaceState({}, '', global.location.pathname + (clean ? `?${clean}` : ''));
-          return true;
+        const hash = String(global.location.hash || '').replace(/^#/, '');
+        const relayMatch = hash.match(/(?:^|&)zappora_session=([^&]+)/);
+        if (relayMatch && relayMatch[1]) {
+          const padded = relayMatch[1] + '='.repeat((4 - (relayMatch[1].length % 4)) % 4);
+          const decoded = decodeURIComponent(escape(atob(padded.replace(/-/g, '+').replace(/_/g, '/'))));
+          const relay = JSON.parse(decoded);
+          if (relay.token && relay.user) {
+            saveSession(
+              relay.user,
+              relay.token,
+              Math.max(60, Math.floor(((relay.expiresAt || Date.now() + 3600000) - Date.now()) / 1000)),
+            );
+            this._stripOAuthRelayFromUrl(params);
+            return true;
+          }
         }
-      } catch (_) { /* ignore */ }
+        if (oauthReturn && config.tenantId) {
+          const raw = global.localStorage.getItem(`zappora_session_${config.tenantId}`);
+          if (raw) {
+            const session = JSON.parse(raw);
+            if (session.token && session.user) {
+              saveSession(
+                session.user,
+                session.token,
+                Math.max(60, Math.floor((session.expiresAt - Date.now()) / 1000)),
+              );
+              this._stripOAuthRelayFromUrl(params);
+              return true;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[ZapporaProduction] OAuth session relay failed:', err);
+      }
       return false;
+    },
+
+    _stripOAuthRelayFromUrl(params) {
+      const searchParams = params || new URLSearchParams(global.location.search);
+      searchParams.delete('zappora_oauth');
+      searchParams.delete('code');
+      searchParams.delete('state');
+      const clean = searchParams.toString();
+      const path = global.location.pathname || '/';
+      global.history.replaceState({}, '', path + (clean ? `?${clean}` : ''));
     },
 
     supportsOAuth() {
@@ -332,10 +365,11 @@
       const user = {
         email: result.email,
         name: result.name || (result.email || '').split('@')[0],
-        role: result.role || 'customer',
+        role: result.role || inferRole(result.email) || 'customer',
         id: result.userSub || result.email,
       };
-      saveSession(user, result.accessToken || result.idToken, result.expiresIn || 3600);
+      const sessionToken = result.accessToken || result.idToken;
+      saveSession(user, sessionToken, result.expiresIn || 3600);
       params.delete('code');
       params.delete('state');
       const clean = params.toString();
