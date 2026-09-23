@@ -227,6 +227,11 @@
       staffPortalEyebrow: 'Stylist Portal',
       customerPortalEyebrow: 'Client Portal',
       kpis: { today: "Today's appointments", pending: 'Pending', customers: 'Active clients', revenue: 'Monthly revenue' },
+      customerDashboard: {
+        kpi1: 'Upcoming appointments',
+        kpi2: 'Active package',
+        empty: 'No upcoming appointments. Book your next visit!',
+      },
       roles: { admin: BEAUTY_ADMIN_NAV, trainer: BEAUTY_TRAINER_NAV, customer: BEAUTY_CUSTOMER_NAV },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Salon Owner' },

@@ -23,8 +23,32 @@ ROLE_LABELS: Dict[str, str] = {
 
 
 def _owner_email_from_project(project: Dict[str, Any]) -> str:
+    """Business owner's email — always becomes the provisioned admin account."""
     org = project.get("organization") or {}
-    return (org.get("email") or project.get("ownerEmail") or "").strip().lower()
+    workspace = project.get("workspace") or {}
+    preview = project.get("preview") or {}
+    biz = (
+        project.get("businessConfiguration")
+        or preview.get("businessConfiguration")
+        or workspace.get("businessConfiguration")
+        or {}
+    )
+    candidates = [
+        org.get("email"),
+        project.get("ownerEmail"),
+        workspace.get("ownerEmail"),
+        workspace.get("email"),
+        biz.get("email"),
+        project.get("userEmail"),
+        (project.get("user") or {}).get("email"),
+        (project.get("billing") or {}).get("email"),
+        (project.get("payment") or {}).get("customerEmail"),
+    ]
+    for raw in candidates:
+        email = str(raw or "").strip().lower()
+        if email and "@" in email:
+            return email
+    return ""
 
 
 def apply_owner_email_to_seeds(seed_list: List[Dict[str, Any]], owner_email: str) -> List[Dict[str, Any]]:
@@ -72,8 +96,13 @@ def build_provisioned_access(
         if role == "admin" and not admin_account:
             admin_account = account
 
-    if owner_email and admin_account:
-        admin_account = {**admin_account, "email": owner_email.strip().lower(), "username": owner_email.strip().lower()}
+    owner_norm = (owner_email or "").strip().lower()
+    if owner_norm and admin_account:
+        admin_account = {**admin_account, "email": owner_norm, "username": owner_norm}
+        for i, acct in enumerate(accounts):
+            if (acct.get("role") or "").lower() in ("admin", "owner"):
+                accounts[i] = {**acct, "email": owner_norm, "username": owner_norm}
+                break
 
     pool = os.environ.get("COGNITO_USER_POOL_ID", "")
     region = os.environ.get("COGNITO_REGION") or os.environ.get("AWS_REGION", "us-east-1")

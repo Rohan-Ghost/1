@@ -121,12 +121,14 @@ def provision_tenant_runtime(
     api_key = _generate_api_key(tenant_id, project_id)
     api_url = f"{_api_base_url(plan_id)}/{tenant_id}"
 
+    owner_email = _owner_email_from_project(project)
     tenant_record = {
         "tenant_id": tenant_id,
         "project_id": project_id,
         "app_name": app_name,
         "vertical": vertical,
         "plan_id": plan_id,
+        "owner_email": owner_email or "",
         "features": entitled_features,
         "api_modules": list(entitlements.get("apiModules") or plan_arch.get("apiModules", [])),
         "compliance_zone": compliance_zone,
@@ -149,7 +151,6 @@ def provision_tenant_runtime(
     cognito_result: Dict[str, Any] = {"provisioned": 0, "mode": "skipped"}
     try:
         put_tenant(tenant_record)
-        owner_email = _owner_email_from_project(project)
         seed_list = seeds_for_vertical(vertical, app_name, owner_email=owner_email)
         if bedrock_backend and bedrock_backend.get("custom") and bedrock_backend.get("data"):
             seed_list = _merge_bedrock_seeds(seed_list, bedrock_backend["data"])

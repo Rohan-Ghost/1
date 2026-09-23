@@ -137,6 +137,24 @@
         durationMin: s.durationMin || 60,
         category: s.category || 'general',
         popular: Boolean(s.featured || s.popular),
+        active: s.active !== false,
+        imageUrl: s.imageUrl || '',
+        description: s.description || '',
+      }));
+    },
+
+    async getPackages() {
+      const data = await request(readConfig(), '/packages', { method: 'GET' });
+      return (data.packages || []).map((p) => ({
+        id: p.planId || p.id,
+        planId: p.planId || p.id,
+        entityId: p.id || p.entity_id || p.planId,
+        name: p.name,
+        price: p.price || 0,
+        periodLabel: p.periodLabel || '/month',
+        features: p.features || [],
+        popular: Boolean(p.popular),
+        active: p.active !== false,
       }));
     },
 
@@ -412,16 +430,17 @@
       const session = getSession();
       const isAdmin = isAdminRole(session.user?.role);
       const isStaff = isAdmin || isTrainerRole(session.user?.role);
-      const [services, bookings, customers, analytics, branding] = await Promise.all([
+      const [services, packages, bookings, customers, analytics, branding] = await Promise.all([
         this.getServices().catch(() => []),
+        this.getPackages().catch(() => []),
         session.authenticated ? this.getBookings().catch(() => []) : Promise.resolve([]),
         isStaff ? this.getCustomers().catch(() => []) : Promise.resolve([]),
         isAdmin ? this.getAnalytics().catch(() => ({})) : Promise.resolve({}),
         isAdmin ? this.getBranding().catch(() => ({})) : Promise.resolve({}),
       ]);
-      this._cache = { services, bookings, customers, analytics, branding };
+      this._cache = { services, packages, bookings, customers, analytics, branding };
       this.bindLiveData();
-      emit('data.refresh', { services, bookings, analytics });
+      emit('data.refresh', { services, packages, bookings, analytics });
       return this._cache;
     },
 
@@ -452,25 +471,48 @@
     },
 
     listPlans() {
+      const fromApi = (this._cache?.packages || []).filter((p) => p.active !== false);
+      if (fromApi.length) {
+        return fromApi.map((p) => ({
+          id: p.planId || p.id,
+          name: p.name,
+          price: p.price,
+          popular: Boolean(p.popular),
+          features: p.features || [],
+          periodLabel: p.periodLabel || '/month',
+          entityId: p.entityId,
+        }));
+      }
+      return this._fallbackPlans();
+    },
+
+    _fallbackPlans() {
       const config = readConfig();
       const vertical = (config.vertical || 'fitness').toLowerCase();
       if (vertical.includes('beaut') || vertical.includes('salon') || vertical.includes('spa')) {
         return [
-          { id: 'starter', name: 'Glow Starter', price: 999, popular: false, features: ['2 services/month', 'Priority booking', 'Member offers'] },
-          { id: 'pro', name: 'Radiance Pro', price: 2499, popular: true, features: ['Unlimited basic services', '10% product discount', 'Free head massage monthly'] },
-          { id: 'enterprise', name: 'Elite Membership', price: 5999, popular: false, features: ['All services included', 'Home visits', 'Dedicated stylist', 'Bridal package credit'] },
+          { id: 'starter', name: 'Glow Starter', price: 999, popular: false, features: ['Haircut & blow dry', 'Basic facial', 'Online booking'], periodLabel: ' Per visit' },
+          { id: 'pro', name: 'Radiance Pro', price: 2499, popular: true, features: ['2 premium services', 'Priority slots', '10% retail off'], periodLabel: '/month' },
+          { id: 'enterprise', name: 'Bridal Elite', price: 24999, popular: false, features: ['Pre-wedding trials', 'Bridal hair & makeup', 'Dedicated stylist'], periodLabel: '/package' },
         ];
       }
       if (vertical.includes('fit') || vertical.includes('gym')) {
         return [
-          { id: 'starter', name: 'Starter', price: 999, popular: false, features: ['Up to 100 members', 'QR attendance', 'UPI payments', 'Basic analytics'] },
-          { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['Up to 500 members', 'Biometric + QR', 'GST billing', 'Workout plans', 'Class scheduling'] },
-          { id: 'enterprise', name: 'Enterprise', price: 5999, popular: false, features: ['Unlimited members', 'Multi-branch', 'White-label app', 'API access'] },
+          { id: 'starter', name: 'Starter', price: 999, popular: false, features: ['Gym access', 'Group classes', 'UPI payments'] },
+          { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['PT sessions', 'Nutrition plan', 'Priority booking'] },
+          { id: 'enterprise', name: 'Enterprise', price: 5999, popular: false, features: ['Unlimited classes', 'Multi-branch', 'API access'] },
+        ];
+      }
+      if (vertical.includes('food') || vertical.includes('restaurant') || vertical.includes('cafe')) {
+        return [
+          { id: 'starter', name: 'Dine-in', price: 499, popular: false, features: ['Table booking', 'Chef specials'] },
+          { id: 'pro', name: "Chef's Table", price: 1499, popular: true, features: ['Tasting menu', 'Priority seating'] },
+          { id: 'enterprise', name: 'Private dining', price: 9999, popular: false, features: ['Custom menu', 'Dedicated host'] },
         ];
       }
       return [
-        { id: 'basic', name: 'Basic', price: 999, popular: false, features: ['Core features', 'Email support'] },
-        { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['All Basic', 'Payments', 'Analytics'] },
+        { id: 'starter', name: 'Starter', price: 999, popular: false, features: ['Core features', 'Email support'] },
+        { id: 'pro', name: 'Pro', price: 2499, popular: true, features: ['All Starter', 'Payments', 'Analytics'] },
         { id: 'enterprise', name: 'Enterprise', price: 5999, popular: false, features: ['Unlimited', 'API', 'White-label'] },
       ];
     },
@@ -669,7 +711,26 @@
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
+      await this.refreshCache();
       return data;
+    },
+
+    async createService(payload) {
+      const data = await request(readConfig(), '/services', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      await this.refreshCache();
+      return data;
+    },
+
+    async updatePackage(packageId, payload) {
+      const data = await request(readConfig(), `/packages/${encodeURIComponent(packageId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      await this.refreshCache();
+      return data.package || data;
     },
 
     getAdminOnboarding() {

@@ -52,6 +52,32 @@ def _staff(entity_id: str, name: str, specialty: str, role: str = "stylist") -> 
     }
 
 
+def _package(
+    entity_id: str,
+    name: str,
+    price: int,
+    plan_id: str,
+    period_label: str,
+    features: List[str],
+    *,
+    popular: bool = False,
+) -> Dict[str, Any]:
+    return {
+        "entity_type": "PACKAGE",
+        "entity_id": entity_id,
+        "data": {
+            "name": name,
+            "price": price,
+            "planId": plan_id,
+            "periodLabel": period_label,
+            "features": features,
+            "popular": popular,
+            "currency": "INR",
+            "active": True,
+        },
+    }
+
+
 def _inventory(entity_id: str, sku: str, name: str, qty: int, price: int) -> Dict[str, Any]:
     return {
         "entity_type": "INVENTORY",
@@ -121,13 +147,79 @@ BEAUTY_STAFF = [
 ]
 
 
+VERTICAL_PACKAGES: Dict[str, List[Dict[str, Any]]] = {
+    "beauty": [
+        _package(
+            "pkg-starter",
+            "Glow Starter",
+            999,
+            "starter",
+            " Per visit",
+            ["Haircut & blow dry", "Basic facial", "Online booking"],
+        ),
+        _package(
+            "pkg-pro",
+            "Radiance Pro",
+            2499,
+            "pro",
+            "/month",
+            ["2 premium services", "Priority slots", "10% retail off"],
+            popular=True,
+        ),
+        _package(
+            "pkg-enterprise",
+            "Bridal Elite",
+            24999,
+            "enterprise",
+            "/package",
+            ["Pre-wedding trials", "Bridal hair & makeup", "Dedicated stylist"],
+        ),
+    ],
+    "fitness": [
+        _package("pkg-starter", "Starter", 999, "starter", "/month", ["Gym access", "Group classes", "UPI payments"]),
+        _package("pkg-pro", "Pro", 2499, "pro", "/month", ["PT sessions", "Nutrition plan", "Priority booking"], popular=True),
+        _package("pkg-enterprise", "Enterprise", 5999, "enterprise", "/month", ["Unlimited classes", "Multi-branch", "API access"]),
+    ],
+    "food": [
+        _package("pkg-starter", "Dine-in", 499, "starter", " per cover", ["Table booking", "Chef specials"]),
+        _package("pkg-pro", "Chef's Table", 1499, "pro", " per guest", ["Tasting menu", "Priority seating"], popular=True),
+        _package("pkg-enterprise", "Private dining", 9999, "enterprise", " event", ["Custom menu", "Dedicated host"]),
+    ],
+    "retail": [
+        _package("pkg-starter", "Shopper", 0, "starter", "", ["Free delivery over ₹999", "Member pricing"]),
+        _package("pkg-pro", "Style Club", 499, "pro", "/month", ["10% off catalog", "Early sale access"], popular=True),
+        _package("pkg-enterprise", "VIP Wholesale", 4999, "enterprise", "/year", ["Bulk pricing", "Dedicated associate"]),
+    ],
+    "education": [
+        _package("pkg-starter", "Trial learner", 0, "starter", "", ["1 trial class", "Community access"]),
+        _package("pkg-pro", "Monthly batch", 2999, "pro", "/month", ["Live classes", "Assignments"], popular=True),
+        _package("pkg-enterprise", "Certification track", 14999, "enterprise", "/course", ["Exam prep", "1:1 mentor"]),
+    ],
+    "field": [
+        _package("pkg-starter", "Pay per visit", 799, "starter", "/visit", ["Standard SLA", "Digital invoice"]),
+        _package("pkg-pro", "Home care AMC", 4999, "pro", "/year", ["2 preventive visits", "Priority dispatch"], popular=True),
+        _package("pkg-enterprise", "Enterprise SLA", 24999, "enterprise", "/year", ["24×7 dispatch", "Multi-site"]),
+    ],
+    "real_estate": [
+        _package("pkg-starter", "Buyer assist", 0, "starter", "", ["Site visits", "Listing alerts"]),
+        _package("pkg-pro", "Premium buyer", 9999, "pro", "/engagement", ["Dedicated agent", "Negotiation support"], popular=True),
+        _package("pkg-enterprise", "Developer tie-up", 49999, "enterprise", "/project", ["Bulk inventory", "CRM access"]),
+    ],
+    "business": [
+        _package("pkg-starter", "Starter advisory", 999, "starter", "/session", ["Discovery call", "Action plan"]),
+        _package("pkg-pro", "Growth retainer", 24999, "pro", "/month", ["Weekly sync", "Dashboards"], popular=True),
+        _package("pkg-enterprise", "Transformation", 99999, "enterprise", "/program", ["Workshops", "Change management"]),
+    ],
+}
+
 VERTICAL_SEEDS: Dict[str, List[Dict[str, Any]]] = {
     "beauty": [
-        _service("svc-haircut", "Haircut & Styling", 599, 45, "hair"),
-        _service("svc-color", "Hair Color", 1499, 90, "hair"),
-        _service("svc-facial", "Luxury Facial", 899, 60, "skin"),
-        _service("svc-manicure", "Manicure", 499, 40, "nails"),
-        _service("svc-massage", "Head Massage", 399, 30, "wellness"),
+        _service("svc-haircut", "Signature haircut & style", 899, 45, "hair"),
+        _service("svc-keratin", "Keratin smoothing treatment", 3499, 120, "hair"),
+        _service("svc-bridal", "Bridal makeup trial", 2499, 90, "makeup"),
+        _service("svc-facial", "Luxury spa facial", 1799, 60, "skin"),
+        _service("svc-manicure", "Manicure & gel finish", 699, 40, "nails"),
+        _service("svc-color", "Hair colour & highlights", 2199, 90, "hair"),
     ],
     "fitness": [
         _service("svc-yoga", "Yoga Class", 499, 60, "class"),
@@ -220,6 +312,23 @@ def seeds_for_vertical(vertical: str, app_name: str, owner_email: str = "") -> L
     staff: List[Dict[str, Any]] = []
     if key in ("beauty", "salon", "spa"):
         staff = list(BEAUTY_STAFF)
+    packages: List[Dict[str, Any]] = []
+    if key in ("beauty", "salon", "spa"):
+        packages = list(VERTICAL_PACKAGES.get("beauty", []))
+    elif key in ("fitness", "gym", "health"):
+        packages = list(VERTICAL_PACKAGES.get("fitness", []))
+    elif key in ("food", "restaurant", "cafe", "f&b", "fnb"):
+        packages = list(VERTICAL_PACKAGES.get("food", []))
+    elif key in ("retail", "shop", "store", "ecommerce"):
+        packages = list(VERTICAL_PACKAGES.get("retail", []))
+    elif key in ("education", "edtech", "coaching", "academy"):
+        packages = list(VERTICAL_PACKAGES.get("education", []))
+    elif key in ("field", "field_services", "hvac", "plumbing"):
+        packages = list(VERTICAL_PACKAGES.get("field", []))
+    elif key in ("real_estate", "realestate", "property"):
+        packages = list(VERTICAL_PACKAGES.get("real_estate", []))
+    elif key in ("business", "services", "b2b", "consulting"):
+        packages = list(VERTICAL_PACKAGES.get("business", []))
     if app_name and base:
         base[0] = {**base[0], "data": {**base[0]["data"], "featured": True, "appName": app_name}}
-    return base + staff + users
+    return base + packages + staff + users

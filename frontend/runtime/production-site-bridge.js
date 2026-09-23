@@ -171,6 +171,77 @@
     });
   }
 
+  function formatInr(amount) {
+    return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+  }
+
+  /** Sync public marketing #services / #pricing from tenant API (single source of truth). */
+  function hydrateMarketingCatalog() {
+    const runtime = RT();
+    if (!runtime) return;
+    const services = runtime.listServices().filter((s) => s.active !== false);
+    const plans = runtime.listPlans();
+    const servicesSection = document.getElementById('services');
+    if (servicesSection && services.length) {
+      const articles = [...servicesSection.querySelectorAll('article')];
+      const container = articles[0]?.parentElement || servicesSection.querySelector('[class*="grid"]') || servicesSection;
+      const sample = articles[0];
+      const articleClass = sample?.className || 'rounded-2xl border p-6';
+      const buildCard = (s) => {
+        const mins = s.durationMin ? `${s.durationMin} min` : '';
+        return `<article class="${articleClass}" data-zp-service-card data-service-id="${escapeHtml(s.id)}">
+          <div class="flex justify-between items-start gap-4">
+            <h3 class="font-semibold text-lg">${escapeHtml(s.name)}</h3>
+            <span class="text-sm font-bold shrink-0" data-zp-market-price>${formatInr(s.price)}</span>
+          </div>
+          ${mins ? `<p class="text-sm mt-2 zp-muted">${escapeHtml(mins)}</p>` : ''}
+          <button type="button" data-zp-action="book" data-service-id="${escapeHtml(s.id)}" class="mt-4 text-sm font-semibold">Book →</button>
+        </article>`;
+      };
+      if (articles.length && services.length <= articles.length + 2) {
+        services.slice(0, articles.length).forEach((s, i) => {
+          const art = articles[i];
+          if (!art) return;
+          const h3 = art.querySelector('h3');
+          if (h3) h3.textContent = s.name;
+          const priceNode = art.querySelector('[data-zp-market-price]')
+            || [...art.querySelectorAll('span, p')].find((el) => /₹/.test(el.textContent) || el.className.includes('font-bold'));
+          if (priceNode) priceNode.textContent = formatInr(s.price);
+          const meta = art.querySelector('p');
+          if (meta && s.durationMin) meta.textContent = `${s.durationMin} min`;
+          art.dataset.serviceId = s.id;
+        });
+      } else if (container) {
+        container.innerHTML = services.slice(0, 12).map(buildCard).join('');
+        wireDataZpActions();
+      }
+    }
+    const pricingSection = document.getElementById('pricing');
+    if (pricingSection && plans.length) {
+      const articles = [...pricingSection.querySelectorAll('article')];
+      plans.slice(0, articles.length || plans.length).forEach((plan, i) => {
+        const art = articles[i];
+        if (!art) return;
+        const h3 = art.querySelector('h3');
+        if (h3) h3.textContent = plan.name;
+        const priceWrap = art.querySelector('[class*="text-4xl"], .text-4xl') || art.querySelector('p');
+        if (priceWrap) {
+          const period = plan.periodLabel || '/month';
+          priceWrap.innerHTML = `${formatInr(plan.price)}<span class="text-base font-normal opacity-70">${escapeHtml(period)}</span>`;
+        }
+        const btn = art.querySelector('[data-zp-plan-id], [data-zp-action="plan-select"], button');
+        if (btn) {
+          btn.dataset.zpPlanId = plan.id;
+          btn.setAttribute('data-zp-plan-id', plan.id);
+          if (!btn.getAttribute('data-zp-action')) btn.setAttribute('data-zp-action', 'plan-select');
+        }
+        art.classList.toggle('is-popular', Boolean(plan.popular));
+      });
+      wirePricingButtons();
+    }
+    document.body.dataset.zpCatalogHydrated = '1';
+  }
+
   function wireMarketingNav() {
     const map = [
       { re: /\babout\b/i, section: 'about' },
@@ -484,6 +555,7 @@
     updateAuthUi();
     try {
       await runtime.refreshCache();
+      hydrateMarketingCatalog();
     } catch (err) {
       console.warn('[ZapporaProduction] Live data unavailable:', err.message);
     }
@@ -494,7 +566,10 @@
         resetMarketingAuthUi();
         updateAuthUi();
       }
-      if (e.detail?.type === 'data.refresh') runtime.bindLiveData();
+      if (e.detail?.type === 'data.refresh') {
+        runtime.bindLiveData();
+        hydrateMarketingCatalog();
+      }
     });
     const observer = new MutationObserver(() => {
       wireDataZpActions();
@@ -512,6 +587,7 @@
     setPendingView,
     consumePendingView,
     afterAuthSuccess,
+    hydrateMarketingCatalog,
     VERSION: BRIDGE_VERSION,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

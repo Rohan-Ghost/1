@@ -189,12 +189,34 @@ def validate_runtime_assets() -> Tuple[List[str], List[str]]:
             ("app-shell__form-grid", "production-grade profile/settings forms", css),
             ("data-wizard-stylist", "booking wizard stylist step click handling", shell),
             ("pick-profile-photo", "tap-to-upload profile photo UX", shell),
+            ("hydrateMarketingCatalog", "marketing page syncs services/plans from API", bridge),
+            ("data-form=\"edit-service\"", "owner can edit service pricing in admin shell", shell),
         )
         for needle, label, haystack in checks:
             if needle not in haystack:
                 issues.append(f"Production runtime missing {label} ({needle})")
     except Exception as exc:
         warnings.append(f"Runtime asset static check skipped: {exc}")
+    return issues, warnings
+
+
+def validate_catalog_api(api_url: str) -> Tuple[List[str], List[str]]:
+    """Public catalog endpoints must exist (services + optional packages)."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    if not api_url:
+        return issues, warnings
+    base = api_url.rstrip("/")
+    svc_status, svc_body = _json_request(f"{base}/services", method="GET")
+    if svc_status != 200:
+        issues.append(f"Public services catalog failed (HTTP {svc_status})")
+    elif not (svc_body.get("services") or []):
+        issues.append("Tenant has no seeded services — booking and marketing catalog empty")
+    pkg_status, pkg_body = _json_request(f"{base}/packages", method="GET")
+    if pkg_status == 404:
+        warnings.append("Packages API not deployed — membership plans may be client-only fallback")
+    elif pkg_status == 200 and not (pkg_body.get("packages") or []):
+        warnings.append("No PACKAGE entities seeded — run backfill or redeploy tenant runtime")
     return issues, warnings
 
 
@@ -216,7 +238,17 @@ def validate_customer_portal_journey(
     if customer_account and customer_account.get("email"):
         email = str(customer_account["email"]).strip().lower()
         password = str(customer_account.get("password") or password)
-    else:
+        status, body = _json_request(
+            f"{base}/auth/signin",
+            method="POST",
+            payload={"email": email, "password": password},
+        )
+        if status == 200:
+            token = body.get("accessToken") or body.get("token") or ""
+    if not token and customer_account and customer_account.get("email"):
+        email = str(customer_account["email"]).strip().lower()
+        password = str(customer_account.get("password") or password)
+    elif not token:
         email = f"qa-e2e-{secrets.token_hex(4)}@customers.zappora-qa.invalid"
         password = "Member@12345!"
         status, body = _json_request(
@@ -336,6 +368,11 @@ def run_production_e2e_gate(
     issues.extend(runtime_issues)
     warnings.extend(runtime_warnings)
     checks["runtimeAssets"] = len(runtime_issues) == 0
+
+    catalog_issues, catalog_warnings = validate_catalog_api(api_url)
+    issues.extend(catalog_issues)
+    warnings.extend(catalog_warnings)
+    checks["catalogApi"] = len(catalog_issues) == 0
 
     cust_issues, cust_warnings = validate_customer_portal_journey(api_url, tenant_config)
     issues.extend(cust_issues)

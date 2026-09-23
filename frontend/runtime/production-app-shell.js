@@ -33,6 +33,53 @@
     return pack.customerPortalEyebrow || `${pack.customerSingular || 'Customer'} Portal`;
   }
 
+  function renderAdminQuickActions(pack) {
+    const packId = (pack.id || '').toLowerCase();
+    const serviceBtn =
+      packId === 'food'
+        ? 'Edit menu & pricing'
+        : packId === 'retail'
+          ? 'Edit catalog & pricing'
+          : 'Edit services & pricing';
+    const plansBtn =
+      packId === 'education'
+        ? 'Course plans'
+        : packId === 'retail'
+          ? 'Loyalty plans'
+          : 'Plans & packages';
+    const teamBtn = `${pack.staffPlural || 'Team'} roster`;
+    const bookCta = pack.bookCta || 'New booking';
+    const extras = [];
+    if (packId === 'food') {
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="orders">Orders (POS)</button>');
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="kitchen">Kitchen (KOT)</button>');
+    }
+    if (packId === 'retail') {
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="inventory">Inventory</button>');
+    }
+    if (packId === 'education') {
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="enrollments">Enrollments</button>');
+    }
+    if (packId === 'field') {
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="jobs">Jobs & dispatch</button>');
+    }
+    if (packId === 'real_estate' || packId === 'business') {
+      extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="crm">CRM leads</button>');
+    }
+    const heading = pack.adminEyebrow ? `${pack.adminEyebrow} — quick actions` : 'Operations';
+    return `
+          <div class="app-shell__panel app-shell__quick-actions">
+            <h3>${escapeHtml(heading)}</h3>
+            <div class="app-shell__btn-row">
+              <button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="classes">${escapeHtml(serviceBtn)}</button>
+              <button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="membership">${escapeHtml(plansBtn)}</button>
+              <button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="trainers">${escapeHtml(teamBtn)}</button>
+              ${extras.join('\n              ')}
+              <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="book-wizard">${escapeHtml(bookCta)}</button>
+            </div>
+          </div>`;
+  }
+
   class ProductionAppShell {
     constructor(root, options) {
       this.root = root;
@@ -252,8 +299,8 @@
       const dash = this.runtime.getDashboard();
       const kpis = this.pack.kpis || {};
       const bookings = this.runtime.listBookings().slice(0, 6);
-      const packId = (this.pack.id || '').toLowerCase();
       if (role === 'customer') {
+        const packId = (this.pack.id || '').toLowerCase();
         const copy = this.pack.customerDashboard || {};
         const kpi1 = copy.kpi1 || `Upcoming ${(this.pack.bookingPlural || 'sessions').toLowerCase()}`;
         const kpi2 = copy.kpi2 || 'Membership';
@@ -288,17 +335,21 @@
             </div>
           </section>`;
       }
+      const memberCol = this.pack.customerSingular || 'Customer';
+      const quickActions = renderAdminQuickActions(this.pack);
       return `
         <section class="app-shell__page">
+          ${this.renderAdminOnboardingCard(true)}
           <div class="app-shell__kpi-grid">
             <article class="app-shell__kpi"><span>${escapeHtml(kpis.today)}</span><strong>${dash.todayBookings}</strong></article>
             <article class="app-shell__kpi"><span>${escapeHtml(kpis.pending)}</span><strong>${dash.pendingBookings}</strong></article>
             <article class="app-shell__kpi"><span>${escapeHtml(kpis.customers)}</span><strong>${dash.activeCustomers}</strong></article>
             <article class="app-shell__kpi"><span>${escapeHtml(kpis.revenue)}</span><strong>${formatCurrency(dash.monthlyRevenue)}</strong></article>
           </div>
+          ${quickActions}
           <div class="app-shell__panel">
             <h3>Recent ${escapeHtml((this.pack.bookingPlural || 'bookings').toLowerCase())}</h3>
-            <table class="app-shell__table"><thead><tr><th>Member</th><th>Service</th><th>When</th><th>Status</th></tr></thead><tbody>
+            <table class="app-shell__table"><thead><tr><th>${escapeHtml(memberCol)}</th><th>Service</th><th>When</th><th>Status</th></tr></thead><tbody>
               ${bookings.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td><td>${escapeHtml(b.status)}</td></tr>`).join('') || '<tr><td colspan="4">No bookings yet.</td></tr>'}
             </tbody></table>
           </div>
@@ -307,27 +358,59 @@
 
     renderMembers() {
       const customers = this.state.customers || [];
-      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Members</h3>
+      const title = this.pack.customerPlural || 'Members';
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(title)}</h3>
         <table class="app-shell__table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead><tbody>
         ${customers.map((c) => `<tr><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.email)}</td><td>${escapeHtml(c.phone)}</td></tr>`).join('') || '<tr><td colspan="3">No members yet.</td></tr>'}
         </tbody></table></div></section>`;
     }
 
     renderTrainers() {
-      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>Trainer roster</h3><p>Manage trainer schedules, certifications, and member assignments from here.</p>
-        <ul class="app-shell__feature-list"><li>Assign members to trainers</li><li>Track certifications & renewals</li><li>Shift scheduling</li><li>Performance metrics</li></ul></div></section>`;
+      const packId = (this.pack.id || 'business').toLowerCase();
+      const staffLabel = this.pack.staffPlural || 'Team';
+      const stylists = this._verticalStylists || [];
+      if ((packId === 'beauty' || packId === 'fitness') && stylists.length) {
+        const rosterHint =
+          packId === 'beauty'
+            ? 'Staff shown on the booking wizard. Multi-location roster changes are available on Scale.'
+            : 'Trainers shown on the booking wizard. Assignments sync from your tenant API.';
+        return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(staffLabel)}</h3>
+          <p class="app-shell__muted">${escapeHtml(rosterHint)}</p>
+          <table class="app-shell__table"><thead><tr><th>Name</th><th>Specialty</th><th>Status</th></tr></thead><tbody>
+          ${stylists.map((s) => `<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.specialty || '—')}</td><td>${s.active === false ? 'Inactive' : 'Active'}</td></tr>`).join('')}
+          </tbody></table></div></section>`;
+      }
+      return `<section class="app-shell__page"><div class="app-shell__panel"><h3>${escapeHtml(staffLabel)} roster</h3><p>Manage schedules, certifications, and assignments from here.</p>
+        <ul class="app-shell__feature-list"><li>Assign clients to staff</li><li>Track certifications & renewals</li><li>Shift scheduling</li><li>Performance metrics</li></ul></div></section>`;
     }
 
     renderClasses() {
       const services = this.runtime.listServices();
       const role = this.runtime.getSession().user?.role || 'customer';
-      const packId = (this.pack.id || '').toLowerCase();
+      const packId = (this.pack.id || 'business').toLowerCase();
       const isRetailShopper = packId === 'retail' && role === 'customer';
+      const canEdit = this.runtime.isAdminRole(role) || role === 'owner' || this.runtime.isTrainerRole(role);
       const title = packId === 'food' ? 'Menu' : packId === 'retail' ? 'Catalog' : 'Classes & services';
-      return `<section class="app-shell__page"><h3 style="margin-bottom:12px">${escapeHtml(title)}</h3><div class="app-shell__service-grid">
-        ${services.map((s) => `<article class="app-shell__service-card"><h4>${escapeHtml(s.name)}</h4><p>${s.durationMin || 0} min · ${formatCurrency(s.price)}</p>
+      const lede = canEdit
+        ? '<p class="app-shell__lede">Prices and names sync to your public website automatically after you save.</p>'
+        : '';
+      return `<section class="app-shell__page"><h3 style="margin-bottom:12px">${escapeHtml(title)}</h3>${lede}<div class="app-shell__service-grid">
+        ${services.map((s) => {
+          if (canEdit) {
+            return `<article class="app-shell__service-card app-shell__service-card--edit">
+              <form data-form="edit-service" data-service-id="${escapeHtml(s.id)}">
+                <label class="app-shell__field"><span>Service name</span><input name="name" required value="${escapeHtml(s.name)}" /></label>
+                <label class="app-shell__field"><span>Price (INR)</span><input name="price" type="number" min="0" step="1" required value="${Number(s.price || 0)}" /></label>
+                <label class="app-shell__field"><span>Duration (minutes)</span><input name="durationMin" type="number" min="5" step="5" value="${Number(s.durationMin || 30)}" /></label>
+                <label class="app-shell__field app-shell__field--checkbox"><span>Show on website</span><input name="active" type="checkbox" ${s.active !== false ? 'checked' : ''} /></label>
+                <button type="submit" class="app-shell__btn app-shell__btn--primary">Save service</button>
+              </form>
+            </article>`;
+          }
+          return `<article class="app-shell__service-card"><h4>${escapeHtml(s.name)}</h4><p>${s.durationMin || 0} min · ${formatCurrency(s.price)}</p>
           ${isRetailShopper ? `<button type="button" class="app-shell__btn app-shell__btn--secondary" data-action="add-catalog-item" data-item-name="${escapeHtml(s.name)}" data-item-price="${s.price}" data-item-sku="${escapeHtml(s.id || s.name)}">Add to cart</button>` : ''}
-        </article>`).join('') || '<p>No items configured.</p>'}
+        </article>`;
+        }).join('') || '<p>No items configured.</p>'}
       </div></section>`;
     }
 
@@ -481,15 +564,33 @@
     renderMembership() {
       const plans = this.runtime.listPlans();
       const config = this.runtime.getConfig();
+      const role = this.runtime.getSession().user?.role || 'customer';
+      const isOwner = this.runtime.isAdminRole(role) || role === 'owner';
       const testMode = (config.razorpayMode || 'test') === 'test';
       const payLabel = testMode ? 'Subscribe (test checkout)' : 'Subscribe with Razorpay';
+      const adminEdit = isOwner
+        ? `<div class="app-shell__panel"><h3>Edit membership plans</h3><p class="app-shell__muted">Checkout and your website pricing section use these amounts.</p>
+        <div class="app-shell__plans-grid app-shell__plans-grid--edit">
+        ${plans.map((p) => `<article class="app-shell__plan-card app-shell__plan-card--edit">
+          <form data-form="edit-package" data-package-id="${escapeHtml(p.entityId || p.id)}">
+            <label class="app-shell__field"><span>Plan name</span><input name="name" required value="${escapeHtml(p.name)}" /></label>
+            <label class="app-shell__field"><span>Price (INR)</span><input name="price" type="number" min="0" required value="${Number(p.price || 0)}" /></label>
+            <label class="app-shell__field"><span>Period label</span><input name="periodLabel" value="${escapeHtml(p.periodLabel || '/month')}" placeholder="/month" /></label>
+            <label class="app-shell__field app-shell__field--checkbox"><span>Highlight as popular</span><input name="popular" type="checkbox" ${p.popular ? 'checked' : ''} /></label>
+            <label class="app-shell__field app-shell__field--full"><span>Features (one per line)</span><textarea name="features" rows="3">${escapeHtml((p.features || []).join('\n'))}</textarea></label>
+            <button type="submit" class="app-shell__btn app-shell__btn--primary">Save plan</button>
+          </form>
+        </article>`).join('')}
+        </div></div>`
+        : '';
       return `<section class="app-shell__page app-shell__page--packages">
+        ${adminEdit}
         <p class="app-shell__lede">Membership plans for ${escapeHtml(config.appName || 'your business')}. ${testMode ? 'Razorpay test mode — no real charges.' : 'Secure UPI, cards & netbanking via Razorpay.'}</p>
         <div class="app-shell__plans-grid">
         ${plans.map((p) => `<article class="app-shell__plan-card${p.popular ? ' is-popular' : ''}">
           ${p.popular ? '<span class="app-shell__plan-badge">Most popular</span>' : ''}
           <h3>${escapeHtml(p.name)}</h3>
-          <p class="app-shell__plan-price">${formatCurrency(p.price)}<small>/month</small></p>
+          <p class="app-shell__plan-price">${formatCurrency(p.price)}<small>${escapeHtml(p.periodLabel || '/month')}</small></p>
           <ul class="app-shell__plan-features">${(p.features || []).map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
           <button type="button" class="app-shell__btn app-shell__btn--primary app-shell__btn--block" data-action="checkout-plan" data-plan-id="${escapeHtml(p.id)}">${payLabel}</button>
         </article>`).join('')}
@@ -653,7 +754,7 @@
     }
 
     async loadVerticalData() {
-      const packId = (this.pack.id || '').toLowerCase();
+      const packId = (this.pack.id || 'business').toLowerCase();
       try {
         if (packId === 'food' || packId === 'retail') {
           this._verticalOrders = await this.runtime.getOrders();
@@ -666,6 +767,7 @@
         if (packId === 'field') this._verticalJobs = await this.runtime.getJobs();
         if (packId === 'healthcare') this._verticalConsents = await this.runtime.getConsents();
         if (packId === 'real_estate' || packId === 'business') this._verticalLeads = await this.runtime.getCrmLeads();
+        if (packId === 'beauty' || packId === 'fitness') this._verticalStylists = await this.runtime.getStylists();
       } catch { /* vertical APIs optional until tenant provisioned */ }
     }
 
@@ -1120,6 +1222,44 @@
             this.render();
             this.bind();
           } catch (err) { this.toast(err.message, 'error'); }
+          return;
+        }
+        if (form.dataset.form === 'edit-service') {
+          e.preventDefault();
+          const serviceId = form.dataset.serviceId;
+          try {
+            await this.runtime.updateService(serviceId, {
+              name: form.name.value.trim(),
+              price: Number(form.price.value),
+              durationMin: Number(form.durationMin.value) || 30,
+              active: Boolean(form.active?.checked),
+            });
+            this.toast('Service saved — website updated', 'success');
+            global.ZapporaProductionSiteBridge?.hydrateMarketingCatalog?.();
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Could not save service', 'error');
+          }
+          return;
+        }
+        if (form.dataset.form === 'edit-package') {
+          e.preventDefault();
+          const packageId = form.dataset.packageId;
+          const features = (form.features?.value || '').split('\n').map((l) => l.trim()).filter(Boolean);
+          try {
+            await this.runtime.updatePackage(packageId, {
+              name: form.name.value.trim(),
+              price: Number(form.price.value),
+              periodLabel: form.periodLabel.value.trim() || '/month',
+              popular: Boolean(form.popular?.checked),
+              features,
+            });
+            this.toast('Plan saved — website updated', 'success');
+            global.ZapporaProductionSiteBridge?.hydrateMarketingCatalog?.();
+            await this.refresh();
+          } catch (err) {
+            this.toast(err.message || 'Could not save plan', 'error');
+          }
           return;
         }
         if (form.dataset.form === 'branding-settings') {

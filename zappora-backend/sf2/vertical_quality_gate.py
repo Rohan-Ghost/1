@@ -10,14 +10,44 @@ from sf2.feature_quality_gate import _get_json, _post_json
 def _vertical_from_ir(ir: Dict[str, Any], tenant_config: Dict[str, Any] | None) -> str:
     cfg = tenant_config or {}
     compliance = ir.get("compliance") or cfg.get("compliance") or {}
-    vertical = (
+    category = (
         compliance.get("vertical")
         or cfg.get("vertical")
         or ir.get("businessCategory")
         or ir.get("business_category")
-        or "allowed"
+        or ""
     )
-    return str(vertical).lower()
+    prompt = str(ir.get("prompt") or cfg.get("prompt") or "")
+    from compliance.domain_packs import classify_vertical
+
+    return classify_vertical(prompt, str(category))
+
+
+def validate_booking_catalog_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+    """Beauty, fitness, and professional-services tenants: catalog + booking smoke."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    h = _headers(api_key)
+    svc_status, svc_body = _get_json(f"{base}/services", h)
+    if svc_status != 200:
+        issues.append(f"Services catalog failed: HTTP {svc_status}")
+    elif not (svc_body.get("services") or []):
+        issues.append("No seeded services — admin catalog and public site will be empty")
+    pkg_status, pkg_body = _get_json(f"{base}/packages", h)
+    if pkg_status == 404:
+        warnings.append("Packages API missing — membership plans not API-backed")
+    elif pkg_status == 200 and not (pkg_body.get("packages") or []):
+        warnings.append("No PACKAGE entities — run backfill or redeploy seed")
+    book_status, book_body = _post_json(
+        f"{base}/bookings",
+        {"serviceName": "Quality Gate Booking", "customer": "Gate Test", "amount": 499, "status": "pending"},
+        h,
+    )
+    if book_status not in (200, 201):
+        issues.append(f"Booking create failed: HTTP {book_status}")
+    elif not (book_body.get("id") or book_body.get("bookingId")):
+        warnings.append("Booking created without id in response")
+    return issues, warnings
 
 
 def _headers(api_key: str) -> Dict[str, str]:
@@ -170,6 +200,14 @@ def validate_real_estate_vertical(base: str, api_key: str) -> Tuple[List[str], L
 
 
 VERTICAL_VALIDATORS = {
+    "beauty": validate_booking_catalog_vertical,
+    "salon": validate_booking_catalog_vertical,
+    "spa": validate_booking_catalog_vertical,
+    "fitness": validate_booking_catalog_vertical,
+    "gym": validate_booking_catalog_vertical,
+    "business": validate_booking_catalog_vertical,
+    "services": validate_booking_catalog_vertical,
+    "allowed": validate_booking_catalog_vertical,
     "food": validate_food_vertical,
     "restaurant": validate_food_vertical,
     "retail": validate_retail_vertical,

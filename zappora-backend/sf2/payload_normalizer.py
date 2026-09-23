@@ -75,6 +75,22 @@ def normalize_deploy_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         or str(payment.get("paymentStatus", "")).lower() in ("completed", "captured", "paid", "success")
     )
 
+    org = dict(payload.get("organization") or {})
+    biz_cfg = preview.get("businessConfiguration") or workspace.get("businessConfiguration") or {}
+    owner_email = (
+        org.get("email")
+        or payload.get("ownerEmail")
+        or workspace.get("ownerEmail")
+        or workspace.get("email")
+        or biz_cfg.get("email")
+        or (payload.get("user") or {}).get("email")
+        or ""
+    )
+    if owner_email:
+        org["email"] = str(owner_email).strip().lower()
+    if biz_cfg and not payload.get("businessConfiguration"):
+        payload = {**payload, "businessConfiguration": biz_cfg}
+
     return {
         **payload,
         "paymentVerified": payment_verified,
@@ -84,7 +100,8 @@ def normalize_deploy_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         "platforms": platforms,
         "features": features,
         "workspace": workspace,
-        "organization": payload.get("organization") or {},
+        "organization": org,
+        "ownerEmail": org.get("email") or payload.get("ownerEmail"),
         "domain": payload.get("domain") or {},
         "preview": preview,
         "developerAccounts": payload.get("developerAccounts") or {},

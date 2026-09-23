@@ -98,14 +98,23 @@ def build_client_runtime_config(
     }
     access = tenant_config.get("provisionedAccess") or {}
     admin = access.get("admin") or {}
-    if admin.get("email"):
+    owner_email = (
+        admin.get("email")
+        or branding.get("email")
+        or (tenant_config.get("businessConfiguration") or {}).get("email")
+        or (project.get("organization") or {}).get("email")
+        or project.get("ownerEmail")
+        or ""
+    )
+    if owner_email:
+        owner_email = str(owner_email).strip().lower()
         config["adminOnboarding"] = {
-            "email": admin.get("email"),
-            "username": admin.get("username") or admin.get("email"),
+            "email": owner_email,
+            "username": admin.get("username") or owner_email,
             "defaultPassword": admin.get("password") or "Admin@123",
-            "roleLabel": admin.get("roleLabel") or "App owner / admin",
+            "roleLabel": admin.get("roleLabel") or "Business owner / admin",
             "instructions": access.get("signInInstructions")
-            or "Sign in with the admin email below, then update your password in Account settings.",
+            or "Sign in with your business owner email, then update your password in Account settings.",
         }
 
     if extra:

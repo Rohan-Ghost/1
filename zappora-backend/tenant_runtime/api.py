@@ -226,9 +226,9 @@ def _cognito_role_from_token(token: str, tenant_id: str) -> Optional[str]:
         email = (info.get("email") or "").lower()
         claims = {**claims, **info}
     if email:
-        seeded = _find_local_user(tenant_id, email)
-        if seeded and seeded.get("role"):
-            return normalize_role(seeded.get("role"))
+        resolved = _resolve_role_for_email(tenant_id, email)
+        if resolved:
+            return resolved
         custom_role = claims.get("custom:role")
         if custom_role:
             return normalize_role(custom_role)
@@ -284,9 +284,37 @@ def get_config(tenant_id: str) -> Dict[str, Any]:
     }
 
 
-def list_services(tenant_id: str) -> List[Dict[str, Any]]:
+def list_services(tenant_id: str, *, include_inactive: bool = False) -> List[Dict[str, Any]]:
     items = list_entities(tenant_id, "SERVICE")
-    return [_public_entity(item) for item in items]
+    out: List[Dict[str, Any]] = []
+    for item in items:
+        if not include_inactive and item.get("active") is False:
+            continue
+        out.append(_public_entity(item))
+    return out
+
+
+def create_service(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise ValueError("Service name is required.")
+    entity_id = str(body.get("id") or body.get("entity_id") or "").strip()
+    if not entity_id:
+        import secrets
+
+        entity_id = f"svc-{secrets.token_hex(4)}"
+    payload = {
+        "name": name,
+        "price": int(body.get("price") or 0),
+        "durationMin": int(body.get("durationMin") or body.get("duration") or 30),
+        "category": str(body.get("category") or "general"),
+        "currency": str(body.get("currency") or "INR"),
+        "active": body.get("active", True) is not False,
+        "description": str(body.get("description") or ""),
+        "imageUrl": str(body.get("imageUrl") or ""),
+    }
+    item = put_entity(tenant_id, "SERVICE", payload, entity_id=entity_id)
+    return _public_entity(item)
 
 
 def update_service(tenant_id: str, service_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -306,6 +334,52 @@ def update_service(tenant_id: str, service_id: str, body: Dict[str, Any]) -> Dic
             payload[key] = body[key]
     item = put_entity(tenant_id, "SERVICE", payload, entity_id=service_id)
     return _public_entity(item)
+
+
+def list_packages(tenant_id: str, *, include_inactive: bool = False) -> List[Dict[str, Any]]:
+    items = list_entities(tenant_id, "PACKAGE")
+    out: List[Dict[str, Any]] = []
+    for item in items:
+        if not include_inactive and item.get("active") is False:
+            continue
+        pub = _public_entity(item)
+        entity_id = pub.get("id")
+        plan_id = pub.get("planId") or entity_id
+        out.append(
+            {
+                **pub,
+                "id": entity_id,
+                "planId": plan_id,
+                "features": pub.get("features") or [],
+                "popular": bool(pub.get("popular")),
+            }
+        )
+    out.sort(key=lambda p: {"starter": 0, "pro": 1, "enterprise": 2}.get(str(p.get("planId") or p.get("id")), 9))
+    return out
+
+
+def update_package(tenant_id: str, package_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    existing = get_entity(tenant_id, f"PACKAGE#{package_id}")
+    if not existing:
+        for item in list_entities(tenant_id, "PACKAGE", limit=50):
+            if item.get("entity_id") == package_id or item.get("planId") == package_id:
+                existing = item
+                package_id = item.get("entity_id") or package_id
+                break
+    if not existing:
+        raise ValueError(f"Package not found: {package_id}")
+    allowed = ("name", "price", "planId", "periodLabel", "features", "popular", "active", "description")
+    payload = {
+        k: v
+        for k, v in existing.items()
+        if k not in ("tenant_id", "entity_sk", "entity_type", "entity_id", "created_at", "updated_at")
+    }
+    for key in allowed:
+        if key in body:
+            payload[key] = body[key]
+    item = put_entity(tenant_id, "PACKAGE", payload, entity_id=package_id)
+    pub = _public_entity(item)
+    return {**pub, "id": pub.get("planId") or pub.get("id"), "features": pub.get("features") or []}
 
 
 def list_stylists(tenant_id: str) -> List[Dict[str, Any]]:
@@ -599,6 +673,33 @@ def _find_local_user(tenant_id: str, email: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _resolve_role_for_email(tenant_id: str, email: str) -> Optional[str]:
+    """Map sign-in email to tenant role — owner email always admin."""
+    email = (email or "").strip().lower()
+    if not email:
+        return None
+    seeded = _find_local_user(tenant_id, email)
+    if seeded and seeded.get("role"):
+        return normalize_role(seeded.get("role"))
+    try:
+        from services.provisioned_access import get_provisioned_access
+
+        access = get_provisioned_access(tenant_id) or {}
+        admin = access.get("admin") or {}
+        if (admin.get("email") or "").lower() == email:
+            return "admin"
+        for acct in access.get("accounts") or []:
+            if (acct.get("email") or "").lower() == email:
+                return normalize_role(acct.get("role") or "customer")
+    except Exception:
+        pass
+    tenant = get_tenant(tenant_id) or {}
+    owner = (tenant.get("owner_email") or tenant.get("ownerEmail") or "").strip().lower()
+    if owner and owner == email:
+        return "admin"
+    return None
+
+
 def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
@@ -716,11 +817,12 @@ def signin(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
         if profile.get("email"):
             role = profile.get("role") or role
             name = profile.get("name") or name
-        else:
-            seeded = _find_local_user(tenant_id, email)
-            if seeded:
-                role = seeded.get("role") or role
-                name = seeded.get("name") or name
+        resolved = _resolve_role_for_email(tenant_id, email)
+        if resolved:
+            role = resolved
+        seeded = _find_local_user(tenant_id, email)
+        if seeded:
+            name = seeded.get("name") or name
         return {
             "accessToken": result.get("AccessToken"),
             "idToken": result.get("IdToken"),
@@ -770,7 +872,7 @@ def dispatch_tenant_request(
         return 200, get_config(tenant_id)
 
     query = query or {}
-    public_read = segments and segments[0] in ("config", "services", "stylists", "slots", "health") and method == "GET"
+    public_read = segments and segments[0] in ("config", "services", "packages", "stylists", "slots", "health") and method == "GET"
     public_booking = segments and segments[0] == "bookings" and method == "POST"
     public_auth = (
         segments
@@ -811,11 +913,38 @@ def dispatch_tenant_request(
             return 200, get_config(tenant_id)
         if resource == "services":
             if method == "GET":
-                return 200, {"services": list_services(tenant_id)}
+                include_inactive = False
+                auth_header = (headers.get("Authorization") or headers.get("authorization") or "").strip()
+                if auth_header:
+                    _, _auth_err, auth_role = _validate_tenant_access(
+                        tenant_id, headers, method=method, sub_path=sub_path
+                    )
+                    if auth_role and normalize_role(auth_role) in ("admin", "owner", "trainer", "staff"):
+                        include_inactive = True
+                return 200, {"services": list_services(tenant_id, include_inactive=include_inactive)}
+            if method == "POST" and len(segments) == 1:
+                if normalize_role(caller_role or "") not in ("admin", "owner", "trainer", "staff"):
+                    return 403, {"error": "Admin or staff access required to create services."}
+                return 201, create_service(tenant_id, body)
             if method in ("PATCH", "PUT", "POST") and len(segments) > 1:
                 if normalize_role(caller_role or "") not in ("admin", "owner", "trainer", "staff"):
                     return 403, {"error": "Admin or staff access required to update services."}
                 return 200, update_service(tenant_id, segments[1], body)
+        if resource == "packages":
+            if method == "GET":
+                include_inactive = False
+                auth_header = (headers.get("Authorization") or headers.get("authorization") or "").strip()
+                if auth_header:
+                    _, _auth_err, auth_role = _validate_tenant_access(
+                        tenant_id, headers, method=method, sub_path=sub_path
+                    )
+                    if auth_role and normalize_role(auth_role) in ("admin", "owner", "trainer", "staff"):
+                        include_inactive = True
+                return 200, {"packages": list_packages(tenant_id, include_inactive=include_inactive)}
+            if method in ("PATCH", "PUT") and len(segments) > 1:
+                if normalize_role(caller_role or "") not in ("admin", "owner"):
+                    return 403, {"error": "Owner access required to update membership plans."}
+                return 200, {"package": update_package(tenant_id, segments[1], body)}
         if resource == "stylists" and method == "GET":
             return 200, {"stylists": list_stylists(tenant_id)}
         if resource == "slots" and method == "GET":
