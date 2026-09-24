@@ -13,7 +13,7 @@ if (-not (Test-Path $Src)) {
 
 Write-Host "Packaging $FunctionName from $Src ..."
 if (Test-Path $Zip) { Remove-Item $Zip -Force }
-Compress-Archive -Path (Join-Path $Src "*.mjs") -DestinationPath $Zip -Force
+Get-ChildItem -Path $Src -Filter "*.mjs" | Compress-Archive -DestinationPath $Zip -Force
 
 Write-Host "Updating Lambda $FunctionName ..."
 aws lambda update-function-code `
@@ -24,7 +24,7 @@ aws lambda update-function-code `
 
 aws lambda update-function-configuration `
     --function-name $FunctionName `
-    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://zappora.co/preview/preview-runtime-loader.js?v=4}" `
+    --environment "Variables={PREVIEW_BUCKET=zappora-previews-prod-sf1,modelId=global.anthropic.claude-opus-4-6-v1,ZAPPORA_RUNTIME_LOADER_URL=https://d1m9w6nt5ms7rk.cloudfront.net/runtime/preview-runtime-loader.js?v=8}" `
     --region $Region `
     --profile $Profile | Out-Null
 

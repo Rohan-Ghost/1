@@ -213,6 +213,12 @@ def needs_industry_template(html: str) -> Tuple[bool, List[str]]:
         reasons.append("invalid_document")
     if len(html or "") < 3500 and 'id="services"' not in lower and "services" not in lower:
         reasons.append("missing_services")
+    if "{{" in (html or "") and "}}" in (html or ""):
+        reasons.append("mustache_placeholders")
+    if "your dashboard" in lower and ("monthly revenue" in lower or "today's bookings" in lower):
+        reasons.append("dashboard_on_marketing_page")
+    if 'data-zp-region="dashboard"' in lower or "data-zp-region='dashboard'" in lower:
+        reasons.append("dashboard_region")
     return bool(reasons), reasons
 
 

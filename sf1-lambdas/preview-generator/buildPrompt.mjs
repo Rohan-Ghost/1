@@ -3,7 +3,7 @@
  * Layer 1 only: unique visual design. Layer 2 behavior is injected by Zappora Runtime.
  */
 
-const PROMPT_VERSION = "4.3.0";
+const PROMPT_VERSION = "4.4.0";
 
 export function buildPreviewPrompt({ domain, appName, brandColor, userPrompt }) {
   return `You are a principal product designer and frontend engineer building a premium Indian SMB web app preview.

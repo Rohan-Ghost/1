@@ -1,12 +1,14 @@
+import { previewHtmlIssues, sanitizePreviewHtml } from "./sanitizePreviewHtml.mjs";
+
 const RUNTIME_LOADER_URL =
   process.env.ZAPPORA_RUNTIME_LOADER_URL ||
-  "https://zappora.co/preview/preview-runtime-loader.js?v=6";
+  "https://d1m9w6nt5ms7rk.cloudfront.net/runtime/preview-runtime-loader.js?v=8";
 
 /**
  * Strip conflicting inline runtimes from model output and attach Zappora loader.
  */
 export function postProcessHtml(html, { appName, brandColor }) {
-  let out = String(html || "").trim();
+  let out = sanitizePreviewHtml(String(html || "").trim());
 
   out = out
     .replace(/^```html\s*/i, "")
@@ -23,6 +25,11 @@ export function postProcessHtml(html, { appName, brandColor }) {
   }
 
   out = closeOpenHtml(out);
+
+  const issues = previewHtmlIssues(out);
+  if (issues.length) {
+    console.warn("PreviewGenerator postProcess quality warnings:", issues.join(", "));
+  }
 
   const loaderTag = `<script src="${RUNTIME_LOADER_URL}" defer></script>`;
   if (!out.includes("preview-runtime-loader.js")) {

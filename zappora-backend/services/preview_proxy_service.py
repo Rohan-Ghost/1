@@ -169,4 +169,25 @@ def build_proxied_preview(preview_url: str, config: Dict[str, Any]) -> str:
         raise ValueError("Preview URL host is not allowed.")
     canonical_url = canonical_preview_url(preview_url)
     raw_html = fetch_preview_html(canonical_url)
-    return inject_preview_runtime(raw_html, preview_url=canonical_url, config=config)
+    from services.preview_html_service import finalize_preview_html
+
+    project = {
+        "appName": config.get("appName") or (config.get("businessConfiguration") or {}).get("businessName"),
+        "color": config.get("color") or "#7c3aed",
+        "businessCategory": (config.get("businessConfiguration") or {}).get("businessCategory"),
+        "prompt": config.get("prompt") or "",
+    }
+    if _has_v4_injection(raw_html) and not preview_quality_issues_raw(raw_html):
+        return raw_html
+    return finalize_preview_html(
+        _strip_zappora_injection(raw_html),
+        project=project,
+        preview_url=canonical_url,
+        runtime_config={**config, "previewUrl": canonical_url},
+    )
+
+
+def preview_quality_issues_raw(html: str) -> list:
+    from services.preview_html_service import preview_quality_issues
+
+    return preview_quality_issues(_strip_zappora_injection(html or ""))
