@@ -55,35 +55,35 @@ class MainActivity : ComponentActivity() {{
 
     @Composable
     fun AppScreen() {{
-        var services by remember {{ mutableStateOf(listOf<String>()) }}
+        var feed by remember {{ mutableStateOf(listOf<String>()) }}
         var loading by remember {{ mutableStateOf(true) }}
 
         LaunchedEffect(Unit) {{
-            services = fetchServices()
+            feed = fetchFeed()
             loading = false
         }}
 
         Surface(modifier = Modifier.fillMaxSize()) {{
             Column(modifier = Modifier.padding(20.dp)) {{
                 Text("{app_name}", style = MaterialTheme.typography.headlineMedium)
-                Text("Kotlin · Jetpack Compose · Production API", style = MaterialTheme.typography.bodySmall)
+                Text("Kotlin · Jetpack Compose · Activity feed API", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(16.dp))
                 if (loading) CircularProgressIndicator(color = brandColor)
-                else services.forEach {{ Text(it, modifier = Modifier.padding(vertical = 4.dp)) }}
+                else feed.forEach {{ Text(it, modifier = Modifier.padding(vertical = 4.dp)) }}
             }}
         }}
     }}
 
-    private suspend fun fetchServices(): List<String> = withContext(Dispatchers.IO) {{
+    private suspend fun fetchFeed(): List<String> = withContext(Dispatchers.IO) {{
         try {{
-            val conn = URL("$apiUrl/services").openConnection() as HttpURLConnection
+            val conn = URL("$apiUrl/feed").openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
             val body = conn.inputStream.bufferedReader().readText()
             val json = JSONObject(body)
-            val arr = json.optJSONArray("services") ?: return@withContext emptyList()
+            val arr = json.optJSONArray("items") ?: return@withContext emptyList()
             (0 until arr.length()).map {{ i ->
                 val o = arr.getJSONObject(i)
-                "${{o.optString("name")}} — ₹${{o.optInt("price")}}"
+                "${{o.optString("title")}} — ${{o.optString("subtitle")}}"
             }}
         }} catch (_: Exception) {{
             emptyList()
@@ -136,14 +136,19 @@ struct ZapporaApp: App {{
     }}
 }}
 
-struct ServiceItem: Identifiable, Decodable {{
+struct FeedItem: Identifiable, Decodable {{
     let id: String
-    let name: String
-    let price: Int?
+    let title: String?
+    let subtitle: String?
+    let body: String?
+}}
+
+struct FeedPayload: Decodable {{
+    let items: [FeedItem]?
 }}
 
 struct ContentView: View {{
-    @State private var services: [ServiceItem] = []
+    @State private var feed: [FeedItem] = []
     @State private var loading = true
     private let apiUrl = "{api_url}"
     private let brand = Color(red: 0x{primary[1:3]}/255, green: 0x{primary[3:5]}/255, blue: 0x{primary[5:7]}/255)
@@ -154,24 +159,33 @@ struct ContentView: View {{
                 if loading {{
                     ProgressView()
                 }} else {{
-                    ForEach(services) {{ svc in
-                        Text("\\(svc.name) — ₹\\(svc.price ?? 0)")
+                    ForEach(feed) {{ item in
+                        VStack(alignment: .leading, spacing: 4) {{
+                            Text(item.title ?? "Update")
+                                .font(.headline)
+                            if let sub = item.subtitle {{
+                                Text(sub).font(.subheadline).foregroundStyle(.secondary)
+                            }}
+                            if let body = item.body {{
+                                Text(body).font(.footnote)
+                            }}
+                        }}
                     }}
                 }}
             }}
             .navigationTitle("{app_name}")
-            .task {{ await loadServices() }}
+            .task {{ await loadFeed() }}
         }}
     }}
 
-    func loadServices() async {{
-        guard let url = URL(string: "\\(apiUrl)/services") else {{ return }}
+    func loadFeed() async {{
+        guard let url = URL(string: "\\(apiUrl)/feed") else {{ return }}
         do {{
             let (data, _) = try await URLSession.shared.data(from: url)
-            let decoded = try JSONDecoder().decode([String: [ServiceItem]].self, from: data)
-            services = decoded["services"] ?? []
+            let decoded = try JSONDecoder().decode(FeedPayload.self, from: data)
+            feed = decoded.items ?? []
         }} catch {{
-            services = []
+            feed = []
         }}
         loading = false
     }}

@@ -19,6 +19,17 @@ def _origin(url: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
+def _live_html_fetch_url(live_url: str) -> str:
+    """CloudFront /live/{id} URLs must request index.html explicitly."""
+    u = (live_url or "").strip().rstrip("/")
+    if not u:
+        return u
+    lower = u.lower()
+    if "cloudfront.net/live/" in lower and not lower.endswith(".html"):
+        return f"{u}/index.html"
+    return live_url
+
+
 def validate_tenant_cors(api_url: str, live_url: str) -> Tuple[List[str], List[str]]:
     """OPTIONS preflight from the tenant Amplify origin must succeed (browser auth depends on this)."""
     issues: List[str] = []
@@ -65,8 +76,9 @@ def validate_live_production_shell(live_url: str, tenant_config: Dict[str, Any] 
     warnings: List[str] = []
     if not live_url or not live_url.startswith("http"):
         return issues, warnings
+    fetch_url = _live_html_fetch_url(live_url)
     try:
-        with urllib.request.urlopen(live_url, timeout=12) as resp:
+        with urllib.request.urlopen(fetch_url, timeout=12) as resp:
             html = resp.read().decode("utf-8", errors="replace")
     except Exception as exc:
         issues.append(f"Could not load live app HTML for auth shell check: {exc}")
@@ -191,6 +203,8 @@ def validate_runtime_assets() -> Tuple[List[str], List[str]]:
             ("pick-profile-photo", "tap-to-upload profile photo UX", shell),
             ("hydrateMarketingCatalog", "marketing page syncs services/plans from API", bridge),
             ("data-form=\"edit-service\"", "owner can edit service pricing in admin shell", shell),
+            ("renderFeed", "feed-first customer portal home", shell),
+            ("getFeed", "production runtime activity feed API client", (root / "frontend" / "runtime" / "production-runtime.js").read_text(encoding="utf-8")),
         )
         for needle, label, haystack in checks:
             if needle not in haystack:
@@ -207,6 +221,12 @@ def validate_catalog_api(api_url: str) -> Tuple[List[str], List[str]]:
     if not api_url:
         return issues, warnings
     base = api_url.rstrip("/")
+    feed_status, feed_body = _json_request(f"{base}/feed", method="GET")
+    if feed_status != 200:
+        issues.append(f"Public activity feed failed (HTTP {feed_status})")
+    elif not (feed_body.get("items") or []):
+        warnings.append("Activity feed returned no items")
+
     svc_status, svc_body = _json_request(f"{base}/services", method="GET")
     if svc_status != 200:
         issues.append(f"Public services catalog failed (HTTP {svc_status})")
@@ -378,6 +398,54 @@ def run_production_e2e_gate(
     issues.extend(cust_issues)
     warnings.extend(cust_warnings)
     checks["customerPortalE2E"] = len(cust_issues) == 0
+
+    vertical = str((tenant_config or {}).get("vertical") or "").lower()
+    plan_id = str((tenant_config or {}).get("planId") or (tenant_config or {}).get("plan_id") or "launch").lower()
+    api_key = str((tenant_config or {}).get("apiKey") or (tenant_config or {}).get("api_key") or "")
+    _VERTICAL_SMOKE = {
+        "food",
+        "restaurant",
+        "retail",
+        "shop",
+        "store",
+        "education",
+        "academy",
+        "school",
+        "field",
+        "field_services",
+        "fitness",
+        "gym",
+        "beauty",
+        "salon",
+        "spa",
+        "real_estate",
+        "realestate",
+        "property",
+        "business",
+        "professional",
+        "services",
+    }
+    if api_url and api_key and vertical in _VERTICAL_SMOKE:
+        from sf2.vertical_quality_gate import validate_vertical_features
+
+        ir = {
+            "businessCategory": vertical,
+            "vertical": vertical,
+            "prompt": vertical,
+        }
+        vert_issues, vert_warnings, vert_meta = validate_vertical_features(
+            api_url,
+            api_key,
+            ir=ir,
+            tenant_config={**(tenant_config or {}), "plan_id": plan_id},
+        )
+        if plan_id != "scale" and vertical in ("retail", "shop", "store"):
+            vert_issues = [i for i in vert_issues if "inventory" not in i.lower()]
+        issues.extend(vert_issues)
+        warnings.extend(vert_warnings)
+        checks["verticalSmoke"] = vert_meta.get("passed", not vert_issues)
+    elif vertical in _VERTICAL_SMOKE:
+        warnings.append("Vertical API smoke skipped — missing apiKey in tenant_config")
 
     return {
         "passed": len(issues) == 0,

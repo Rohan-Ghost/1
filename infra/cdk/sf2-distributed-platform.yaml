@@ -34,7 +34,10 @@
                 "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-android-release"
               ] },
               { "Effect": "Allow", "Action": ["cognito-idp:UpdateUserPoolClient", "cognito-idp:DescribeUserPoolClient"], "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/us-east-1_QV5rdAsN8" },
-              { "Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*" }
+              { "Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": [
+                "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*",
+                "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/android-signing/*"
+              ] }
             ]
           }
         }]

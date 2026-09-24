@@ -48,7 +48,16 @@ def main() -> int:
     from sf2.production_e2e_gate import run_production_e2e_gate
 
     provisioned = get_provisioned_access(args.tenant_id) if args.tenant_id else {}
-    tenant_config = {"provisionedAccess": provisioned, "vertical": vertical}
+    plan_id = (tenant.get("plan_id") or tenant.get("planId") or "launch") if tenant else "launch"
+    api_key = (tenant.get("api_key") or tenant.get("apiKey") or "") if tenant else ""
+    tenant_config = {
+        "provisionedAccess": provisioned,
+        "vertical": vertical,
+        "planId": plan_id,
+        "apiKey": api_key,
+        "features": tenant.get("features") or [],
+        "modules": tenant.get("modules") or {},
+    }
 
     gate = run_production_e2e_gate(api_url=api_url, live_url=live_url, tenant_config=tenant_config)
     report: Dict[str, Any] = {

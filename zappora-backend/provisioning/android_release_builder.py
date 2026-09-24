@@ -68,7 +68,7 @@ def trigger_android_release_build(
     env_vars = [
         {"name": "ZAPPORA_PROJECT_ID", "value": project_id, "type": "PLAINTEXT"},
         {"name": "ZAPPORA_SHORT_ID", "value": short_id, "type": "PLAINTEXT"},
-        {"name": "CODEBUILD_ARTIFACT_BUCKET", "value": ARTIFACT_BUCKET, "type": "PLAINTEXT"},
+        {"name": "ZAPPORA_ARTIFACT_BUCKET", "value": ARTIFACT_BUCKET, "type": "PLAINTEXT"},
         {"name": "ZAPPORA_PLAN_TIER", "value": plan_tier, "type": "PLAINTEXT"},
         {"name": "ANDROID_KEYSTORE_SECRET", "value": KEYSTORE_SECRET, "type": "PLAINTEXT"},
     ]

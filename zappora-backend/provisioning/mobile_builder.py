@@ -24,6 +24,11 @@ APP_JSON_TEMPLATE = """{
     "orientation": "portrait",
     "scheme": "%(scheme)s",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#6d28d9"
+    },
+    "plugins": ["expo-splash-screen"],
     "ios": {
       "bundleIdentifier": "%(iosBundle)s",
       "supportsTablet": true,
@@ -75,97 +80,107 @@ EAS_JSON_TEMPLATE = """{
 }
 """
 
-APP_TSX_TEMPLATE = """import { useEffect, useState, useCallback } from 'react';
-import { SafeAreaView, Text, FlatList, StyleSheet, RefreshControl, ActivityIndicator, Linking, TouchableOpacity, ScrollView, View } from 'react-native';
+APP_TSX_TEMPLATE = """import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Linking,
+  RefreshControl,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import Constants from 'expo-constants';
 
+type FeedItem = {
+  id: string;
+  type?: string;
+  title?: string;
+  subtitle?: string;
+  body?: string;
+  timestamp?: string;
+};
+
 const extra = Constants.expoConfig?.extra || {};
-const API_URL = extra.apiUrl || '%(apiUrl)s';
+const API_URL = (extra.apiUrl || '%(apiUrl)s').replace(/\\/$/, '');
 const API_KEY = extra.apiKey || '%(apiKey)s';
 const PRIVACY_URL = extra.privacyPolicyUrl || '%(privacyUrl)s';
 const TERMS_URL = extra.termsUrl || '%(termsUrl)s';
 const REFUND_URL = extra.refundPolicyUrl || '%(refundUrl)s';
 
 export default function App() {
-  const [services, setServices] = useState([]);
-  const [bookings, setBookings] = useState([]);
+  const [feed, setFeed] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('home');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const svcRes = await fetch(`${API_URL}/services`);
-      const svcData = await svcRes.json();
-      setServices(svcData.services || []);
-      const bookRes = await fetch(`${API_URL}/bookings`, {
-        headers: { 'X-Tenant-Api-Key': API_KEY },
+      const res = await fetch(`${API_URL}/feed`, {
+        headers: { Accept: 'application/json', 'X-Tenant-Api-Key': API_KEY },
       });
-      const bookData = await bookRes.json();
-      setBookings(bookData.bookings || []);
-    } catch (e) {
-      setError('Could not load data. Pull to refresh.');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setFeed((data.items || []) as FeedItem[]);
+    } catch {
+      setError('Could not load feed. Pull to refresh.');
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
-
-  const LegalLinks = () => (
-    <View style={styles.legalBox}>
-      <Text style={styles.legalTitle}>Terms & Legal</Text>
-      <Text style={styles.legalText}>By using this app you agree to our Terms & Conditions and Privacy Policy.</Text>
-      <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)}><Text style={styles.link}>Terms & Conditions</Text></TouchableOpacity>
-      <TouchableOpacity onPress={() => Linking.openURL(PRIVACY_URL)}><Text style={styles.link}>Privacy Policy</Text></TouchableOpacity>
-      <TouchableOpacity onPress={() => Linking.openURL(REFUND_URL)}><Text style={styles.link}>Refund Policy</Text></TouchableOpacity>
-    </View>
-  );
-
-  if (tab === 'legal') {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.title}>%(name)s</Text>
-        <ScrollView><LegalLinks /></ScrollView>
-        <TouchableOpacity style={styles.tabBtn} onPress={() => setTab('home')}><Text>← Back</Text></TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>%(name)s</Text>
-      <Text style={styles.subtitle}>Production — live API</Text>
-      {loading ? <ActivityIndicator size="large" color="#6d28d9" /> : null}
+      <Text style={styles.subtitle}>TypeScript · Expo · Feed-first (MNC stack)</Text>
+      {loading && !feed.length ? <ActivityIndicator size="large" color="#6d28d9" /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <FlatList
-        data={services}
-        keyExtractor={(i) => String(i.id || i.name)}
+        data={feed}
+        keyExtractor={(item) => String(item.id)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         renderItem={({ item }) => (
-          <Text style={styles.row}>{item.name} — ₹{item.price}</Text>
+          <View style={styles.card}>
+            <Text style={styles.badge}>{(item.type || 'update').toUpperCase()}</Text>
+            <Text style={styles.cardTitle}>{item.title}</Text>
+            {item.subtitle ? <Text style={styles.cardSub}>{item.subtitle}</Text> : null}
+            {item.body ? <Text style={styles.cardBody}>{item.body}</Text> : null}
+          </View>
         )}
+        ListEmptyComponent={!loading ? <Text style={styles.cardSub}>No feed items yet.</Text> : null}
       />
-      <Text style={styles.meta}>Bookings: {bookings.length}</Text>
-      <TouchableOpacity style={styles.tabBtn} onPress={() => setTab('legal')}><Text style={styles.link}>Terms & Conditions</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => Linking.openURL(TERMS_URL)}>
+        <Text style={styles.link}>Terms & Privacy</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#fff' },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 4 },
-  subtitle: { color: '#64748b', marginBottom: 12 },
-  row: { paddingVertical: 8, fontSize: 16 },
-  meta: { marginTop: 12, color: '#475569' },
-  error: { color: '#dc2626', marginBottom: 8 },
-  link: { color: '#6d28d9', marginTop: 8, fontSize: 14 },
-  legalBox: { marginTop: 16, padding: 12, backgroundColor: '#f8fafc', borderRadius: 8 },
-  legalTitle: { fontWeight: '700', marginBottom: 8 },
-  legalText: { color: '#475569', marginBottom: 8, fontSize: 13 },
-  tabBtn: { marginTop: 16, padding: 12 },
+  container: { flex: 1, padding: 16, backgroundColor: '#0f172a' },
+  title: { fontSize: 24, fontWeight: '700', color: '#f8fafc', marginBottom: 4 },
+  subtitle: { color: '#94a3b8', marginBottom: 12, fontSize: 13 },
+  card: {
+    backgroundColor: '#1e293b',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  badge: { fontSize: 10, fontWeight: '700', color: '#a78bfa', marginBottom: 6 },
+  cardTitle: { fontSize: 17, fontWeight: '600', color: '#f1f5f9' },
+  cardSub: { color: '#94a3b8', marginTop: 4, fontSize: 13 },
+  cardBody: { color: '#cbd5e1', marginTop: 6, fontSize: 14 },
+  error: { color: '#f87171', marginBottom: 8 },
+  link: { color: '#a78bfa', marginTop: 12, fontSize: 14, textAlign: 'center' },
 });
 """
 
@@ -182,6 +197,7 @@ PACKAGE_JSON_TEMPLATE = """{
   "dependencies": {
     "expo": "~51.0.38",
     "expo-constants": "~16.0.2",
+    "expo-splash-screen": "~0.27.5",
     "expo-status-bar": "~1.12.1",
     "react": "18.2.0",
     "react-native": "0.74.5"
@@ -239,6 +255,16 @@ def build_expo_project_zip(
         archive.writestr("index.js", INDEX_JS)
         archive.writestr("babel.config.js", BABEL_CONFIG)
         archive.writestr("App.tsx", app_tsx or (APP_TSX_TEMPLATE % context))
+        archive.writestr(
+            "tsconfig.json",
+            json.dumps(
+                {
+                    "extends": "expo/tsconfig.base",
+                    "compilerOptions": {"strict": True, "jsx": "react-native"},
+                },
+                indent=2,
+            ),
+        )
         archive.writestr(
             "LEGAL.md",
             f"# Legal\n\n- [Terms & Conditions]({context['termsUrl']})\n"

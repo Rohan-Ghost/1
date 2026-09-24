@@ -54,6 +54,21 @@ def _headers(api_key: str) -> Dict[str, str]:
     return {"X-Tenant-Api-Key": api_key} if api_key else {}
 
 
+def validate_feed_api(base: str) -> Tuple[List[str], List[str]]:
+    """Feed-first apps: public GET /feed must return ranked activity items."""
+    issues: List[str] = []
+    warnings: List[str] = []
+    status, body = _get_json(f"{base}/feed", {})
+    if status != 200:
+        issues.append(f"Activity feed failed: HTTP {status}")
+        return issues, warnings
+    if not isinstance(body.get("items"), list):
+        issues.append("Feed response missing items[]")
+    elif not body.get("items"):
+        warnings.append("Feed returned zero items")
+    return issues, warnings
+
+
 def validate_food_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []
@@ -76,7 +91,11 @@ def validate_food_vertical(base: str, api_key: str) -> Tuple[List[str], List[str
     return issues, warnings
 
 
-def validate_retail_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+def validate_retail_vertical(
+    base: str,
+    api_key: str,
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
     warnings: List[str] = []
     h = _headers(api_key)
@@ -93,9 +112,18 @@ def validate_retail_vertical(base: str, api_key: str) -> Tuple[List[str], List[s
         issues.append(f"Retail checkout failed: HTTP {co_status}")
     elif not co_body.get("orderId"):
         warnings.append("Retail checkout succeeded without orderId")
-    inv_status, _ = _get_json(f"{base}/inventory", h)
-    if inv_status != 200:
-        issues.append(f"Retail inventory list failed: HTTP {inv_status}")
+    cfg = tenant_config or {}
+    plan = str(cfg.get("plan_id") or cfg.get("planId") or "launch").lower()
+    modules = cfg.get("modules") or {}
+    inventory_entitled = plan == "scale" or bool(modules.get("inventory"))
+    inv_status, inv_body = _get_json(f"{base}/inventory", h)
+    if inventory_entitled:
+        if inv_status != 200:
+            issues.append(f"Retail inventory list failed: HTTP {inv_status}")
+        elif not (inv_body.get("inventory") or []):
+            warnings.append("Scale retail tenant has no INVENTORY seeds — backfill retail stock")
+    elif inv_status == 403:
+        warnings.append("Inventory correctly gated off Launch/Growth (Scale plan includes stock module)")
     return issues, warnings
 
 
@@ -114,8 +142,13 @@ def validate_education_vertical(base: str, api_key: str) -> Tuple[List[str], Lis
     return issues, []
 
 
-def validate_field_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
+def validate_field_vertical(
+    base: str,
+    api_key: str,
+    tenant_config: Dict[str, Any] | None = None,
+) -> Tuple[List[str], List[str]]:
     issues: List[str] = []
+    warnings: List[str] = []
     h = _headers(api_key)
     status, body = _post_json(
         f"{base}/jobs",
@@ -124,13 +157,28 @@ def validate_field_vertical(base: str, api_key: str) -> Tuple[List[str], List[st
     )
     if status not in (200, 201):
         issues.append(f"Field job create failed: HTTP {status}")
-        return issues, []
+        return issues, warnings
     job_id = body.get("jobId") or body.get("id") or ""
     if job_id:
         d_status, _ = _post_json(f"{base}/jobs/dispatch/{job_id}", {"technicianId": "tech-1"}, h)
         if d_status not in (200, 201):
             issues.append(f"Field dispatch failed: HTTP {d_status}")
-    return issues, []
+    cfg = tenant_config or {}
+    plan = str(cfg.get("plan_id") or cfg.get("planId") or "launch").lower()
+    modules = cfg.get("modules") or {}
+    if plan == "scale" or modules.get("maps"):
+        map_status, map_body = _post_json(
+            f"{base}/maps",
+            {"query": "Bandra West, Mumbai"},
+            h,
+        )
+        if map_status == 403:
+            warnings.append("Maps module gated — expected on Launch/Growth without maps entitlement")
+        elif map_status not in (200, 201):
+            warnings.append(f"Maps geocode smoke returned HTTP {map_status}")
+        elif not (map_body.get("results") or map_body.get("place") or map_body.get("label")):
+            warnings.append("Maps API responded without place results (check Amazon Location config)")
+    return issues, warnings
 
 
 def validate_healthcare_vertical(base: str, api_key: str) -> Tuple[List[str], List[str]]:
@@ -193,6 +241,7 @@ def validate_real_estate_vertical(base: str, api_key: str) -> Tuple[List[str], L
     book_status, _ = _post_json(
         f"{base}/bookings",
         {"serviceName": "Site Visit", "customer": "Gate Buyer", "amount": 0, "status": "pending"},
+        h,
     )
     if book_status not in (200, 201):
         issues.append(f"Real estate site visit booking failed: HTTP {book_status}")
@@ -234,12 +283,26 @@ def validate_vertical_features(
     checks: Dict[str, Any] = {"vertical": vertical, "ran": False}
     if not base or not api_key:
         return ["Vertical gate skipped: missing api_url or api_key"], [], checks
+    feed_issues, feed_warnings = validate_feed_api(base)
+    issues: List[str] = list(feed_issues)
+    warnings: List[str] = list(feed_warnings)
     validator = VERTICAL_VALIDATORS.get(vertical)
     if not validator:
-        checks["ran"] = False
+        checks["ran"] = bool(feed_issues or feed_warnings or not feed_issues)
         checks["reason"] = "no_vertical_validator"
-        return [], [f"No vertical smoke for '{vertical}' (booking-only vertical)"], checks
-    issues, warnings = validator(base, api_key)
+        if issues:
+            checks["passed"] = False
+            return issues, warnings + [f"No vertical smoke for '{vertical}' (booking-only vertical)"], checks
+        return [], warnings + [f"No vertical smoke for '{vertical}' (booking-only vertical)"], checks
+    import inspect
+
+    params = list(inspect.signature(validator).parameters.keys())
+    if len(params) >= 3:
+        v_issues, v_warnings = validator(base, api_key, tenant_config)
+    else:
+        v_issues, v_warnings = validator(base, api_key)
+    issues.extend(v_issues)
+    warnings.extend(v_warnings)
     checks["ran"] = True
     checks["passed"] = not issues
     return issues, warnings, checks

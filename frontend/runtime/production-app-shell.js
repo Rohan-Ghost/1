@@ -33,6 +33,36 @@
     return pack.customerPortalEyebrow || `${pack.customerSingular || 'Customer'} Portal`;
   }
 
+  function tenantModules() {
+    const cfg = RT()?.getConfig?.() || {};
+    const mods = cfg.modules || {};
+    const features = new Set((cfg.features || []).map((f) => String(f).toLowerCase()));
+    const enabled = new Set(['core']);
+    Object.keys(mods).forEach((k) => {
+      if (mods[k]) enabled.add(String(k).toLowerCase());
+    });
+    features.forEach((f) => enabled.add(f));
+    if (features.has('inventory') || mods.inventory) enabled.add('inventory');
+    return enabled;
+  }
+
+  function navItemAllowed(item) {
+    const id = String(item.id || '').toLowerCase();
+    const mods = tenantModules();
+    if (id === 'inventory') return mods.has('inventory');
+    if (id === 'analytics') return mods.has('analytics');
+    if (id === 'payments') return mods.has('payments');
+    if (id === 'crm') return mods.has('crm');
+    if (id === 'maps') return mods.has('maps');
+    if (id === 'push') return mods.has('push');
+    if (id === 'settings' && mods.has('white_label')) return true;
+    return true;
+  }
+
+  function filterNavByPlan(nav) {
+    return (nav || []).filter((item) => navItemAllowed(item));
+  }
+
   function renderAdminQuickActions(pack) {
     const packId = (pack.id || '').toLowerCase();
     const serviceBtn =
@@ -40,7 +70,9 @@
         ? 'Edit menu & pricing'
         : packId === 'retail'
           ? 'Edit catalog & pricing'
-          : 'Edit services & pricing';
+          : packId === 'real_estate'
+            ? 'Edit listings & pricing'
+            : 'Edit services & pricing';
     const plansBtn =
       packId === 'education'
         ? 'Course plans'
@@ -54,7 +86,7 @@
       extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="orders">Orders (POS)</button>');
       extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="kitchen">Kitchen (KOT)</button>');
     }
-    if (packId === 'retail') {
+    if (packId === 'retail' && tenantModules().has('inventory')) {
       extras.push('<button type="button" class="app-shell__btn app-shell__btn--secondary" data-view="inventory">Inventory</button>');
     }
     if (packId === 'education') {
@@ -85,7 +117,8 @@
       this.root = root;
       this.options = options || {};
       this.runtime = RT();
-      this.view = options.initialView || 'dashboard';
+      this.view = options.initialView || 'feed';
+      this._feedItems = [];
       this.authMode = options.initialView === 'signup' ? 'signup' : 'login';
       this.loginError = '';
       this.wizardStep = 0;
@@ -155,6 +188,7 @@
       if (!main) return;
       const role = session.user?.role || 'customer';
       const views = {
+        feed: () => this.renderFeed(role),
         dashboard: () => this.renderDashboard(role),
         members: () => this.renderMembers(role),
         trainers: () => this.renderTrainers(),
@@ -177,7 +211,42 @@
         crm: () => this.renderCrm(),
         maps: () => this.renderMaps(),
       };
-      main.innerHTML = (views[this.view] || views.dashboard)();
+      main.innerHTML = (views[this.view] || views.feed)();
+    }
+
+    renderFeedCard(item) {
+      const cta = item.cta || {};
+      const action = cta.action === 'book' ? 'book-wizard' : 'feed-open-view';
+      const viewAttr = cta.view ? ` data-feed-view="${escapeHtml(cta.view)}"` : '';
+      const ctaBtn = cta.label
+        ? `<button type="button" class="app-shell__btn app-shell__btn--secondary app-shell__feed-cta" data-action="${action}"${viewAttr}>${escapeHtml(cta.label)}</button>`
+        : '';
+      const badge = escapeHtml(String(item.type || 'update').replace(/_/g, ' '));
+      return `<article class="app-shell__feed-card" data-feed-type="${escapeHtml(item.type || '')}">
+        <header class="app-shell__feed-card-head"><span class="app-shell__feed-badge">${badge}</span><time>${formatDate(item.timestamp)}</time></header>
+        <h4>${escapeHtml(item.title || '')}</h4>
+        ${item.subtitle ? `<p class="app-shell__feed-sub">${escapeHtml(item.subtitle)}</p>` : ''}
+        ${item.body ? `<p class="app-shell__feed-body">${escapeHtml(item.body)}</p>` : ''}
+        ${ctaBtn}
+      </article>`;
+    }
+
+    renderFeed(role) {
+      const items = this._feedItems || [];
+      const lede =
+        role === 'customer'
+          ? 'Personalized updates — bookings, catalog, and plans in one stream.'
+          : 'Operations feed — same data powers Android (Kotlin), iOS (Swift), and Expo mobile.';
+      return `<section class="app-shell__page app-shell__page--feed">
+        <div class="app-shell__feed-header">
+          <h3>Feed</h3>
+          <p class="app-shell__muted">${escapeHtml(lede)}</p>
+        </div>
+        <div class="app-shell__feed-list">
+          ${items.map((item) => this.renderFeedCard(item)).join('') || '<p class="app-shell__muted">Loading feed…</p>'}
+        </div>
+        <button type="button" class="app-shell__btn app-shell__btn--primary" data-action="book-wizard" style="margin-top:16px">${escapeHtml(this.pack.bookCta || 'Book')}</button>
+      </section>`;
     }
 
     renderOAuthButtons() {
@@ -267,7 +336,7 @@
     renderLayout() {
       const session = this.runtime.getSession();
       const role = session.user?.role || 'customer';
-      const nav = global.ZapporaProductionDomainPacks?.navForRole(this.pack, role) || [];
+      const nav = filterNavByPlan(global.ZapporaProductionDomainPacks?.navForRole(this.pack, role) || []);
       const business = this.state.business?.name || 'Dashboard';
       const eyebrow = portalEyebrow(this.pack, role);
       const mobileNav = nav.slice(0, 5);
@@ -322,13 +391,17 @@
           </section>`;
       }
       if (role === 'trainer') {
+        const packId = (this.pack.id || '').toLowerCase();
+        const scheduleTitle =
+          packId === 'field' ? "Today's jobs" : packId === 'education' ? "Today's classes" : "Today's schedule";
+        const memberLabel = packId === 'field' ? 'Assigned customers' : 'Assigned members';
         return `
           <section class="app-shell__page">
             <div class="app-shell__kpi-grid">
-              <article class="app-shell__kpi"><span>Today's classes</span><strong>${dash.todayBookings}</strong></article>
-              <article class="app-shell__kpi"><span>Assigned members</span><strong>${dash.activeCustomers}</strong></article>
+              <article class="app-shell__kpi"><span>${escapeHtml(scheduleTitle)}</span><strong>${dash.todayBookings}</strong></article>
+              <article class="app-shell__kpi"><span>${escapeHtml(memberLabel)}</span><strong>${dash.activeCustomers}</strong></article>
             </div>
-            <div class="app-shell__panel"><h3>Today's schedule</h3>
+            <div class="app-shell__panel"><h3>${escapeHtml(scheduleTitle)}</h3>
               <table class="app-shell__table"><tbody>
                 ${bookings.map((b) => `<tr><td>${escapeHtml(b.customer)}</td><td>${escapeHtml(b.serviceName)}</td><td>${formatDate(b.start)}</td></tr>`).join('') || '<tr><td colspan="3">No classes scheduled today.</td></tr>'}
               </tbody></table>
@@ -756,6 +829,11 @@
     async loadVerticalData() {
       const packId = (this.pack.id || 'business').toLowerCase();
       try {
+        this._feedItems = await this.runtime.getFeed();
+      } catch {
+        this._feedItems = [];
+      }
+      try {
         if (packId === 'food' || packId === 'retail') {
           this._verticalOrders = await this.runtime.getOrders();
         }
@@ -867,6 +945,12 @@
         if (el.dataset.action === 'pick-profile-photo') {
           const input = this.root.querySelector('[data-profile-photo-input]');
           input?.click();
+          return;
+        }
+        if (el.dataset.action === 'feed-open-view' && el.dataset.feedView) {
+          this.view = el.dataset.feedView;
+          this.render();
+          this.bind();
           return;
         }
         if (el.dataset.action === 'book-wizard') {

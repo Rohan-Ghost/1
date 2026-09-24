@@ -146,6 +146,12 @@ BEAUTY_STAFF = [
     _staff("staff-meera", "Meera Patel", "Skin & nails", "stylist"),
 ]
 
+FITNESS_STAFF = [
+    _staff("staff-arjun", "Arjun Mehta", "Strength & conditioning", "trainer"),
+    _staff("staff-neha", "Neha Kapoor", "Yoga & mobility", "trainer"),
+    _staff("staff-rahul", "Rahul Singh", "HIIT & cardio", "trainer"),
+]
+
 
 VERTICAL_PACKAGES: Dict[str, List[Dict[str, Any]]] = {
     "beauty": [
@@ -312,6 +318,8 @@ def seeds_for_vertical(vertical: str, app_name: str, owner_email: str = "") -> L
     staff: List[Dict[str, Any]] = []
     if key in ("beauty", "salon", "spa"):
         staff = list(BEAUTY_STAFF)
+    elif key in ("fitness", "gym", "health"):
+        staff = list(FITNESS_STAFF)
     packages: List[Dict[str, Any]] = []
     if key in ("beauty", "salon", "spa"):
         packages = list(VERTICAL_PACKAGES.get("beauty", []))

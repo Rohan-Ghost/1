@@ -9,7 +9,7 @@
   const AUTH_KEY = 'zappora.production.session';
   const THEME_KEY = 'zappora.theme';
 
-  const PUBLIC_GET = /^\/(health|config|services|stylists|slots(\/|$)?|auth\/oauth\/config)/;
+  const PUBLIC_GET = /^\/(health|config|feed|services|stylists|slots(\/|$)?|auth\/oauth\/config)/;
   const PUBLIC_POST = /^\/(auth\/(signup|signin|oauth\/callback|oauth\/authorize)|bookings)$/;
 
   function readConfig() {
@@ -126,6 +126,11 @@
 
     async health() {
       return request(readConfig(), '/health', { method: 'GET' });
+    },
+
+    async getFeed() {
+      const data = await request(readConfig(), '/feed', { method: 'GET' });
+      return data.items || [];
     },
 
     async getServices() {

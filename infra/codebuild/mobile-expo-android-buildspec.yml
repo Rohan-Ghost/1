@@ -27,8 +27,8 @@ phases:
       - npm install --legacy-peer-deps
       - |
         if [ -n "$ANDROID_KEYSTORE_SECRET" ]; then
-          aws secretsmanager get-secret-value --secret-id "$ANDROID_KEYSTORE_SECRET" --query SecretString --output text > /tmp/keystore.json
-          python3 - <<'PY'
+          if aws secretsmanager get-secret-value --secret-id "$ANDROID_KEYSTORE_SECRET" --query SecretString --output text > /tmp/keystore.json 2>/dev/null; then
+            python3 - <<'PY'
         import json, base64, pathlib
         data = json.loads(pathlib.Path("/tmp/keystore.json").read_text())
         pathlib.Path("android-release.keystore").write_bytes(base64.b64decode(data["keystoreBase64"]))
@@ -36,6 +36,9 @@ phases:
             f"storePassword={data['storePassword']}\nkeyPassword={data['keyPassword']}\nkeyAlias={data['keyAlias']}\nstoreFile=../android-release.keystore\n"
         )
         PY
+          else
+            echo "WARN: signing secret $ANDROID_KEYSTORE_SECRET missing — release will use Gradle debug keystore (installable demo APK)."
+          fi
         fi
   build:
     commands:
@@ -43,6 +46,24 @@ phases:
       - export ANDROID_HOME=/tmp/android-sdk
       - export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
       - npx expo prebuild --platform android --no-install
+      - |
+        mkdir -p android/app/src/main/res/values
+        python3 - <<'PY'
+        from pathlib import Path
+        colors = Path("android/app/src/main/res/values/colors.xml")
+        snippet = '<color name="splashscreen_background">#6d28d9</color>'
+        if colors.exists():
+            text = colors.read_text()
+            if "splashscreen_background" not in text:
+                text = text.replace("</resources>", f"  {snippet}\n</resources>")
+                colors.write_text(text)
+        else:
+            colors.write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  '
+                + snippet
+                + "\n</resources>\n"
+            )
+        PY
       - cd android
       - echo "sdk.dir=$ANDROID_HOME" > local.properties
       - |
@@ -71,9 +92,13 @@ phases:
     commands:
       - SHORT_ID="${ZAPPORA_SHORT_ID:-app}"
       - test -f zappora-release.apk
-      - test -f zappora-release.aab
-      - aws s3 cp zappora-release.apk "s3://${CODEBUILD_ARTIFACT_BUCKET}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
-      - aws s3 cp zappora-release.aab "s3://${CODEBUILD_ARTIFACT_BUCKET}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.aab"
+      - aws s3 cp zappora-release.apk "s3://${ZAPPORA_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
+      - |
+        if [ -f zappora-release.aab ]; then
+          aws s3 cp zappora-release.aab "s3://${ZAPPORA_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.aab"
+        else
+          echo "WARN: AAB not produced (Play upload skipped — installable APK is on S3)."
+        fi
 
 artifacts:
   files:

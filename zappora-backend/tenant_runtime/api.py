@@ -872,7 +872,7 @@ def dispatch_tenant_request(
         return 200, get_config(tenant_id)
 
     query = query or {}
-    public_read = segments and segments[0] in ("config", "services", "packages", "stylists", "slots", "health") and method == "GET"
+    public_read = segments and segments[0] in ("config", "feed", "services", "packages", "stylists", "slots", "health") and method == "GET"
     public_booking = segments and segments[0] == "bookings" and method == "POST"
     public_auth = (
         segments
@@ -911,6 +911,25 @@ def dispatch_tenant_request(
     try:
         if resource == "config" and method == "GET":
             return 200, get_config(tenant_id)
+        if resource == "feed" and method == "GET":
+            from tenant_runtime.feed_service import build_activity_feed
+
+            feed_role = caller_role
+            feed_actor = ""
+            auth_header = (headers.get("Authorization") or headers.get("authorization") or "").strip()
+            if auth_header and not feed_role:
+                _, _auth_err, feed_role = _validate_tenant_access(
+                    tenant_id, headers, method=method, sub_path=sub_path
+                )
+            if feed_role:
+                feed_actor = _resolve_actor(tenant_id, headers)
+            vertical = (tenant or {}).get("vertical") or (tenant or {}).get("business_category") or ""
+            return 200, build_activity_feed(
+                tenant_id,
+                role=feed_role or "",
+                actor=feed_actor,
+                vertical=str(vertical),
+            )
         if resource == "services":
             if method == "GET":
                 include_inactive = False

@@ -34,9 +34,11 @@
 
   const BUSINESS_ADMIN_NAV = [
     { id: 'dashboard', label: 'Dashboard', icon: '▦' },
-    { id: 'members', label: 'Clients', icon: '👥', roles: ['admin'] },
     { id: 'bookings', label: 'Meetings', icon: '📋' },
     { id: 'classes', label: 'Services', icon: '💼' },
+    { id: 'membership', label: 'Retainers & plans', icon: '⭐', roles: ['admin'] },
+    { id: 'crm', label: 'CRM pipeline', icon: '📇', roles: ['admin'] },
+    { id: 'members', label: 'Clients', icon: '👥', roles: ['admin'] },
     { id: 'payments', label: 'Invoices', icon: '💳', roles: ['admin'] },
     { id: 'analytics', label: 'Analytics', icon: '📊', roles: ['admin'] },
     { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
@@ -196,14 +198,31 @@
       customerSingular: 'Member',
       bookCta: 'Book a session',
       adminEyebrow: 'Gym Admin',
+      staffPortalEyebrow: 'Trainer Portal',
+      customerPortalEyebrow: 'Member Portal',
       kpis: {
         today: "Today's check-ins",
         pending: 'Pending renewals',
         customers: 'Active members',
         revenue: 'Monthly revenue',
       },
+      customerDashboard: {
+        kpi1: 'Upcoming sessions',
+        kpi2: 'Membership',
+        empty: 'No upcoming sessions. Book your next class!',
+      },
       roles: {
-        admin: ADMIN_NAV,
+        admin: [
+          { id: 'dashboard', label: 'Dashboard', icon: '▦' },
+          { id: 'bookings', label: 'Sessions', icon: '📋' },
+          { id: 'classes', label: 'Classes & pricing', icon: '🏋' },
+          { id: 'membership', label: 'Membership plans', icon: '⭐', roles: ['admin'] },
+          { id: 'trainers', label: 'Trainers', icon: '👥', roles: ['admin'] },
+          { id: 'members', label: 'Members', icon: '🧑', roles: ['admin'] },
+          { id: 'payments', label: 'Payments', icon: '💳', roles: ['admin'] },
+          { id: 'analytics', label: 'Analytics', icon: '📊', roles: ['admin'] },
+          { id: 'settings', label: 'Settings', icon: '⚙', roles: ['admin'] },
+        ],
         trainer: TRAINER_NAV,
         customer: CUSTOMER_NAV,
       },
@@ -474,6 +493,11 @@
       staffPortalEyebrow: 'Consultant Portal',
       customerPortalEyebrow: 'Client Portal',
       kpis: { today: "Today's meetings", pending: 'Open deals', customers: 'Clients', revenue: 'Revenue' },
+      customerDashboard: {
+        kpi1: 'Upcoming meetings',
+        kpi2: 'Active retainer',
+        empty: 'No meetings scheduled. Book a consultation!',
+      },
       roles: { admin: BUSINESS_ADMIN_NAV, trainer: BUSINESS_TRAINER_NAV, customer: BUSINESS_CUSTOMER_NAV },
       defaultCredentials: {
         admin: { emailSuffix: 'admin', password: 'Admin@123', label: 'Owner' },
@@ -544,6 +568,8 @@
     };
   }
 
+  const FEED_NAV = { id: 'feed', label: 'Feed', icon: '📡' };
+
   function navForRole(pack, role) {
     const raw = String(role || 'customer').toLowerCase();
     const normalized = raw === 'owner'
@@ -556,7 +582,9 @@
             ? 'trainer'
             : raw;
     const nav = pack.roles?.[normalized] || pack.roles?.customer || CUSTOMER_NAV;
-    return nav.filter((item) => !item.roles || item.roles.includes(normalized));
+    const filtered = nav.filter((item) => !item.roles || item.roles.includes(normalized));
+    if (filtered.some((item) => item.id === 'feed')) return filtered;
+    return [FEED_NAV, ...filtered];
   }
 
   global.ZapporaProductionDomainPacks = { resolve, navForRole, PACKS };

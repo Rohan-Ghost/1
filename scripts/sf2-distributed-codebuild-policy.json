@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds", "codebuild:StopBuild"],
+      "Resource": [
+        "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build",
+        "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-android-release"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::zappora-previews-prod-sf1",
+        "arn:aws:s3:::zappora-previews-prod-sf1/*",
+        "arn:aws:s3:::zappora-tenant-artifacts-prod",
+        "arn:aws:s3:::zappora-tenant-artifacts-prod/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["secretsmanager:GetSecretValue"],
+      "Resource": [
+        "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/android-signing/*",
+        "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
+      ]
+    }
+  ]
+}

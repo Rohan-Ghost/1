@@ -40,7 +40,7 @@ phases:
     commands:
       - SHORT_ID="${ZAPPORA_SHORT_ID:-app}"
       - test -f zappora-debug.apk
-      - aws s3 cp zappora-debug.apk "s3://${CODEBUILD_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
+      - aws s3 cp zappora-debug.apk "s3://${ZAPPORA_ARTIFACT_BUCKET:-zappora-previews-prod-sf1}/artifacts/${ZAPPORA_PROJECT_ID}/android/${SHORT_ID}.apk"
 
 artifacts:
   files:

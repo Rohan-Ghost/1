@@ -120,6 +120,8 @@ if (-not $SkipLambdas) {
 
     Write-Host "Ensuring Cognito provisioning IAM on sf2-distributed-pipeline-role..." -ForegroundColor Yellow
     & (Join-Path $PSScriptRoot "setup-sf2-distributed-cognito-iam.ps1") -Profile $Profile
+    Write-Host "Ensuring CodeBuild mobile IAM on sf2-distributed-pipeline-role..." -ForegroundColor Yellow
+    & (Join-Path $PSScriptRoot "setup-sf2-distributed-codebuild-iam.ps1") -Profile $Profile
 
     foreach ($fn in $functions) {
         $cfg = aws lambda get-function-configuration --function-name $fn --region $Region --profile $Profile --output json | ConvertFrom-Json

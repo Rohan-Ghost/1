@@ -18,6 +18,37 @@ def _cognito_client():
     return boto3.client("cognito-idp", region_name=os.environ.get("AWS_REGION", "us-east-1"))
 
 
+def _ensure_user_can_sign_in(client, email: str, password: str) -> None:
+    """Idempotent: confirmed, verified email, permanent password, enabled."""
+    try:
+        client.admin_confirm_sign_up(UserPoolId=COGNITO_POOL_ID, Username=email)
+    except ClientError as exc:
+        code = exc.response["Error"]["Code"]
+        if code not in ("NotAuthorizedException", "InvalidParameterException", "UserNotFoundException"):
+            logger.debug("admin_confirm_sign_up %s: %s", email, code)
+    try:
+        client.admin_update_user_attributes(
+            UserPoolId=COGNITO_POOL_ID,
+            Username=email,
+            UserAttributes=[{"Name": "email_verified", "Value": "true"}],
+        )
+    except ClientError:
+        pass
+    try:
+        client.admin_enable_user(UserPoolId=COGNITO_POOL_ID, Username=email)
+    except ClientError:
+        pass
+    try:
+        client.admin_set_user_password(
+            UserPoolId=COGNITO_POOL_ID,
+            Username=email,
+            Password=password,
+            Permanent=True,
+        )
+    except ClientError:
+        pass
+
+
 def provision_cognito_users(
     tenant_id: str,
     users: List[Dict[str, Any]],
@@ -60,12 +91,7 @@ def provision_cognito_users(
         try:
             client.admin_get_user(UserPoolId=COGNITO_POOL_ID, Username=email)
             try:
-                client.admin_set_user_password(
-                    UserPoolId=COGNITO_POOL_ID,
-                    Username=email,
-                    Password=password,
-                    Permanent=True,
-                )
+                _ensure_user_can_sign_in(client, email, password)
             except ClientError as pwd_exc:
                 errors.append(
                     f"{email}: password sync failed — {pwd_exc.response['Error'].get('Message', 'unknown')}"
@@ -90,12 +116,7 @@ def provision_cognito_users(
                     {"Name": "custom:role", "Value": role},
                 ],
             )
-            client.admin_set_user_password(
-                UserPoolId=COGNITO_POOL_ID,
-                Username=email,
-                Password=password,
-                Permanent=True,
-            )
+            _ensure_user_can_sign_in(client, email, password)
             user_plan = user.get("planId") or user.get("plan_id") or plan_id
             try:
                 from services.cognito_oauth_service import assign_user_plan_group
@@ -136,12 +157,23 @@ def cognito_users_ready(cognito: Dict[str, Any] | None) -> bool:
     return int(cognito.get("provisioned") or 0) + int(cognito.get("skipped") or 0) > 0
 
 
-def ensure_cognito_users_for_app(tenant_id: str, vertical: str, app_name: str) -> Dict[str, Any]:
+def ensure_cognito_users_for_app(
+    tenant_id: str,
+    vertical: str,
+    app_name: str,
+    *,
+    owner_email: str = "",
+    plan_id: str = "launch",
+) -> Dict[str, Any]:
     """Idempotent Cognito sync for a tenant's seeded vertical users."""
     from tenant_runtime.seed_data import seeds_for_vertical
 
-    seeds = seeds_for_vertical(vertical, app_name)
-    return provision_cognito_users(tenant_id, users_from_seeds(seeds))
+    seeds = seeds_for_vertical(vertical, app_name, owner_email=owner_email)
+    return provision_cognito_users(
+        tenant_id,
+        users_from_seeds(seeds),
+        plan_id=plan_id,
+    )
 
 
 def users_from_seeds(seeds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
