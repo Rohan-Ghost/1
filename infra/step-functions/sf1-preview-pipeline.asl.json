@@ -68,7 +68,11 @@
       "Parameters": {
         "messageId.$": "$.messageId",
         "executionId.$": "$.governance.executionId",
-        "html.$": "$.generatedPreview.html"
+        "html.$": "$.generatedPreview.html",
+        "appName.$": "$.appName",
+        "color.$": "$.color",
+        "prompt.$": "$.prompt",
+        "business.$": "$.business"
       },
       "End": true
     }

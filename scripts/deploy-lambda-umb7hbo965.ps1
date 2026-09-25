@@ -22,7 +22,7 @@ if (Test-Path $Package) { Remove-Item $Package -Recurse -Force }
 New-Item -ItemType Directory -Path $Package | Out-Null
 
 & $python -m pip install -r (Join-Path $Backend "requirements.txt") -t $Package -q
-$dirsToCopy = @("api", "services", "agents", "handlers", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema", "config")
+$dirsToCopy = @("api", "services", "agents", "handlers", "sf1", "sf2", "tenant_runtime", "compliance", "identity", "store", "provisioning", "compilers", "schema", "config")
 foreach ($dir in $dirsToCopy) {
     $src = Join-Path $Backend $dir
     if (Test-Path $src) {
