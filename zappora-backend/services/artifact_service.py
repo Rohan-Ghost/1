@@ -18,7 +18,18 @@ PREVIEW_CLOUDFRONT_DOMAIN = os.environ.get(
     "PREVIEW_CLOUDFRONT_DOMAIN",
     "d1m9w6nt5ms7rk.cloudfront.net",
 )
-ARTIFACT_BUCKET = os.environ.get("TENANT_ARTIFACTS_BUCKET", PREVIEW_BUCKET)
+ARTIFACT_BUCKET = os.environ.get("TENANT_ARTIFACTS_BUCKET") or os.environ.get(
+    "SF2_ARTIFACT_BUCKET", PREVIEW_BUCKET
+)
+_MOBILE_DISCOVERY_BUCKETS = tuple(
+    dict.fromkeys(
+        [
+            ARTIFACT_BUCKET,
+            os.environ.get("SF2_ARTIFACT_BUCKET", "zappora-tenant-artifacts-prod"),
+            PREVIEW_BUCKET,
+        ]
+    )
+)
 PRESIGN_TTL_SECONDS = int(os.environ.get("ARTIFACT_PRESIGN_TTL", "3600"))
 
 
@@ -260,6 +271,12 @@ def ensure_mobile_artifacts(
     return artifacts
 
 
+def _is_usable_artifact_url(value: Any) -> bool:
+    if not isinstance(value, str) or not value.strip():
+        return False
+    return value.startswith("s3://") or value.startswith("https://")
+
+
 def discover_mobile_artifacts(project_id: str) -> Dict[str, str]:
     """Locate uploaded mobile artifacts in S3 when Step Functions output omitted s3:// URIs."""
     if not project_id:
@@ -270,39 +287,50 @@ def discover_mobile_artifacts(project_id: str) -> Dict[str, str]:
         f"artifacts/{project_id}/mobile/",
         f"artifacts/{project_id}/android/",
     ]
-    for prefix in prefixes:
-        try:
-            response = client.list_objects_v2(Bucket=ARTIFACT_BUCKET, Prefix=prefix, MaxKeys=20)
-        except ClientError:
+    for bucket in _MOBILE_DISCOVERY_BUCKETS:
+        if not bucket:
             continue
-        for item in response.get("Contents", []):
-            key = item.get("Key", "")
-            if key.endswith("-android-expo-source.zip"):
-                artifacts["androidExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["expoSourceZipUrl"] = artifacts["androidExpoSourceZipUrl"]
-                artifacts.setdefault("androidBuildStatus", "source_only")
-            elif key.endswith("-ios-expo-source.zip") or key.endswith("-expo-source-ios.zip"):
-                artifacts["iosExpoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["iosSourceZipUrl"] = artifacts["iosExpoSourceZipUrl"]
-                artifacts.setdefault("iosBuildStatus", "source_only")
-            elif key.endswith("-expo-source.zip"):
-                artifacts["expoSourceZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts.setdefault("androidBuildStatus", "source_only")
-            elif key.endswith(".apk"):
-                artifacts["androidApkUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["androidBuildStatus"] = "SUCCEEDED"
-            elif key.endswith(".aab"):
-                artifacts["androidAabUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-            elif key.endswith("-kotlin-android.zip"):
-                artifacts["kotlinAndroidZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["androidNativeLanguage"] = "kotlin"
-                artifacts["androidNativeFramework"] = "jetpack-compose"
-            elif key.endswith("-swift-ios.zip"):
-                artifacts["swiftIosZipUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
-                artifacts["iosNativeLanguage"] = "swift"
-                artifacts["iosNativeFramework"] = "swiftui"
-            elif key.endswith(".ipa"):
-                artifacts["iosBuildUrl"] = f"s3://{ARTIFACT_BUCKET}/{key}"
+        for prefix in prefixes:
+            try:
+                response = client.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=20)
+            except ClientError:
+                continue
+            for item in response.get("Contents", []):
+                key = item.get("Key", "")
+                artifacts.update(_classify_mobile_object(bucket, key))
+    return artifacts
+
+
+def _classify_mobile_object(bucket: str, key: str) -> Dict[str, str]:
+    artifacts: Dict[str, str] = {}
+    if not key:
+        return artifacts
+    if key.endswith("-android-expo-source.zip"):
+        artifacts["androidExpoSourceZipUrl"] = f"s3://{bucket}/{key}"
+        artifacts["expoSourceZipUrl"] = artifacts["androidExpoSourceZipUrl"]
+        artifacts.setdefault("androidBuildStatus", "source_only")
+    elif key.endswith("-ios-expo-source.zip") or key.endswith("-expo-source-ios.zip"):
+        artifacts["iosExpoSourceZipUrl"] = f"s3://{bucket}/{key}"
+        artifacts["iosSourceZipUrl"] = artifacts["iosExpoSourceZipUrl"]
+        artifacts.setdefault("iosBuildStatus", "source_only")
+    elif key.endswith("-expo-source.zip"):
+        artifacts["expoSourceZipUrl"] = f"s3://{bucket}/{key}"
+        artifacts.setdefault("androidBuildStatus", "source_only")
+    elif key.endswith(".apk"):
+        artifacts["androidApkUrl"] = f"s3://{bucket}/{key}"
+        artifacts["androidBuildStatus"] = "SUCCEEDED"
+    elif key.endswith(".aab"):
+        artifacts["androidAabUrl"] = f"s3://{bucket}/{key}"
+    elif key.endswith("-kotlin-android.zip"):
+        artifacts["kotlinAndroidZipUrl"] = f"s3://{bucket}/{key}"
+        artifacts["androidNativeLanguage"] = "kotlin"
+        artifacts["androidNativeFramework"] = "jetpack-compose"
+    elif key.endswith("-swift-ios.zip"):
+        artifacts["swiftIosZipUrl"] = f"s3://{bucket}/{key}"
+        artifacts["iosNativeLanguage"] = "swift"
+        artifacts["iosNativeFramework"] = "swiftui"
+    elif key.endswith(".ipa"):
+        artifacts["iosBuildUrl"] = f"s3://{bucket}/{key}"
     return artifacts
 
 
@@ -385,7 +413,10 @@ def merge_deployment_artifacts(
     merged = dict(artifacts or {})
     if project_id:
         for key, value in discover_mobile_artifacts(project_id).items():
-            if not merged.get(key) or str(merged.get(key)).startswith("[omitted"):
+            existing = merged.get(key)
+            if not _is_usable_artifact_url(existing) or (
+                isinstance(existing, str) and existing.startswith("https://") and value.startswith("s3://")
+            ):
                 merged[key] = value
     resolved = resolve_public_artifacts(merged, app_name=app_name)
     return segregate_mobile_artifacts(resolved)

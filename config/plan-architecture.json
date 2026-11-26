@@ -1,9 +1,9 @@
 ﻿{
     "version":  "2.0",
     "region":  "us-east-1",
-    "accountId":  "386441242657",
-    "platformApiId":  "umb7hbo965",
-    "platformApiBaseUrl":  "https://umb7hbo965.execute-api.us-east-1.amazonaws.com",
+    "accountId":  "343665659284",
+    "platformApiId":  "6oz1e82lv9",
+    "platformApiBaseUrl":  "https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com",
     "clientStack":  {
                         "architectureVersion":  2,
                         "architectureName":  "typescript-nextjs-expo",
@@ -47,10 +47,10 @@
                                  "apiGateway":  {
                                                     "name":  "zappora-launch-tenant-api",
                                                     "envVar":  "LAUNCH_TENANT_API_BASE_URL",
-                                                    "defaultBaseUrl":  "https://a98tu4d6c9.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                    "defaultBaseUrl":  "https://uxsqe6zw91.execute-api.us-east-1.amazonaws.com/api/v1/apps",
                                                     "throttleBurst":  500,
                                                     "throttleRate":  1000,
-                                                    "apiId":  "a98tu4d6c9"
+                                                    "apiId":  "uxsqe6zw91"
                                                 },
                                  "hosting":  {
                                                  "provider":  "amplify",
@@ -105,10 +105,10 @@
                                  "apiGateway":  {
                                                     "name":  "zappora-growth-tenant-api",
                                                     "envVar":  "GROWTH_TENANT_API_BASE_URL",
-                                                    "defaultBaseUrl":  "https://unqwouw33f.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                    "defaultBaseUrl":  "https://mt1x7m4u8e.execute-api.us-east-1.amazonaws.com/api/v1/apps",
                                                     "throttleBurst":  2000,
                                                     "throttleRate":  5000,
-                                                    "apiId":  "unqwouw33f"
+                                                    "apiId":  "mt1x7m4u8e"
                                                 },
                                  "hosting":  {
                                                  "provider":  "amplify",
@@ -167,10 +167,10 @@
                                 "apiGateway":  {
                                                    "name":  "zappora-scale-tenant-api",
                                                    "envVar":  "SCALE_TENANT_API_BASE_URL",
-                                                   "defaultBaseUrl":  "https://ftwpksh8dj.execute-api.us-east-1.amazonaws.com/api/v1/apps",
+                                                   "defaultBaseUrl":  "https://vl6pebo6k4.execute-api.us-east-1.amazonaws.com/api/v1/apps",
                                                    "throttleBurst":  10000,
                                                    "throttleRate":  20000,
-                                                   "apiId":  "ftwpksh8dj"
+                                                   "apiId":  "vl6pebo6k4"
                                                },
                                 "hosting":  {
                                                 "provider":  "amplify",

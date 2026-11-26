@@ -1,14 +1,62 @@
+# ── Dependencies ──────────────────────────────────────────────────────────────
 node_modules/
-*.pem
-infra/mcp/nginx/zappora-mcp.conf
-.amplify-hosting/
-amplify_outputs.json
-.env
-.env.local
-.env.*.local
-*.zip
+zappora-backend/package/
+zappora-backend/package-distributed/
+
+# ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/
 *.pyc
 *.pyo
-zappora-backend/package/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# ── Environment & Secrets (NEVER commit) ─────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ── AWS operational / scratch files (contain secrets, PII, or execution data) ─
+tmp-*.json
+tmp-*.html
+tmp-*.txt
+scripts/tmp-*.json
+scripts/tmp-*.txt
+exec-history-*.json
+payment-record.json
+*-pipeline-logs.json
+*-r3-fail.json
+*-r3-logs.json
+*-retry-logs.json
+lambda-env-update.json
+cognito-client.json
+sf-cross-account-policy.json
+amplify_outputs.json
+
+# ── Build artifacts ───────────────────────────────────────────────────────────
+*.zip
+lambda.zip
+lambda-quick.zip
+lambda-deploy.zip
+lambda-stub-deploy.zip
+.amplify-hosting/
+.amplify/
+
+# ── IDE & OS ──────────────────────────────────────────────────────────────────
 .DS_Store
+.vscode/settings.json
+*.swp
+*.swo
+Thumbs.db
+
+# ── Kiro session data (not project config) ───────────────────────────────────
+# .kiro/ is intentionally NOT ignored — steering, agents, hooks are project config
+# Only ignore large session/log data if kiro writes it to workspace
+
+# ── MCP private config ──────────────────────���─────────────────────────────────
+infra/mcp/nginx/zappora-mcp.conf

@@ -212,8 +212,13 @@ def _cognito_role_from_token(token: str, tenant_id: str) -> Optional[str]:
         client = boto3.client("cognito-idp")
         response = client.get_user(AccessToken=token)
         attrs = {a["Name"]: a["Value"] for a in response.get("UserAttributes", [])}
-        if attrs.get("custom:tenant_id", tenant_id) != tenant_id:
+        token_tenant = attrs.get("custom:tenant_id") or tenant_id
+        if token_tenant and token_tenant != tenant_id:
             return None
+        email = (attrs.get("email") or "").strip().lower()
+        resolved = _resolve_role_for_email(tenant_id, email) if email else None
+        if resolved:
+            return resolved
         return normalize_role(attrs.get("custom:role") or "customer")
     except ClientError:
         pass
