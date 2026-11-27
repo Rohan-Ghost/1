@@ -9,15 +9,15 @@
     region: 'us-east-1',
     productionUrl: 'https://zappora.co',
     apiGateway: {
-      name: 'Razorpay-Webhook-API',
-      id: 'umb7hbo965',
+      name: 'zappora-platform-api-gw',
+      id: '6oz1e82lv9',
       type: 'HTTP',
-      baseUrl: 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com',
+      baseUrl: 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com',
       stage: '$default',
-      accountId: '386441242657',
+      accountId: '343665659284',
     },
     previewApi: {
-      baseUrl: 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
+      baseUrl: 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1',
     },
     stepFunctions: {
       previewPipeline: 'sf1-zappora-preview-pipeline-final',
@@ -35,9 +35,9 @@
     },
     cognito: {
       region: 'us-east-1',
-      userPoolId: 'us-east-1_QV5rdAsN8',
-      appClientId: '3g82kingkpkr5r3tiavl3ar6p6',
-      domain: 'https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com',
+      userPoolId: 'us-east-1_d1mpo310K',
+      appClientId: '1ri1h4pb0qa5rs4393l3dvqqs8',
+      domain: 'https://zappora-platform.auth.us-east-1.amazoncognito.com',
     },
     razorpay: {
       keyId: 'rzp_test_TJLXeQ9lhCbg0O',

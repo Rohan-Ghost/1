@@ -5,7 +5,7 @@
   'use strict';
 
   function apiBase() {
-    return `${(global.ZapporaAPIConfig?.getDeployApiBase?.() || 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1')}`;
+    return `${(global.ZapporaAPIConfig?.getDeployApiBase?.() || 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1')}`;
   }
 
   async function request(path, token) {

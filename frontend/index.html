@@ -477,13 +477,13 @@
 const CONFIG = {
     apiBase: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewGenerateUrl())
         ? window.ZapporaAWSConfig.getPreviewApiBase()
-        : 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api',
+        : 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1/preview',
     cognitoDomain: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.cognito)
         ? window.ZapporaAWSConfig.cognito.domain
-        : 'https://us-east-1qv5rdasn8.auth.us-east-1.amazoncognito.com',
+        : 'https://zappora-platform.auth.us-east-1.amazoncognito.com',
     cognitoClientId: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.cognito)
         ? window.ZapporaAWSConfig.cognito.appClientId
-        : '3g82kingkpkr5r3tiavl3ar6p6',
+        : '1ri1h4pb0qa5rs4393l3dvqqs8',
 };
 
 const TOAST_DURATION_MS = 3000;

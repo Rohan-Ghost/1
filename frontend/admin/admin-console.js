@@ -2,7 +2,7 @@
  * Zappora Platform Ops Console — multi-view, drill-down, production-grade interactions.
  */
 
-const AWS_ACCOUNT = '386441242657';
+const AWS_ACCOUNT = '343665659284';
 const AWS_REGION = 'us-east-1';
 
 const HERO_KPI_IDS = ['estimatedMrrInr', 'liveTenants', 'capturedRevenue30dInr', 'deploymentSuccessRate'];
@@ -470,7 +470,7 @@ export function createAdminConsole({ root, admin, fetchCatalog, onLogout }) {
     const sources = summary.dataSources || {};
     const cards = [
       { label: 'AWS Region', value: health.region || AWS_REGION, link: `https://${AWS_REGION}.console.aws.amazon.com/console/home?region=${AWS_REGION}`, linkLabel: 'AWS Console' },
-      { label: 'API Gateway', value: health.apiGatewayId || 'umb7hbo965', link: awsApiGatewayUrl(health.apiGatewayId || 'umb7hbo965'), linkLabel: 'Open routes' },
+      { label: 'API Gateway', value: health.apiGatewayId || '6oz1e82lv9', link: awsApiGatewayUrl(health.apiGatewayId || '6oz1e82lv9'), linkLabel: 'Open routes' },
       { label: 'Amplify app', value: health.amplifyAppId || 'd20kfrefzf4l9a', link: `https://${AWS_REGION}.console.aws.amazon.com/amplify/home?region=${AWS_REGION}#/${health.amplifyAppId || 'd20kfrefzf4l9a'}`, linkLabel: 'Open Amplify' },
       { label: 'Production URL', value: health.productionUrl || 'https://zappora.co', link: health.productionUrl || 'https://zappora.co', linkLabel: 'Visit site' },
       { label: 'SF2 pipeline', value: health.stepFunction || 'sf2-production-deployment', link: awsStepFunctionUrl(health.stepFunction || 'sf2-production-deployment'), linkLabel: 'Step Functions' },
@@ -497,7 +497,7 @@ export function createAdminConsole({ root, admin, fetchCatalog, onLogout }) {
           <div class="detail-row"><span>Signed in as</span><strong>${escapeHtml(admin.email)}</strong></div>
           <div class="detail-row"><span>Role</span><strong>Platform Admin</strong></div>
           <div class="detail-row"><span>Account ID</span><strong>${AWS_ACCOUNT}</strong><button type="button" class="btn-copy" data-copy="${AWS_ACCOUNT}">${ICONS.copy}</button></div>
-          <div class="detail-row"><span>API base</span><strong>umb7hbo965.execute-api.us-east-1.amazonaws.com</strong></div>
+          <div class="detail-row"><span>API base</span><strong>6oz1e82lv9.execute-api.us-east-1.amazonaws.com</strong></div>
         </div>
       </section>`;
   }

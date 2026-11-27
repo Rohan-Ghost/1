@@ -4,13 +4,13 @@
 (function initPreviewWorkspace(global) {
   'use strict';
 
-  const PREVIEW_PROXY_FALLBACK = 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/proxy';
-  const LEGACY_STATUS_FALLBACK = 'https://z3z8pdtgt5.execute-api.us-east-1.amazonaws.com/prod-rest-api/status';
+  const PREVIEW_PROXY_FALLBACK = 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1/preview/proxy';
+  const LEGACY_STATUS_FALLBACK = 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1/preview/status';
 
   function apiStatusBase() {
     return global.ZapporaAWSConfig?.getUnifiedPreviewStatusUrl?.()
       || global.ZapporaAWSConfig?.getPreviewStatusUrl?.()
-      || 'https://umb7hbo965.execute-api.us-east-1.amazonaws.com/api/v1/preview/status';
+      || 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1/preview/status';
   }
 
   function legacyStatusBase() {
