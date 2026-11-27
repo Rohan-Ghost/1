@@ -60,12 +60,24 @@ def generate_project(body: Dict[str, Any]) -> Dict[str, Any]:
     }
     put_project(user_id, project_id, project_record)
 
+    job_id = (
+        preview_result.get("jobId")
+        or preview_result.get("messageId")
+        or project_id
+    )
+
     return {
         "success": True,
         "project_id": project_id,
+        "jobId": job_id,
+        "messageId": job_id,
         "user_id": user_id,
         "status": "awaiting_payment",
         "compliance": details,
+        "appName": project_record["appName"],
+        "vertical": preview_result.get("vertical", "business"),
+        "features": preview_result.get("features", []),
+        "appSpec": preview_result.get("appSpec", {}),
         "data": preview_result,
     }
 
