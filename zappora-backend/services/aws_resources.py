@@ -91,9 +91,9 @@ def state_machine_arn(kind: str) -> str:
                 return os.environ[key]
         if cfg.get("productionDeploymentArn"):
             return cfg["productionDeploymentArn"]
-        return f"arn:aws:states:{region()}:386441242657:stateMachine:sf2-production-deployment"
+        return f"arn:aws:states:{region()}:343665659284:stateMachine:sf2-production-deployment"
 
-    acct = account_id() or "386441242657"
+    acct = account_id() or "343665659284"
     name = state_machine_name(kind)
     return f"arn:aws:states:{region()}:{acct}:stateMachine:{name}"
 
@@ -142,3 +142,4 @@ def cloudfront_distribution_ids() -> list[str]:
     if raw:
         return [item.strip() for item in raw.split(",") if item.strip()]
     return list(load_production_config().get("cloudFront", {}).get("distributionIds", []))
+

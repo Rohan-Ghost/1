@@ -16,7 +16,7 @@ from services.deployments_service import update_deployment
 logger = logging.getLogger(__name__)
 
 ARTIFACT_BUCKET = os.environ.get("SF2_ARTIFACT_BUCKET", "zappora-tenant-artifacts-prod")
-ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "386441242657")
+ACCOUNT_ID = os.environ.get("AWS_ACCOUNT_ID", "343665659284")
 
 STAGE_PERCENT: Dict[str, int] = {
     "sf2-stage-planning": 8,
@@ -224,3 +224,4 @@ def resolve_deployment_id(event: Dict[str, Any]) -> str:
         or event.get("execution_name")
         or "local-dev"
     )
+

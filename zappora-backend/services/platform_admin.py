@@ -347,7 +347,7 @@ def _platform_health() -> Dict[str, Any]:
         "productionUrl": os.environ.get("ZAPPORA_PRODUCTION_URL", "https://zappora.co"),
         "stepFunction": os.environ.get("PRODUCTION_STATE_MACHINE_NAME")
         or os.environ.get("SF2_STATE_MACHINE_NAME", "sf2-production-deployment-v2"),
-        "accountId": os.environ.get("AWS_ACCOUNT_ID", "386441242657"),
+        "accountId": os.environ.get("AWS_ACCOUNT_ID", "343665659284"),
     }
 
 

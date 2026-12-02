@@ -21,7 +21,7 @@ def _now_iso() -> str:
 
 
 def _account_id() -> str:
-    return os.environ.get("AWS_ACCOUNT_ID", "386441242657")
+    return os.environ.get("AWS_ACCOUNT_ID", "343665659284")
 
 
 def _region() -> str:
@@ -178,3 +178,4 @@ def persist_deployment_manifest(
     except Exception as exc:
         logger.warning("Manifest persistence failed: %s", exc)
         return {"error": str(exc), "inline": manifest}
+
