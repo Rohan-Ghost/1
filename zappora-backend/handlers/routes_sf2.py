@@ -69,6 +69,9 @@ def _handle_sf2_status(event: Dict[str, Any], context) -> Dict[str, Any]:
 
 def register_sf2_routes() -> None:
     register("POST", "/generate", _handle_generate)
+    # Alias routes — prevent 404 if frontend ever calls with /api/v1 prefix
+    register("POST", "/api/v1/generate", _handle_generate)
+    register("POST", "/api/v1/apps/generate", _handle_generate)
     register("POST", "/billing/checkout", _handle_checkout)
     register("POST", "/billing/webhook", _handle_billing_webhook)
     register("POST", "/sf2/run", _handle_sf2_run)
@@ -77,6 +80,8 @@ def register_sf2_routes() -> None:
 
 SF2_PREFIXES = [
     "/generate",
+    "/api/v1/generate",
+    "/api/v1/apps/generate",
     "/billing/",
     "/sf2/",
 ]

@@ -475,9 +475,9 @@
 <script src="preview/preview-session.js?v=5"></script>
 <script>
 const CONFIG = {
-    apiBase: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getPreviewGenerateUrl())
-        ? window.ZapporaAWSConfig.getPreviewApiBase()
-        : 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/api/v1/preview',
+    apiBase: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.getApiUrl)
+        ? window.ZapporaAWSConfig.getApiUrl()
+        : 'https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com',
     cognitoDomain: (window.ZapporaAWSConfig && window.ZapporaAWSConfig.cognito)
         ? window.ZapporaAWSConfig.cognito.domain
         : 'https://zappora-platform.auth.us-east-1.amazoncognito.com',
@@ -601,6 +601,14 @@ async function zapporaGenerate() {
             },
             body: JSON.stringify({ prompt, appName, color, user_id: userId }),
         });
+
+        // Check HTTP status before parsing - catches 404, 500, CORS failures
+        if (!res.ok) {
+            let errDetail = '';
+            try { const errBody = await res.json(); errDetail = errBody.error || errBody.message || ''; } catch (_) {}
+            throw new Error(`HTTP ${res.status}${errDetail ? ': ' + errDetail : ''}`);
+        }
+
         const data       = await res.json();
         const actualData = data.body && typeof data.body === 'string' ? JSON.parse(data.body) : data;
         const jobId      = actualData.messageId || actualData.MessageId || actualData.jobId;
@@ -649,7 +657,8 @@ async function zapporaGenerate() {
     } catch (err) {
         console.error('Submission Error:', err);
         localStorage.setItem('zappora_job_status', 'failed');
-        alert('Failed to submit request to AWS queue.');
+        const msg = err?.message || 'Unknown error';
+        alert(`Failed to generate app. Please try again.\n\nDetail: ${msg}`);
         loadingEl.classList.add('hidden');
         isGenerating = false;
         if (generateBtn) generateBtn.disabled = false;
