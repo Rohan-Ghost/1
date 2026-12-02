@@ -7,7 +7,17 @@ from dataclasses import dataclass
 from typing import Dict, Optional
 
 
-OPUS_46_MODEL = os.environ.get("BEDROCK_MODEL_ID", "global.anthropic.claude-opus-4-6-v1")
+# Claude Opus 4.6 — planning, architecture, IR design, complex reasoning
+OPUS_46_MODEL = os.environ.get(
+    'BEDROCK_PLANNING_MODEL_ID',
+    os.environ.get('BEDROCK_MODEL_ID', 'us.anthropic.claude-opus-4-6-v1'),
+)
+
+# Claude Sonnet 4.6 — execution, code gen, HTML, QA, fast output
+SONNET_46_MODEL = os.environ.get(
+    'BEDROCK_EXECUTION_MODEL_ID',
+    'us.anthropic.claude-sonnet-4-6',
+)
 
 
 @dataclass(frozen=True)
@@ -56,3 +66,4 @@ def agents_enabled() -> bool:
 def use_managed_agents() -> bool:
     """True when at least supervisor + frontend Bedrock Agent IDs are configured."""
     return bool(AGENTS["supervisor"].agent_id and AGENTS["frontend"].agent_id)
+

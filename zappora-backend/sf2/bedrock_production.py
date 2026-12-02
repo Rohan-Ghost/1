@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
-from services.bedrock_converse import bedrock_enabled, converse, extract_html, extract_json
+from services.bedrock_converse import bedrock_enabled, converse_execution, converse_planning, extract_html, extract_json
 from services.preview_proxy_service import fetch_clean_preview_html, fetch_preview_html
 from services.web_deploy_service import post_process_production_html
 from sf2.agents.registry import agents_enabled
@@ -74,7 +74,7 @@ def generate_production_frontend(
         }
 
     try:
-        raw = converse(
+        raw = converse_execution(
             production_html_prompt(
                 project=project,
                 design_md=design_md,
@@ -84,7 +84,7 @@ def generate_production_frontend(
             ),
             system="Return production HTML only. MNC-grade quality.",
             max_tokens=16000,
-            temperature=0.7,
+            temperature=0.45,
         )
         html = extract_html(raw)
         if "<html" not in html.lower():
@@ -145,7 +145,7 @@ def generate_production_backend_data(
         return {"source": "vertical_seeds", "custom": False}
 
     try:
-        raw = converse(
+        raw = converse_execution(
             production_backend_prompt(
                 project=project,
                 design_md=kiro_spec.get("design", ""),

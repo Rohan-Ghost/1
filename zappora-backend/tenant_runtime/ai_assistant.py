@@ -15,7 +15,6 @@ from tenant_runtime.repository import get_tenant, put_entity
 
 logger = logging.getLogger(__name__)
 
-BEDROCK_MODEL = os.environ.get("SF2_BEDROCK_MODEL_ID", "anthropic.claude-3-haiku-20240307-v1:0")
 BEDROCK_REGION = os.environ.get("AWS_REGION", "us-east-1")
 
 
@@ -47,31 +46,18 @@ def ask(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     answer = _fallback_answer(question, tenant)
     source = "template"
 
-    if _bedrock_enabled():
-        try:
-            client = boto3.client("bedrock-runtime", region_name=BEDROCK_REGION)
-            prompt = (
-                f"You are a helpful assistant for {tenant.get('appName', tenant_id)} "
-                f"({tenant.get('vertical', 'business')}). Answer concisely in 2-4 sentences.\n\n"
-                f"User: {question}"
-            )
-            response = client.invoke_model(
-                modelId=BEDROCK_MODEL,
-                body=json.dumps({
-                    "anthropic_version": "bedrock-2023-05-31",
-                    "max_tokens": 400,
-                    "messages": [{"role": "user", "content": prompt}],
-                }),
-                contentType="application/json",
-                accept="application/json",
-            )
-            payload = json.loads(response["body"].read())
-            content = payload.get("content") or []
-            if content and isinstance(content[0], dict):
-                answer = content[0].get("text") or answer
-                source = "bedrock"
-        except (ClientError, KeyError, json.JSONDecodeError) as exc:
-            logger.warning("Bedrock assistant fallback: %s", exc)
+    try:
+        # Sonnet 4.6 for tenant AI assistant (fast, conversational)
+        from services.bedrock_converse import converse_execution
+        prompt = (
+            f"You are a helpful assistant for {tenant.get('appName', tenant_id)} "
+            f"({tenant.get('vertical', 'business')}). Answer concisely in 2-4 sentences.\n\n"
+            f"User: {question}"
+        )
+        answer = converse_execution(prompt, max_tokens=400, temperature=0.5)
+        source = "bedrock_sonnet_4_6"
+    except Exception as exc:
+        logger.warning("Bedrock assistant fallback: %s", exc)
 
     msg_id = f"ai_{uuid.uuid4().hex[:10]}"
     put_entity(

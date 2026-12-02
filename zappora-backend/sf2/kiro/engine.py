@@ -6,7 +6,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict
 
-from services.bedrock_converse import bedrock_enabled, converse
+from services.bedrock_converse import converse_planning, converse_execution
 from sf2.kiro.prompts import KIRO_VERSION, design_prompt, requirements_prompt
 
 logger = logging.getLogger(__name__)
@@ -28,21 +28,19 @@ def run_kiro_spec_pipeline(
     app_name = project.get("appName") or project.get("app_name", "App")
     vertical = compliance.get("vertical", project.get("vertical", "default"))
 
-    if not bedrock_enabled():
-        return _fallback_spec(app_name, vertical, project, plan)
-
     try:
-        requirements_md = converse(
+        # Opus 4.6 — requirements analysis and design (planning phase)
+        requirements_md = converse_planning(
             requirements_prompt(project, plan, compliance),
             system="You are Kiro. Output concise production requirements in markdown.",
             max_tokens=4096,
-            temperature=0.35,
+            temperature=0.3,
         )
-        design_md = converse(
+        design_md = converse_planning(
             design_prompt(requirements_md, project),
             system="You are Kiro. Output technical design in markdown.",
             max_tokens=4096,
-            temperature=0.35,
+            temperature=0.3,
         )
         return {
             "kiroVersion": KIRO_VERSION,
@@ -50,7 +48,7 @@ def run_kiro_spec_pipeline(
             "requirements": requirements_md,
             "design": design_md,
             "generatedAt": _now_iso(),
-            "source": "bedrock",
+            "source": "bedrock_opus_4_6",
         }
     except Exception as exc:
         logger.warning("Kiro spec pipeline degraded: %s", exc)
