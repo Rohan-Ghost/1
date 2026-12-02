@@ -83,3 +83,4 @@ def run_supervisor(prompt: str, user_id: str, project_id: str) -> Dict[str, Any]
             "appName": "My App",
             "vertical": "business",
         }
+
