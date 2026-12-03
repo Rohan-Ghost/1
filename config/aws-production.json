@@ -170,8 +170,11 @@
   },
 
   "amplify": {
-    "platformAppId": "d3gz30dl7px25s",
-    "platformAppName": "new-AI-purplezary",
+    "platformAppId": "d20ks08p3jxezc",
+    "platformAppName": "zappora-saas",
+    "platformDomain": "zappora.co",
+    "platformRepo": "https://github.com/Rohan-Ghost/1",
+    "cloudFrontDomain": "d3p5vf6z12dbka.cloudfront.net",
     "tenantHostingAppId": "PENDING_CREATE"
   },
 
