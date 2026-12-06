@@ -167,9 +167,15 @@ def _result_from_execution(job_id: str, execution: Dict[str, Any]) -> Dict[str, 
     sf_status = execution.get("status", "UNKNOWN")
     status = _map_sf_status(sf_status)
     output = _parse_output(execution.get("output") or "")
+    # SF1 stores the DeployPreview result at $.deploy (selected into .result, or raw .Payload).
+    deploy = output.get("deploy") if isinstance(output.get("deploy"), dict) else {}
+    deploy_result = deploy.get("result") or deploy.get("Payload") or deploy
+    if not isinstance(deploy_result, dict):
+        deploy_result = {}
 
     preview_url = (
         output.get("previewUrl")
+        or deploy_result.get("previewUrl")
         or output.get("url")
         or output.get("websiteUrl")
         or output.get("liveUrl")

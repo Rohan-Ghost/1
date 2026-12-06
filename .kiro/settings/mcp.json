@@ -1,9 +1,15 @@
-
 {
   "mcpServers": {
     "aws-mcp": {
-      "type": "http",
-      "url": "https://aws-mcp.us-east-1.api.aws/mcp?oauth=initialize"
+      "command": "uvx",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp"
+      ],
+      "env": {
+        "AWS_PROFILE": "default",
+        "AWS_REGION": "us-east-1"
+      }
     }
   }
 }

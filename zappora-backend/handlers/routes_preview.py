@@ -109,14 +109,16 @@ def _handle_preview_generate_sf1(body: Dict[str, Any]) -> Dict[str, Any]:
             **compliance_details,
         }
 
-    payload = [{
+    # The SF1 state machine writes step results into $.generation / $.error,
+    # so its input must be a single JSON object, not a list.
+    payload = {
         "messageId": message_id,
         "prompt": prompt,
         "appName": app_name,
         "color": color,
         "user_id": user_id,
         "category": body.get("category") or _infer_category(prompt),
-    }]
+    }
 
     started = start_preview_pipeline(payload, execution_name=message_id)
     return {
@@ -125,7 +127,7 @@ def _handle_preview_generate_sf1(body: Dict[str, Any]) -> Dict[str, Any]:
         "status": "processing",
         "businessConfiguration": {
             "businessName": app_name,
-            "businessCategory": payload[0]["category"],
+            "businessCategory": payload["category"],
             "market": "SMB",
         },
         "generatedCode": {"status": "generating", "source": "sf1"},

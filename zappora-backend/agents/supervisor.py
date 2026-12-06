@@ -48,7 +48,13 @@ Requirements:
 - Pricing/CTA section
 - Footer with links
 - Professional, modern aesthetic appropriate for the vertical
+- Keep it compact (aim for under 50 KB): prefer Tailwind utility classes over long custom CSS,
+  and avoid repeating large blocks. The document must always be complete and end with </html>.
 Return ONLY the complete HTML document starting with <!DOCTYPE html>."""
+
+# Sonnet 4.6 output budget for the preview page. 16k tokens truncated typical pages
+# mid-document (no </html>), which forced the generic template fallback.
+EXECUTION_MAX_TOKENS = 32000
 
 
 def run_supervisor(prompt: str, user_id: str, project_id: str) -> Dict[str, Any]:
@@ -113,7 +119,7 @@ def run_supervisor(prompt: str, user_id: str, project_id: str) -> Dict[str, Any]
         raw_html = converse_execution(
             execution_prompt,
             system=EXECUTION_SYSTEM,
-            max_tokens=16000,
+            max_tokens=EXECUTION_MAX_TOKENS,
             temperature=0.45,
         )
         html = extract_html(raw_html)

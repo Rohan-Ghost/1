@@ -22,8 +22,28 @@ def _preview_jobs_table():
     return boto3.resource("dynamodb").Table(name)
 
 
+def _generation_output(event: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the GeneratePreview result stored at $.generation.
+
+    The deployed state machine selects it into $.generation.result; a raw
+    lambda:invoke result nests it under Payload instead. Accept both.
+    """
+    generation = event.get("generation")
+    if not isinstance(generation, dict):
+        return {}
+    for key in ("result", "Payload"):
+        if isinstance(generation.get(key), dict):
+            return generation[key]
+    return generation
+
+
 def _normalize_deploy_event(event: Dict[str, Any]) -> Dict[str, Any]:
     """Map Step Functions payload + legacy shapes into deploy fields."""
+    generated = _generation_output(event)
+    if generated:
+        event = {**generated, **{k: v for k, v in event.items() if k != "generation"}}
+        if not event.get("html"):
+            event["html"] = generated.get("html") or ""
     business = event.get("business") if isinstance(event.get("business"), dict) else {}
     category = (
         event.get("category")

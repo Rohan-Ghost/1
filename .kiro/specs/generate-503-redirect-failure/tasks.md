@@ -34,13 +34,13 @@ Tasks run in order: exploration tests that fail on the unfixed code, preservatio
     - Cause confirmed: `/home/` returns 404 and `/` does not redirect, because `config/amplify-hosting-redirects.json` was not applied to app `d20ks08p3jxezc`
     - The default app ID in `scripts/configure-amplify-home-route.ps1` is corrected; run it only after approval, then re-check `/home/`, `/login` and `/`
     - _Requirements: 1.4, 2.5_
-  - [ ] 3.3 Correct the deploy target
+  - [x] 3.3 Correct the deploy target
     - Confirm the Lambda integrated with API `6oz1e82lv9` in account `343665659284`, then update `scripts/deploy-lambda-umb7hbo965.ps1` (function name, API reference, split-Lambda list) so it deploys to that function
     - Confirm the SF1 state machine name and `PREVIEW_STATE_MACHINE_NAME` env value match what exists in the account
     - _Requirements: 1.1, 2.6_
-  - [ ] 3.4 Deploy the platform Lambda (requires explicit user approval and working AWS access)
+  - [x] 3.4 Deploy the platform Lambda (requires explicit user approval and working AWS access)
     - Deploy `zappora-backend` to the confirmed function
-    - Do not run until the user approves the production deploy
+    - Deployed to `zappora-platform-api` on 6 Dec 2026 (approved). Rollback point: Lambda version 1. The first attempt failed to import (stock razorpay needs `pkg_resources`) and was rolled back within about 2 minutes; the second build with the patched `razorpay/client.py` and `workers/` succeeded
     - _Requirements: 1.1, 1.2, 2.1, 2.2_
   - [x] 3.5 Verify the exploration tests now pass
     - Run `tests/test_routes_sf2_generate.py` and `tests/test_frontend_home_header.py` and confirm all pass
@@ -51,10 +51,10 @@ Tasks run in order: exploration tests that fail on the unfixed code, preservatio
   - Ask the user if questions arise
 
 - [ ] 5. Verify live and update docs
-  - [ ] 5.1 Verify the live endpoint
+  - [x] 5.1 Verify the live endpoint
     - `POST https://6oz1e82lv9.execute-api.us-east-1.amazonaws.com/generate` with a valid Bearer token returns 200 with a `jobId` in under 29 seconds
     - _Requirements: 2.1, 2.2, 2.6_
-  - [ ] 5.2 Verify the browser flow
+  - [ ] 5.2 Verify the browser flow (API-level end-to-end verified 6 Dec: generate 200, status completed with previewUrl, proxy serves the generated page; a click-through in the browser is still to do)
     - On `https://zappora.co/home`, click Generate App, confirm the redirect to `preview.html?jobId=…`, that the preview loads, and that the console shows no `classList` error or `home/` 404
     - Confirm an error case (for example a blocked prompt) shows the message and re-enables the button
     - _Requirements: 2.3, 2.4, 2.5, 3.4, 3.5_
@@ -67,3 +67,4 @@ Tasks run in order: exploration tests that fail on the unfixed code, preservatio
 - Task 3.4 is a production Lambda deploy. It needs your explicit approval and working AWS access (the MCP token is expired and ws * shell commands are denied).
 - The resource names in the config, the deploy script and the steering docs disagree in places. Task 3.3 reconciles them against the live account before any deploy.
 - This list covers the 503 and the two home-page defects. The Tailwind CDN console warning is out of scope.
+- SF1 preview pipeline fixed 6 Dec 2026: the generator and deployer Lambdas ran the platform API code. The generator now uses `sf1.preview_generate_handler.handler` (Opus 4.6 plans, Sonnet 4.6 writes the HTML, 32k-token budget, 900 s timeout); the deployer uses `sf1.preview_deploy_handler.handler` and reads `$.generation.result`; the SF1 input is a single object; the status route reads `previewUrl` from `$.deploy`. Rollback points: generator and deployer version 1, platform API version 2.
