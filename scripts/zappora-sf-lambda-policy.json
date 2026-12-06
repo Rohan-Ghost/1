@@ -9,12 +9,12 @@
         "states:GetExecutionHistory"
       ],
       "Resource": [
-        "arn:aws:states:us-east-1:386441242657:stateMachine:sf1-zappora-preview-pipeline-final",
-        "arn:aws:states:us-east-1:386441242657:execution:sf1-zappora-preview-pipeline-final:*",
-        "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
-        "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*",
-        "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2",
-        "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment-v2:*"
+        "arn:aws:states:us-east-1:343665659284:stateMachine:sf1-zappora-preview-pipeline-final",
+        "arn:aws:states:us-east-1:343665659284:execution:sf1-zappora-preview-pipeline-final:*",
+        "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment",
+        "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment:*",
+        "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment-v2",
+        "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment-v2:*"
       ]
     }
   ]

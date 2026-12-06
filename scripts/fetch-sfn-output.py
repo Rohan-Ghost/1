@@ -2,7 +2,7 @@
 import json
 import boto3
 
-arn = "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:pay-y_TcHMNK8kVnBSm6-r5"
+arn = "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment:pay-y_TcHMNK8kVnBSm6-r5"
 client = boto3.client("stepfunctions", region_name="us-east-1")
 for page in client.get_paginator("get_execution_history").paginate(executionArn=arn):
     for ev in page["events"]:

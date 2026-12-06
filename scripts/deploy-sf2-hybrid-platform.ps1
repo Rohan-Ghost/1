@@ -1,10 +1,10 @@
-# Deploy SF2 Hybrid Production Platform to AWS account 386441242657
+# Deploy SF2 Hybrid Production Platform to AWS account 343665659284
 # Usage: $env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-sf2-hybrid-platform.ps1
 
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $ApiId = "umb7hbo965"
@@ -15,7 +15,7 @@ $Sf2V1Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-d
 $Sf2V2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
 # v1 hybrid monolith only — NEVER update sf2-production-deployment-v2 from this script.
 $Sf2HybridStateMachineArn = $Sf2V1Arn
-$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+$Bucket = "cdk-hnb659fds-assets-343665659284-us-east-1"
 
 Write-Host "=== SF2 Hybrid Platform Deploy ==="
 Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Account --output text)
@@ -24,7 +24,7 @@ Write-Host "Account:" (aws sts get-caller-identity --profile $Profile --query Ac
 $SfRoleName = "StepFunctions-sf2-production-deployment-role-ipjj5itya"
 $sfPolicyFile = Join-Path $env:TEMP "sf2-sfn-lambda-policy.json"
 @'
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":["arn:aws:lambda:us-east-1:386441242657:function:sf2-hybrid-pipeline","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-planning","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-spec","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-ir","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-backend","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-backend","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-frontend","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-frontend","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-infra","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-web","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-deploy-mobile","arn:aws:lambda:us-east-1:386441242657:function:sf2-qa-production","arn:aws:lambda:us-east-1:386441242657:function:sf2-stage-finalize"]}]}
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"lambda:InvokeFunction","Resource":["arn:aws:lambda:us-east-1:343665659284:function:sf2-hybrid-pipeline","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-planning","arn:aws:lambda:us-east-1:343665659284:function:sf2-qa-spec","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-ir","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-backend","arn:aws:lambda:us-east-1:343665659284:function:sf2-qa-backend","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-frontend","arn:aws:lambda:us-east-1:343665659284:function:sf2-qa-frontend","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-infra","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-deploy-web","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-deploy-mobile","arn:aws:lambda:us-east-1:343665659284:function:sf2-qa-production","arn:aws:lambda:us-east-1:343665659284:function:sf2-stage-finalize"]}]}
 '@ | Set-Content -Encoding ascii $sfPolicyFile
 aws iam put-role-policy --role-name $SfRoleName --policy-name InvokeSf2HybridPipeline --policy-document "file://$sfPolicyFile" --profile $Profile 2>$null
 
@@ -37,7 +37,7 @@ $codebuildPolicyFile = Join-Path $env:TEMP "sf2-codebuild-policy.json"
     {
       "Effect": "Allow",
       "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"],
-      "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build"
+      "Resource": "arn:aws:codebuild:us-east-1:343665659284:project/zappora-mobile-apk-build"
     }
   ]
 }

@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $ApiId = "umb7hbo965"
 
 $BillingArn = "arn:aws:lambda:${Region}:${AccountId}:function:zappora-billing-api"

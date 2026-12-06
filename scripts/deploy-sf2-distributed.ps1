@@ -7,7 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Backend = Join-Path $Root "zappora-backend"
 $AslPath = Join-Path $Root "infra\step-functions\sf2-production-deployment-v2.asl.json"

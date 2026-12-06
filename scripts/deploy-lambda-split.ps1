@@ -1,10 +1,10 @@
-# Deploy split Zappora Lambdas (billing, preview, deploy, sf2 consumer) to account 386441242657
+# Deploy split Zappora Lambdas (billing, preview, deploy, sf2 consumer) to account 343665659284
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
-$RoleArn = "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
-$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+$AccountId = "343665659284"
+$RoleArn = "arn:aws:iam::343665659284:role/service-role/Order-Creation-Lambda-role-7imqerpa"
+$Bucket = "cdk-hnb659fds-assets-343665659284-us-east-1"
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $Package = Join-Path $Backend "package"

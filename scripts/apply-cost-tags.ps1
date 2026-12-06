@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $Root = Split-Path -Parent $PSScriptRoot
 $TagsFile = Join-Path $Root "infra\tags.json"
 $TagMap = Get-Content $TagsFile | ConvertFrom-Json

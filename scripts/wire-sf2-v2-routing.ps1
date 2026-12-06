@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $SfV1Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment"
 $SfV2Arn = "arn:aws:states:${Region}:${AccountId}:stateMachine:sf2-production-deployment-v2"
 

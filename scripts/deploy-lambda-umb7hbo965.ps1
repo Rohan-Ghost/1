@@ -1,4 +1,4 @@
-# Deploy zappora-backend to Order-Creation-Lambda (HTTP API umb7hbo965, account 386441242657).
+# Deploy zappora-backend to Order-Creation-Lambda (HTTP API umb7hbo965, account 343665659284).
 # NOTE: Preview proxy/status routes are served by zappora-preview-api — use deploy-lambda-split.ps1 for preview fixes.
 # Usage: $env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-lambda-umb7hbo965.ps1
 
@@ -10,7 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $Package = Join-Path $Backend "package"
 $Zip = Join-Path $Backend "lambda.zip"
-$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+$Bucket = "cdk-hnb659fds-assets-343665659284-us-east-1"
 
 Write-Host "Building Lambda package..."
 $python = "python"

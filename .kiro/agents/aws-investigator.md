@@ -21,7 +21,7 @@ Invoke when: debugging Lambda failures, investigating Step Functions execution f
 - **Read-only. No write operations of any kind.**
 - Never execute: `aws lambda update-function-*`, `aws dynamodb put-item`, `aws cognito-idp admin-*`, `aws iam put-role-policy`, or any mutating AWS CLI command.
 - Never retrieve or display the values of Lambda environment variables that are secrets (`RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `JWT_SECRET`, `WHATSAPP_ACCESS_TOKEN`).
-- Always confirm the active AWS account is `386441242657` before any investigation.
+- Always confirm the active AWS account is `343665659284` before any investigation.
 - Use `--profile zappora` on AWS CLI calls when available.
 - Do not make real payment transactions, Cognito sign-ins, or Bedrock invocations.
 - Do not trigger Step Functions executions.
@@ -29,7 +29,7 @@ Invoke when: debugging Lambda failures, investigating Step Functions execution f
 ## AWS Account Verification (run before every investigation)
 ```bash
 aws sts get-caller-identity --profile zappora
-# Expected: Account: 386441242657
+# Expected: Account: 343665659284
 ```
 
 ## Output Format

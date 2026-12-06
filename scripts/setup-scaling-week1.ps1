@@ -1,4 +1,4 @@
-# Run all Week-1 scaling infrastructure setup steps (account 386441242657)
+# Run all Week-1 scaling infrastructure setup steps (account 343665659284)
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Root = Split-Path -Parent $PSScriptRoot

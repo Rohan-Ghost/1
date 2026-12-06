@@ -4,7 +4,7 @@
     {
       "Effect": "Allow",
       "Action": ["events:PutEvents"],
-      "Resource": "arn:aws:events:us-east-1:386441242657:event-bus/sf2-trigger"
+      "Resource": "arn:aws:events:us-east-1:343665659284:event-bus/sf2-trigger"
     }
   ]
 }

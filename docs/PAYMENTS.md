@@ -133,12 +133,12 @@ ALLOWED_ORIGIN
 
 | Resource | Value |
 |----------|-------|
-| AWS account | `386441242657` (production) |
+| AWS account | `343665659284` (production) |
 | Region | `us-east-1` |
 | Table | `zappora-payments` |
 | Filter | `status = captured` |
 
-Use **Explore table items** on `zappora-payments`. If the table looks empty, confirm you are signed into account **386441242657**, not a personal/sandbox account.
+Use **Explore table items** on `zappora-payments`. If the table looks empty, confirm you are signed into account **343665659284**, not a personal/sandbox account.
 
 ### Why sf2 may not start
 

@@ -1,4 +1,4 @@
-# Create DynamoDB table zappora-payments (account 386441242657, profile: zappora)
+# Create DynamoDB table zappora-payments (account 343665659284, profile: zappora)
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"

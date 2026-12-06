@@ -12,7 +12,7 @@ $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $env:AWS_PROFILE = $Profile
 
 Write-Host "Zappora Phase Execution — Phase $Phase" -ForegroundColor Cyan
-Write-Host "Account 386441242657 · Region us-east-1`n" -ForegroundColor Gray
+Write-Host "Account 343665659284 · Region us-east-1`n" -ForegroundColor Gray
 
 if ($Phase -in @("A", "All")) {
     Write-Host ">>> PHASE A (Weeks 1–8): Prove L2 → L3" -ForegroundColor Magenta

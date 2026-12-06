@@ -38,7 +38,7 @@ $vars = @{
     AMAZON_LOCATION_PLACE_INDEX = "zappora-tenant-places"
     LOCATION_REGION = "us-east-1"
     LOCATION_BIAS_COUNTRY = "IND"
-    SF2_DEPLOY_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/386441242657/zappora-sf2-deploy.fifo"
+    SF2_DEPLOY_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy.fifo"
 }
 
 if (Test-Path $EnvFile) {

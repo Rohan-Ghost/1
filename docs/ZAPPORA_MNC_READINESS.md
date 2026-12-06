@@ -1,6 +1,6 @@
 # Zappora MNC Production Readiness — Honest Assessment
 
-**Last updated:** 2026-09-14 · **Account:** 386441242657
+**Last updated:** 2026-09-14 · **Account:** 343665659284
 
 ## What "MNC production grade" means for Zappora
 

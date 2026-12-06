@@ -1,6 +1,6 @@
 # DynamoDB Key Design Audit — Zappora Production Tables
 
-**Account:** `386441242657` | **Region:** `us-east-1` | **Date:** 2026-08-18
+**Account:** `343665659284` | **Region:** `us-east-1` | **Date:** 2026-08-18
 
 ## Summary
 

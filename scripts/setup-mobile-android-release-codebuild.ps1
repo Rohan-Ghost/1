@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $Root = Split-Path -Parent $PSScriptRoot
 $ProjectName = "zappora-mobile-android-release"
 $RoleName = "zappora-mobile-codebuild-role"

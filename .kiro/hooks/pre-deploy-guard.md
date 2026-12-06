@@ -19,7 +19,7 @@ Commands containing any of:
 
 HOOK_INSTRUCTION: Before executing any deployment command, verify:
 1. The user has explicitly approved this deployment in the current conversation.
-2. The active AWS account is `386441242657` (run `aws sts get-caller-identity --profile zappora` and confirm).
+2. The active AWS account is `343665659284` (run `aws sts get-caller-identity --profile zappora` and confirm).
 3. The git working tree is clean or the uncommitted changes are intentionally included.
 4. For Lambda deployments: `SF2_QUALITY_GATE_STRICT` will be set to `true` in the deployment.
 5. For `frontend/runtime/` changes: `PRODUCTION_RUNTIME_VERSION` has been bumped in both `web_deploy_service.py` and `production-runtime-loader.js`.

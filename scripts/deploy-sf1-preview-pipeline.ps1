@@ -10,7 +10,7 @@ if (-not (Test-Path $Definition)) {
     throw "Missing definition: $Definition"
 }
 
-$arn = "arn:aws:states:${Region}:386441242657:stateMachine:${MachineName}"
+$arn = "arn:aws:states:${Region}:343665659284:stateMachine:${MachineName}"
 Write-Host "Updating state machine $MachineName ..."
 aws stepfunctions update-state-machine `
     --state-machine-arn $arn `

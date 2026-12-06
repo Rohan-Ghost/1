@@ -2,7 +2,7 @@
 import json
 import boto3
 
-arn = "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:pay-y_TcHMNK8kVnBSm6-r6"
+arn = "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment:pay-y_TcHMNK8kVnBSm6-r6"
 client = boto3.client("stepfunctions", region_name="us-east-1")
 desc = client.describe_execution(executionArn=arn)
 print("status:", desc["status"])

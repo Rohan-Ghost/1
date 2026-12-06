@@ -1,6 +1,6 @@
 # Zappora Production Device Farm - Three Project Architecture
 
-**Account:** 386441242657 | **Region:** us-west-2 | **Target:** https://zappora.co
+**Account:** 343665659284 | **Region:** us-west-2 | **Target:** https://zappora.co
 
 ## Projects
 

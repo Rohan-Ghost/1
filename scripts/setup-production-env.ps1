@@ -1,12 +1,12 @@
 # Apply production environment variables to Zappora platform Lambdas.
-# Account: 386441242657 | Region: us-east-1 | Profile: zappora
+# Account: 343665659284 | Region: us-east-1 | Profile: zappora
 #
 # Usage: .\scripts\setup-production-env.ps1
 
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 
 $LambdaNames = @(
     "Order-Creation-Lambda",

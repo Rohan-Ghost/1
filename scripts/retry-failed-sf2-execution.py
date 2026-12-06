@@ -11,7 +11,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 REGION = "us-east-1"
-ACCOUNT = "386441242657"
+ACCOUNT = "343665659284"
 SF_ARN_V2 = f"arn:aws:states:{REGION}:{ACCOUNT}:stateMachine:sf2-production-deployment-v2"
 SF_ARN_V1 = f"arn:aws:states:{REGION}:{ACCOUNT}:stateMachine:sf2-production-deployment"
 PAYMENTS_TABLE = "zappora-payments"

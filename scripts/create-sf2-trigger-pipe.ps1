@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $TableName = "zappora-payments"
 $PipeName = "sf2-trigger-pipe"
 $LambdaName = "sf2-trigger"

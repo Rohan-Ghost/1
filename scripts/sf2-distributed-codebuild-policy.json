@@ -5,8 +5,8 @@
       "Effect": "Allow",
       "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds", "codebuild:StopBuild"],
       "Resource": [
-        "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build",
-        "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-android-release"
+        "arn:aws:codebuild:us-east-1:343665659284:project/zappora-mobile-apk-build",
+        "arn:aws:codebuild:us-east-1:343665659284:project/zappora-mobile-android-release"
       ]
     },
     {
@@ -23,8 +23,8 @@
       "Effect": "Allow",
       "Action": ["secretsmanager:GetSecretValue"],
       "Resource": [
-        "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/android-signing/*",
-        "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
+        "arn:aws:secretsmanager:us-east-1:343665659284:secret:zappora/android-signing/*",
+        "arn:aws:secretsmanager:us-east-1:343665659284:secret:zappora/signing/*"
       ]
     }
   ]

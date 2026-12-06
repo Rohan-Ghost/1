@@ -2,16 +2,16 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $BusName = "sf2-trigger"
 $RuleName = "sf2-trigger-rule"
 $LambdaName = "sf2-trigger"
 $DlqName = "sf2-trigger-dlq"
-$SfV1Arn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
-$SfV2Arn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2"
+$SfV1Arn = "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment"
+$SfV2Arn = "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment-v2"
 $SfArn = $SfV2Arn
 $ApiRoleName = "Order-Creation-Lambda-role-7imqerpa"
-$LambdaRoleArn = "arn:aws:iam::386441242657:role/service-role/Order-Creation-Lambda-role-7imqerpa"
+$LambdaRoleArn = "arn:aws:iam::343665659284:role/service-role/Order-Creation-Lambda-role-7imqerpa"
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $ScriptDir = $PSScriptRoot
@@ -75,7 +75,7 @@ $envJson = @{
 $envFile = Join-Path $env:TEMP "sf2-trigger-env.json"
 $envJson | Set-Content -Encoding ascii $envFile
 
-$Bucket = "cdk-hnb659fds-assets-386441242657-us-east-1"
+$Bucket = "cdk-hnb659fds-assets-343665659284-us-east-1"
 $Key = "lambda/sf2-trigger-$(Get-Date -Format 'yyyyMMddHHmmss').zip"
 Write-Host "Uploading to s3://$Bucket/$Key ..."
 aws s3 cp $Zip "s3://$Bucket/$Key" --profile $Profile --region $Region

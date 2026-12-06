@@ -209,7 +209,7 @@ Set `SF2_BEDROCK_ENABLED=false` to test orchestration without AWS calls.
 
 ## Account & Region
 
-- **Account:** `386441242657`
+- **Account:** `343665659284`
 - **Region:** `us-east-1`
 - **Step Function:** `sf2-production-deployment`
 - **Lambda:** `sf2-hybrid-pipeline`

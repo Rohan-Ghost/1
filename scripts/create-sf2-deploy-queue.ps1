@@ -1,4 +1,4 @@
-# Create SQS FIFO queue + DLQ for sf2 production deployment jobs (account 386441242657)
+# Create SQS FIFO queue + DLQ for sf2 production deployment jobs (account 343665659284)
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"

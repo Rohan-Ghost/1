@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
 $TableName = "zappora-payments"
-$ExpectedAccount = "386441242657"
+$ExpectedAccount = "343665659284"
 
 $account = aws sts get-caller-identity --profile $Profile --query Account --output text
 Write-Host "AWS account: $account"

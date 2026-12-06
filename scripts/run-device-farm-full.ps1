@@ -123,7 +123,7 @@ $summary = @"
 **Date:** $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss UTCzzz')
 **Target:** $($config.productionUrl)
 **Device Farm Region:** us-west-2
-**Account:** 386441242657
+**Account:** 343665659284
 
 ## Test Phases
 

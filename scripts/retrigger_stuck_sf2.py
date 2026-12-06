@@ -11,8 +11,8 @@ from botocore.exceptions import ClientError
 
 REGION = "us-east-1"
 TABLE = "zappora-payments"
-SF_ARN = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
-ACCOUNT = "386441242657"
+SF_ARN = "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment"
+ACCOUNT = "343665659284"
 
 
 def main() -> int:

@@ -7,7 +7,7 @@ fileMatchPattern: "scripts/**,infra/**,zappora-backend/services/**,zappora-backe
 
 ## Account and Region
 
-- Account: `386441242657` · Region: `us-east-1` (all resources except Device Farm: `us-west-2`).
+- Account: `343665659284` · Region: `us-east-1` (all resources except Device Farm: `us-west-2`).
 - CLI profile: `zappora` when available.
 - Never operate against another AWS account. Verify before any AWS CLI or SDK call.
 - Resource name source of truth: `config/aws-production.json`.

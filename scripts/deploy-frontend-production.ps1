@@ -1,7 +1,7 @@
 # Deploy the full static frontend to Amplify Hosting (zappora.co).
 # Note: Manual zip deploy only works when the app is NOT git-connected.
 # For git-connected apps, push to main and trigger an Amplify build instead.
-# Account: 386441242657 | Region: us-east-1 | Profile: zappora
+# Account: 343665659284 | Region: us-east-1 | Profile: zappora
 
 param(
     [string]$Profile = "zappora",

@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $Root = Split-Path -Parent $PSScriptRoot
 $CatalogPath = Join-Path $Root "infra\bedrock-agents\sf2-agent-catalog.json"
 $AgentDir = Join-Path $Root "infra\bedrock-agents"
@@ -20,8 +20,8 @@ $TrustPolicy = @'
     "Principal": { "Service": "bedrock.amazonaws.com" },
     "Action": "sts:AssumeRole",
     "Condition": {
-      "StringEquals": { "aws:SourceAccount": "386441242657" },
-      "ArnLike": { "aws:SourceArn": "arn:aws:bedrock:us-east-1:386441242657:agent/*" }
+      "StringEquals": { "aws:SourceAccount": "343665659284" },
+      "ArnLike": { "aws:SourceArn": "arn:aws:bedrock:us-east-1:343665659284:agent/*" }
     }
   }]
 }

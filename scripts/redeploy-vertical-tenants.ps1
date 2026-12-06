@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
 $Table = "zappora-tenants"
-$SfnArn = "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+$SfnArn = "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment"
 
 Write-Host "Finding up to $Count live tenants for vertical '$Vertical' ..."
 $valuesFile = Join-Path $env:TEMP "zappora-redeploy-values.json"

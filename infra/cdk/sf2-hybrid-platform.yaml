@@ -8,7 +8,7 @@
     },
     "Sf2StateMachineArn": {
       "Type": "String",
-      "Default": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+      "Default": "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment"
     },
     "LambdaFunctionName": {
       "Type": "String",
@@ -103,10 +103,10 @@
                     "dynamodb:Query"
                   ],
                   "Resource": [
-                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants",
-                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenants/index/*",
-                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data",
-                    "arn:aws:dynamodb:us-east-1:386441242657:table/zappora-tenant-data/index/*"
+                    "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenants",
+                    "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenants/index/*",
+                    "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenant-data",
+                    "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenant-data/index/*"
                   ]
                 },
                 {
@@ -116,12 +116,12 @@
                     "cognito-idp:InitiateAuth",
                     "cognito-idp:GetUser"
                   ],
-                  "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/*"
+                  "Resource": "arn:aws:cognito-idp:us-east-1:343665659284:userpool/*"
                 },
                 {
                   "Effect": "Allow",
                   "Action": ["secretsmanager:GetSecretValue"],
-                  "Resource": "arn:aws:secretsmanager:us-east-1:386441242657:secret:zappora/signing/*"
+                  "Resource": "arn:aws:secretsmanager:us-east-1:343665659284:secret:zappora/signing/*"
                 },
                 {
                   "Effect": "Allow",
@@ -131,7 +131,7 @@
                 {
                   "Effect": "Allow",
                   "Action": ["codebuild:StartBuild", "codebuild:BatchGetBuilds"],
-                  "Resource": "arn:aws:codebuild:us-east-1:386441242657:project/zappora-mobile-apk-build"
+                  "Resource": "arn:aws:codebuild:us-east-1:343665659284:project/zappora-mobile-apk-build"
                 },
                 {
                   "Effect": "Allow",
@@ -141,7 +141,7 @@
                     "amplify:CreateDeployment",
                     "amplify:StartDeployment"
                   ],
-                  "Resource": "arn:aws:amplify:us-east-1:386441242657:apps/*"
+                  "Resource": "arn:aws:amplify:us-east-1:343665659284:apps/*"
                 }
               ]
             }
@@ -203,7 +203,7 @@
               ],
               "Resource": [
                 { "Ref": "Sf2StateMachineArn" },
-                { "Fn::Sub": "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*" }
+                { "Fn::Sub": "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment:*" }
               ]
             },
             {
@@ -223,15 +223,15 @@
               "Effect": "Allow",
               "Action": ["ses:SendEmail", "ses:SendRawEmail"],
               "Resource": [
-                "arn:aws:ses:us-east-1:386441242657:identity/zappora.co",
-                "arn:aws:ses:us-east-1:386441242657:identity/noreply@zappora.co",
-                "arn:aws:ses:us-east-1:386441242657:configuration-set/*"
+                "arn:aws:ses:us-east-1:343665659284:identity/zappora.co",
+                "arn:aws:ses:us-east-1:343665659284:identity/noreply@zappora.co",
+                "arn:aws:ses:us-east-1:343665659284:configuration-set/*"
               ]
             },
             {
               "Effect": "Allow",
               "Action": ["geo:SearchPlaceIndexForText"],
-              "Resource": "arn:aws:geo:us-east-1:386441242657:place-index/zappora-tenant-places"
+              "Resource": "arn:aws:geo:us-east-1:343665659284:place-index/zappora-tenant-places"
             }
           ]
         }

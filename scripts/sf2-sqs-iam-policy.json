@@ -10,15 +10,15 @@
         "sqs:GetQueueAttributes",
         "sqs:ChangeMessageVisibility"
       ],
-      "Resource": "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy.fifo"
+      "Resource": "arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy.fifo"
     },
     {
       "Sid": "Sf2DeployQueueSend",
       "Effect": "Allow",
       "Action": ["sqs:SendMessage", "sqs:GetQueueUrl"],
       "Resource": [
-        "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy.fifo",
-        "arn:aws:sqs:us-east-1:386441242657:zappora-sf2-deploy-dlq.fifo"
+        "arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy.fifo",
+        "arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-dlq.fifo"
       ]
     }
   ]

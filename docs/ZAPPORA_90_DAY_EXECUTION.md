@@ -1,6 +1,6 @@
 # Zappora 90-Day Execution Tracker — L2 → L4 Roadmap
 
-**Last updated:** 2026-09-14 · **Account:** 386441242657 · **Region:** us-east-1  
+**Last updated:** 2026-09-14 · **Account:** 343665659284 · **Region:** us-east-1  
 **Current platform stage:** **L2 early production** → target **L3 scale production** by day 90  
 **Owners:** `Product` · `Platform` · `Ops` · `Sales` (assign names in your standup)
 

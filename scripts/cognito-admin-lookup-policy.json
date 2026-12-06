@@ -7,7 +7,7 @@
         "cognito-idp:ListUsers",
         "cognito-idp:AdminGetUser"
       ],
-      "Resource": "arn:aws:cognito-idp:us-east-1:386441242657:userpool/us-east-1_QV5rdAsN8"
+      "Resource": "arn:aws:cognito-idp:us-east-1:343665659284:userpool/us-east-1_QV5rdAsN8"
     }
   ]
 }

@@ -4,7 +4,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $RoleName = "Order-Creation-Lambda-role-7imqerpa"
 $PlaceIndex = "zappora-tenant-places"
 
@@ -20,15 +20,15 @@ $policyFile = Join-Path $env:TEMP "zappora-tenant-integrations-policy.json"
       "Effect": "Allow",
       "Action": ["ses:SendEmail", "ses:SendRawEmail"],
       "Resource": [
-        "arn:aws:ses:us-east-1:386441242657:identity/zappora.co",
-        "arn:aws:ses:us-east-1:386441242657:identity/noreply@zappora.co",
-        "arn:aws:ses:us-east-1:386441242657:configuration-set/*"
+        "arn:aws:ses:us-east-1:343665659284:identity/zappora.co",
+        "arn:aws:ses:us-east-1:343665659284:identity/noreply@zappora.co",
+        "arn:aws:ses:us-east-1:343665659284:configuration-set/*"
       ]
     },
     {
       "Effect": "Allow",
       "Action": ["geo:SearchPlaceIndexForText"],
-      "Resource": "arn:aws:geo:us-east-1:386441242657:place-index/zappora-tenant-places"
+      "Resource": "arn:aws:geo:us-east-1:343665659284:place-index/zappora-tenant-places"
     }
   ]
 }

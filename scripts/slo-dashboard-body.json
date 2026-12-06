@@ -24,7 +24,7 @@
       "properties": {
         "title": "SF2 Deploy Failures",
         "metrics": [
-          ["AWS/States", "ExecutionsFailed", "StateMachineArn", "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment", {"stat": "Sum", "period": 300}]
+          ["AWS/States", "ExecutionsFailed", "StateMachineArn", "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment", {"stat": "Sum", "period": 300}]
         ],
         "view": "timeSeries",
         "region": "us-east-1"

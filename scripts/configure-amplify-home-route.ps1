@@ -1,5 +1,5 @@
 # Apply Amplify Hosting redirects so /home serves index.html (file name unchanged in repo).
-# Account: 386441242657 | Region: us-east-1 | Profile: zappora
+# Account: 343665659284 | Region: us-east-1 | Profile: zappora
 
 param(
     [string]$Profile = "zappora",

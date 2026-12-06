@@ -4,7 +4,7 @@
 $ErrorActionPreference = "Continue"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$AccountId = "386441242657"
+$AccountId = "343665659284"
 $TopicName = "zappora-ops-alerts"
 $TopicArn = "arn:aws:sns:${Region}:${AccountId}:${TopicName}"
 

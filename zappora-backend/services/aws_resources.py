@@ -83,7 +83,7 @@ def state_machine_arn(kind: str) -> str:
                 return os.environ[key]
         if cfg.get("productionDeploymentV2Arn"):
             return cfg["productionDeploymentV2Arn"]
-        return f"arn:aws:states:{region()}:386441242657:stateMachine:sf2-production-deployment-v2"
+        return f"arn:aws:states:{region()}:343665659284:stateMachine:sf2-production-deployment-v2"
 
     if kind == "production_v1":
         for key in ("SF2_STATE_MACHINE_ARN_V1", "PRODUCTION_STATE_MACHINE_ARN"):

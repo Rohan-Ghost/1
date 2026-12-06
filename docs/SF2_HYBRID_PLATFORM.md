@@ -4,7 +4,7 @@ Post-payment production pipeline for Zappora app-generation SaaS.
 
 ## Production default: SF2 v2 Distributed Pipeline
 
-**State machine:** `sf2-production-deployment-v2` (account `386441242657`, `us-east-1`)
+**State machine:** `sf2-production-deployment-v2` (account `343665659284`, `us-east-1`)
 
 | | v2 (production) | v1 (fallback) |
 |--|-----------------|---------------|
@@ -99,7 +99,7 @@ Launch and Growth both support **all three platforms** — differentiation is UI
 
 | Variable | Description |
 |----------|-------------|
-| `SF2_STATE_MACHINE_ARN` | `arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment` |
+| `SF2_STATE_MACHINE_ARN` | `arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment` |
 | `PROJECTS_TABLE_NAME` | DynamoDB projects table (default: `zappora-projects`) |
 | `PRODUCTION_STATE_MACHINE_ARN` | Same as SF2_STATE_MACHINE_ARN |
 | `AMPLIFY_APP_ID` | Amplify app for web deploy |
@@ -200,7 +200,7 @@ Deploy SF2 ASL:
 
 ```bash
 aws stepfunctions update-state-machine \
-  --state-machine-arn arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment \
+  --state-machine-arn arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment \
   --definition file://infra/step-functions/sf2-production-deployment.asl.json \
   --profile zappora \
   --region us-east-1
@@ -208,6 +208,6 @@ aws stepfunctions update-state-machine \
 
 ## AWS Account
 
-- Account: `386441242657`
+- Account: `343665659284`
 - Region: `us-east-1`
-- SF2 ARN: `arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment`
+- SF2 ARN: `arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment`

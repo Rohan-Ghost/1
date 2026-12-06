@@ -7,7 +7,7 @@ inclusion: always
 ## Verified Architecture (source: code + config)
 
 ### AWS Account
-- Account: `386441242657` · Region: `us-east-1`
+- Account: `343665659284` · Region: `us-east-1`
 - Config source of truth: `config/aws-production.json`
 
 ### Frontend

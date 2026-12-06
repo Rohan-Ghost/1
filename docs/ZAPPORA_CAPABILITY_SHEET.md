@@ -1,6 +1,6 @@
 # Zappora Capability Sheet (Sales & Product)
 
-**Last updated:** 2026-09-14 · **Production account:** 386441242657
+**Last updated:** 2026-09-14 · **Production account:** 343665659284
 
 ## What Zappora is
 

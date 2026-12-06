@@ -4,7 +4,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$SnsTopic = "arn:aws:sns:us-east-1:386441242657:zappora-tenant-push-notifications"
+$SnsTopic = "arn:aws:sns:us-east-1:343665659284:zappora-tenant-push-notifications"
 
 Write-Host "Ensuring SLO dashboard..." -ForegroundColor Cyan
 & (Join-Path $PSScriptRoot "setup-slo-dashboard.ps1") -Profile $Profile -Region $Region
@@ -26,7 +26,7 @@ $alarms = @(
         Name = "Zappora-SF2-FailedExecutions"
         Metric = "ExecutionsFailed"
         Namespace = "AWS/States"
-        Dimension = "StateMachineArn=arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment"
+        Dimension = "StateMachineArn=arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment"
         Threshold = 1
         Comparison = "GreaterThanOrEqualToThreshold"
         Period = 3600

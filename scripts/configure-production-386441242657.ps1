@@ -1,10 +1,10 @@
-# Configure Zappora in AWS account 386441242657 (profile: zappora)
+# Configure Zappora in AWS account 343665659284 (profile: zappora)
 $ErrorActionPreference = "Stop"
 $Profile = "zappora"
 $Region = "us-east-1"
 $ApiId = "umb7hbo965"
 $LambdaName = "Order-Creation-Lambda"
-$LambdaArn = "arn:aws:lambda:us-east-1:386441242657:function:Order-Creation-Lambda"
+$LambdaArn = "arn:aws:lambda:us-east-1:343665659284:function:Order-Creation-Lambda"
 $RoleName = "Order-Creation-Lambda-role-7imqerpa"
 $Root = Split-Path -Parent $PSScriptRoot
 
@@ -38,10 +38,10 @@ $sfPolicy = @{
             Effect = "Allow"
             Action = @("states:StartExecution", "states:DescribeExecution")
             Resource = @(
-                "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
-                "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment:*",
-                "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment-v2",
-                "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment-v2:*"
+                "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment",
+                "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment:*",
+                "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment-v2",
+                "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment-v2:*"
             )
         }
     )
@@ -53,7 +53,7 @@ aws iam put-role-policy --role-name $RoleName --policy-name ZapporaStepFunctions
 # API Gateway invoke permission
 aws lambda add-permission --function-name $LambdaName --statement-id "apigw-umb7hbo965-all" `
     --action lambda:InvokeFunction --principal apigateway.amazonaws.com `
-    --source-arn "arn:aws:execute-api:us-east-1:386441242657:${ApiId}/*" `
+    --source-arn "arn:aws:execute-api:us-east-1:343665659284:${ApiId}/*" `
     --region $Region --profile $Profile 2>$null
 
 # CORS: allow Razorpay webhook signature header

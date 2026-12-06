@@ -56,7 +56,7 @@ Write-Host "`n[3/5] Building Lambda package ..."
 
 # 4. Wire tenant API routes on HTTP API
 Write-Host "`n[4/5] Wiring tenant API routes ..."
-$UnifiedArn = "arn:aws:lambda:us-east-1:386441242657:function:Order-Creation-Lambda"
+$UnifiedArn = "arn:aws:lambda:us-east-1:343665659284:function:Order-Creation-Lambda"
 $integrations = aws apigatewayv2 get-integrations --api-id $ApiId --region $Region --profile $Profile --output json | ConvertFrom-Json
 $unifiedInt = ($integrations.Items | Where-Object { $_.IntegrationUri -like "*Order-Creation-Lambda*" }).IntegrationId
 if (-not $unifiedInt) {

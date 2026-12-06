@@ -27,7 +27,7 @@ class TestSf2Routing(unittest.TestCase):
             os.environ,
             {
                 "SF2_PIPELINE_VERSION": "v2",
-                "PRODUCTION_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
+                "PRODUCTION_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment",
             },
             clear=False,
         ):
@@ -51,13 +51,13 @@ class TestSf2Routing(unittest.TestCase):
             os.environ,
             {
                 "SF2_PIPELINE_VERSION": "v2",
-                "PRODUCTION_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:386441242657:stateMachine:sf2-production-deployment",
+                "PRODUCTION_STATE_MACHINE_ARN": "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-deployment",
             },
             clear=False,
         ):
             with patch("services.step_functions_service._client") as mock_client:
                 mock_client.return_value.start_execution.return_value = {
-                    "executionArn": "arn:aws:states:us-east-1:386441242657:execution:sf2-production-deployment-v2:test",
+                    "executionArn": "arn:aws:states:us-east-1:343665659284:execution:sf2-production-deployment-v2:test",
                     "startDate": __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
                 }
                 result = start_production_deployment({"projectId": "p1"}, pipeline_version="v2")

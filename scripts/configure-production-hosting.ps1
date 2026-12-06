@@ -2,7 +2,7 @@
 #   1. Amplify rewrites (/home, /login, /signup)
 #   2. Amplify custom security headers (customHttp.yml)
 #   3. CloudFront response headers policy (preview distributions)
-# Account: 386441242657 | Region: us-east-1 | Profile: zappora
+# Account: 343665659284 | Region: us-east-1 | Profile: zappora
 
 param(
     [string]$Profile = "zappora",
