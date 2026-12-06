@@ -674,19 +674,30 @@ function updateUIForAuthState() {
     setLoggedOutUI();
 }
 
+// The shared header component (components/website-header-loader.js) renders its own
+// log in / account controls. These legacy elements only exist on pages that still ship
+// the old header markup, so skip silently when they are absent.
 function setLoggedInUI(user) {
+    const loggedOut = document.getElementById('loggedOutState');
+    const loggedIn = document.getElementById('loggedInState');
+    if (!loggedOut || !loggedIn) return;
     const email = user?.email || user?.name || 'User';
-    document.getElementById('loggedOutState').classList.add('hidden');
-    document.getElementById('loggedInState').classList.remove('hidden');
-    document.getElementById('loggedInState').classList.add('flex');
-    document.getElementById('userMenuBtn').textContent      = email.charAt(0).toUpperCase();
-    document.getElementById('userEmailDisplay').textContent = email;
+    loggedOut.classList.add('hidden');
+    loggedIn.classList.remove('hidden');
+    loggedIn.classList.add('flex');
+    const menuBtn = document.getElementById('userMenuBtn');
+    const emailDisplay = document.getElementById('userEmailDisplay');
+    if (menuBtn) menuBtn.textContent = email.charAt(0).toUpperCase();
+    if (emailDisplay) emailDisplay.textContent = email;
 }
 
 function setLoggedOutUI() {
-    document.getElementById('loggedOutState').classList.remove('hidden');
-    document.getElementById('loggedInState').classList.add('hidden');
-    document.getElementById('loggedInState').classList.remove('flex');
+    const loggedOut = document.getElementById('loggedOutState');
+    const loggedIn = document.getElementById('loggedInState');
+    if (!loggedOut || !loggedIn) return;
+    loggedOut.classList.remove('hidden');
+    loggedIn.classList.add('hidden');
+    loggedIn.classList.remove('flex');
 }
 
 async function logout() {
