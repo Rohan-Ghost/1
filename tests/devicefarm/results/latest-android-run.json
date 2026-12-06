@@ -1,6 +1,0 @@
-﻿{
-    "scheduledAt":  "2026-09-04T20:24:19.6808504+05:30",
-    "runArn":  "arn:aws:devicefarm:us-west-2:386441242657:run:2837b275-db2a-4946-9f04-0ed0bbca438e/0cf883b1-8921-45a5-8e9b-0495667ead7b",
-    "platform":  "android",
-    "consoleUrl":  "https://us-west-2.console.aws.amazon.com/devicefarm/home?region=us-west-2#/projects/2837b275-db2a-4946-9f04-0ed0bbca438e/runs/0cf883b1-8921-45a5-8e9b-0495667ead7b"
-}

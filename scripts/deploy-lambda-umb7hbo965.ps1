@@ -1,5 +1,5 @@
 # Deploy zappora-backend to Order-Creation-Lambda (HTTP API umb7hbo965, account 343665659284).
-# NOTE: Preview proxy/status routes are served by zappora-preview-api — use deploy-lambda-split.ps1 for preview fixes.
+# Preview routes (/generate, /preview, /status) are served by this unified Lambda via routes_preview.py
 # Usage: $env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-lambda-umb7hbo965.ps1
 
 $ErrorActionPreference = "Stop"
