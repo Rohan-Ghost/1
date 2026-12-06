@@ -2,21 +2,46 @@
 
 from __future__ import annotations
 
+import logging
+import os
 from typing import Any, Dict
 
 from api.billing_checkout import create_checkout, handle_billing_webhook, run_sf2_direct
 from api.entry import generate_project
+from handlers.routes_preview import _handle_preview_generate_sf1
 from router import parse_body, register, response
 from services.dynamodb_service import get_project
 from services.step_functions_service import describe_deployment, start_production_deployment
 
+logger = logging.getLogger(__name__)
+
+
+def _sync_generate_enabled() -> bool:
+    return os.environ.get("USE_SYNC_GENERATE", "false").lower() in ("1", "true", "yes")
+
 
 def _handle_generate(event: Dict[str, Any], context) -> Dict[str, Any]:
-    body = parse_body(event)
-    result = generate_project(body)
-    status = 402 if result.get("upgradeRequired") else (200 if result.get("success") else 400)
-    return response(status, result)
+    """Start app generation.
 
+    Defaults to the async SF1 preview pipeline, which returns a jobId immediately.
+    The synchronous Bedrock path exceeds the 29s API Gateway limit, so it is only
+    used when USE_SYNC_GENERATE is set.
+    """
+    body = parse_body(event)
+    try:
+        if _sync_generate_enabled():
+            result = generate_project(body)
+            status = 402 if result.get("upgradeRequired") else (200 if result.get("success") else 400)
+            return response(status, result)
+
+        result = _handle_preview_generate_sf1(body)
+        status_code = result.pop("status_code", 200)
+        if status_code == 403:
+            return response(403, {"error": result.get("error", "Forbidden")})
+        return response(status_code, result)
+    except Exception:
+        logger.exception("generate failed")
+        return response(500, {"error": "Failed to start generation. Please try again."})
 
 def _handle_checkout(event: Dict[str, Any], context) -> Dict[str, Any]:
     body = parse_body(event)
