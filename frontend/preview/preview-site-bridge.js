@@ -270,15 +270,23 @@
   }
 
   function showLoginModal(onSuccess) {
-    const instance = openAppShell('login');
-    if (instance && onSuccess) {
-      const handler = (e) => {
-        if (e.detail?.user) {
-          global.removeEventListener('zappora-preview-auth', handler);
-          onSuccess(e.detail.user);
-        }
-      };
-      global.addEventListener('zappora-preview-auth', handler);
+    const shell = Shell();
+    // Check if shell is already open to avoid duplicate windows
+    if (shell?.root && !shell.root.closest('.zp-shell-open') && !document.body.classList.contains('zp-shell-open')) {
+      const instance = openAppShell('login');
+      if (instance && onSuccess) {
+        const handler = (e) => {
+          if (e.detail?.user) {
+            global.removeEventListener('zappora-preview-auth', handler);
+            onSuccess(e.detail.user);
+          }
+        };
+        global.addEventListener('zappora-preview-auth', handler);
+      }
+    } else if (onSuccess) {
+      // Shell is already open, just fire the success callback if user is logged in
+      const session = RT()?.auth?.getSession();
+      if (session?.authenticated) onSuccess(session.user);
     }
   }
 
