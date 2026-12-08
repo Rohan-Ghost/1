@@ -272,7 +272,11 @@
   function showLoginModal(onSuccess) {
     const shell = Shell();
     // Check if shell is already open to avoid duplicate windows
-    if (shell?.root && !shell.root.closest('.zp-shell-open') && !document.body.classList.contains('zp-shell-open')) {
+    const activeInstance = shell?.getActive?.();
+    const overlay = document.getElementById("zp-shell-overlay");
+    const isShellOpen = activeInstance || (overlay && !overlay.hidden);
+    
+    if (!isShellOpen) {
       const instance = openAppShell('login');
       if (instance && onSuccess) {
         const handler = (e) => {
