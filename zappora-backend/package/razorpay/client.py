@@ -1,9 +1,6 @@
 import os
 import json
 import requests
-import pkg_resources
-
-from pkg_resources import DistributionNotFound
 
 from types import ModuleType
 
@@ -82,12 +79,8 @@ class Client:
         return options
 
     def _get_version(self):
-        version = ""
-        try: # nosemgrep : gitlab.bandit.B110
-            version = pkg_resources.require("razorpay")[0].version
-        except DistributionNotFound:  # pragma: no cover
-            pass
-        return version
+        # pkg_resources not available in Lambda runtime; return static version
+        return "1.4.1"
 
     def _get_app_details_ua(self):
         app_details_ua = ""
