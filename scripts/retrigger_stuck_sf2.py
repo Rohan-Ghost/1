@@ -15,6 +15,11 @@ SF_ARN = "arn:aws:states:us-east-1:343665659284:stateMachine:sf2-production-depl
 ACCOUNT = "343665659284"
 
 
+def _payment_key(payment_id: str) -> dict:
+    """Mirrors zappora-backend/services/payments_schema.py (live table is keyed pk/sk)."""
+    return {"pk": f"PAYMENT#{payment_id}", "sk": "PAYMENT"}
+
+
 def main() -> int:
     ddb = boto3.resource("dynamodb", region_name=REGION)
     sfn = boto3.client("stepfunctions", region_name=REGION)
@@ -46,7 +51,7 @@ def main() -> int:
                 input=json.dumps(payload),
             )
             table.update_item(
-                Key={"payment_id": payment_id},
+                Key=_payment_key(payment_id),
                 UpdateExpression="SET execution_arn = :arn, deployment_id = :did, sf_triggered_at = :ts",
                 ExpressionAttributeValues={
                     ":arn": resp["executionArn"],
@@ -60,7 +65,7 @@ def main() -> int:
                 raise
             arn = f"arn:aws:states:{REGION}:{ACCOUNT}:execution:sf2-production-deployment:{execution_name}"
             table.update_item(
-                Key={"payment_id": payment_id},
+                Key=_payment_key(payment_id),
                 UpdateExpression="SET execution_arn = :arn, deployment_id = :did",
                 ExpressionAttributeValues={":arn": arn, ":did": execution_name},
             )

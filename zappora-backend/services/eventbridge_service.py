@@ -36,7 +36,7 @@ def emit_sf2_deployment_requested(
     razorpay_order_id: Optional[str] = None,
     razorpay_payment_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Put event on sf2-trigger bus. Rule invokes sf2-trigger Lambda → Step Functions."""
+    """Put event on the sf2 trigger bus. Rule → SQS → consumer Lambda → Step Functions."""
     detail = {
         "executionName": execution_name,
         "sfPayload": sf_payload,

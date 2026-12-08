@@ -5,7 +5,7 @@
 $ErrorActionPreference = "Stop"
 $Profile = if ($env:AWS_PROFILE) { $env:AWS_PROFILE } else { "zappora" }
 $Region = "us-east-1"
-$LambdaFunctionName = if ($env:ZAPPORA_LAMBDA_NAME) { $env:ZAPPORA_LAMBDA_NAME } else { "Order-Creation-Lambda" }
+$LambdaFunctionName = if ($env:ZAPPORA_LAMBDA_NAME) { $env:ZAPPORA_LAMBDA_NAME } else { "zappora-platform-api" }
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "zappora-backend"
 $Package = Join-Path $Backend "package"
@@ -53,11 +53,17 @@ aws lambda update-function-code --function-name $LambdaFunctionName --s3-bucket 
 aws lambda wait function-updated --function-name $LambdaFunctionName --region $Region --profile $Profile
 
 $SplitLambdas = @("zappora-deploy-api", "sf2-hybrid-pipeline")
+$ConsumerLambda = "zappora-sf2-trigger"
 foreach ($splitName in $SplitLambdas) {
     Write-Host "Updating split Lambda $splitName ..."
     aws lambda update-function-code --function-name $splitName --s3-bucket $Bucket --s3-key $Key --region $Region --profile $Profile | Out-Null
     aws lambda wait function-updated --function-name $splitName --region $Region --profile $Profile
 }
+
+# Update consumer Lambda handler
+Write-Host "Updating consumer Lambda $ConsumerLambda handler to sf2_queue_consumer.handler ..."
+aws lambda update-function-configuration --function-name $ConsumerLambda --handler sf2_queue_consumer.handler --region $Region --profile $Profile | Out-Null
+aws lambda wait function-updated --function-name $ConsumerLambda --region $Region --profile $Profile
 
 Write-Host "Setting production auth env on platform Lambdas ..."
     $ProdEnvKeys = @{
@@ -65,6 +71,7 @@ Write-Host "Setting production auth env on platform Lambdas ..."
     "SF2_QUALITY_GATE_STRICT" = "true"
     "SF2_BYPASS_WHATSAPP_GATE" = "true"
     "SF2_TENANT_AMPLIFY_APP_ID" = "dwsc929pwn9h7"
+    "SF2_STATE_MACHINE_ARN_V2" = "arn:aws:states:us-east-1:343665659284:stateMachine:zappora-sf2-production-v2"
 }
 $IntegrationKeys = @(
     "SES_FROM_EMAIL", "SES_REGION", "AMAZON_LOCATION_PLACE_INDEX", "LOCATION_REGION", "LOCATION_BIAS_COUNTRY",
@@ -77,7 +84,7 @@ $sourceRaw = aws lambda get-function-configuration --function-name $LambdaFuncti
 $sourceVars = @{}
 $sourceRaw.PSObject.Properties | ForEach-Object { $sourceVars[$_.Name] = $_.Value }
 
-foreach ($fnName in @($LambdaFunctionName, "zappora-deploy-api", "sf2-hybrid-pipeline")) {
+foreach ($fnName in @($LambdaFunctionName, "zappora-deploy-api", "sf2-hybrid-pipeline", $ConsumerLambda)) {
     $raw = aws lambda get-function-configuration --function-name $fnName --region $Region --profile $Profile --query "Environment.Variables" --output json | ConvertFrom-Json
     $vars = @{}
     $raw.PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
@@ -95,3 +102,9 @@ foreach ($fnName in @($LambdaFunctionName, "zappora-deploy-api", "sf2-hybrid-pip
 
 Write-Host "Done. API base: https://umb7hbo965.execute-api.us-east-1.amazonaws.com"
 Write-Host "Webhook: https://umb7hbo965.execute-api.us-east-1.amazonaws.com/webhooks/razorpay"
+Write-Host ""
+Write-Host "Next steps (after deploying sf2-payment-trigger.yaml):"
+Write-Host "1. Get ConsumerRoleArn from template outputs:"
+Write-Host "   aws cloudformation describe-stacks --stack-name zappora-sf2-payment-trigger --query 'Stacks[0].Outputs[?OutputKey==\`'ConsumerRoleArn\`'].OutputValue' --region us-east-1"
+Write-Host "2. Update consumer Lambda to use the new role (replace ROLE_ARN):"
+Write-Host "   aws lambda update-function-configuration --function-name $ConsumerLambda --role ROLE_ARN --region us-east-1"

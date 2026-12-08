@@ -93,7 +93,7 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 | Function Name | ARN | Timeout | Memory | Purpose |
 |--------------|-----|---------|--------|---------|
 | `zappora-platform-api` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-platform-api` | 300s | 512 MB | Unified platform API — all backend routes |
-| `zappora-sf2-trigger` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-trigger` | 60s | 256 MB | EventBridge → Step Functions trigger |
+| `zappora-sf2-trigger` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-trigger` | 60s (target 30s) | 256 MB | SQS consumer: `zappora-sf2-deploy-queue` → SF2 (handler `sf2_queue_consumer.handler`, role `zappora-sf2-consumer-role` once `infra/cdk/sf2-payment-trigger.yaml` is deployed) |
 | `zappora-sf2-stage-planning` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-planning` | 300s | 512 MB | Business classification + architecture planning |
 | `zappora-sf2-stage-ir` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-ir` | 120s | 512 MB | Intermediate representation compilation |
 | `zappora-sf2-stage-backend` | `arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-backend` | 180s | 512 MB | Tenant runtime provisioning |
@@ -158,7 +158,7 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 
 | Queue | URL | ARN | Purpose |
 |-------|-----|-----|---------|
-| `zappora-sf2-deploy-queue` | `https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy-queue` | `arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-queue` | SF2 deploy trigger queue |
+| `zappora-sf2-deploy-queue` | `https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy-queue` | `arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-queue` | SF2 deploy queue (standard). Fed by EventBridge rule `zappora-sf2-payment-captured`; consumed by `zappora-sf2-trigger` (batch 5, max concurrency 5, partial batch failures) |
 | `zappora-sf2-deploy-dlq` | `https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy-dlq` | `arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-dlq` | Dead-letter queue (3 retries) |
 
 ---
@@ -169,6 +169,16 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 |----------|-----|---------|
 | `zappora-sf2-trigger` | `arn:aws:events:us-east-1:343665659284:event-bus/zappora-sf2-trigger` | Payment captured → SF2 pipeline trigger |
 | `default` | `arn:aws:events:us-east-1:343665659284:event-bus/default` | AWS system events |
+
+**SF2 payment trigger chain** (template `infra/cdk/sf2-payment-trigger.yaml`):
+
+1. Razorpay checkout or webhook signature verified → payment stored as `captured` in `zappora-payments` with `razorpay_payment_id` and `deploy_payload`.
+2. `zappora-platform-api` publishes `SF2DeploymentRequested` (source `zappora.payments`) to `zappora-sf2-trigger`. The event carries `paymentId`, `razorpayPaymentId`, `executionName` and a small summary; the full payload stays in DynamoDB.
+3. Rule `zappora-sf2-payment-captured` delivers the event to `zappora-sf2-deploy-queue` (target DLQ `zappora-sf2-deploy-dlq`).
+4. `zappora-sf2-trigger` consumes the queue and starts `zappora-sf2-production-v2` with execution name `pay-<last 16 chars of razorpay_payment_id>`. Duplicate deliveries return the existing execution.
+5. Messages that fail 3 times move to `zappora-sf2-deploy-dlq`. Alarms: `zappora-sf2-deploy-dlq-not-empty`, `zappora-sf2-payment-rule-failed-invocations`.
+
+Required env on both Lambdas: `SF2_TRIGGER_BUS_NAME=zappora-sf2-trigger` and `SF2_STATE_MACHINE_ARN_V2=arn:aws:states:us-east-1:343665659284:stateMachine:zappora-sf2-production-v2`. Without the second variable the v2 start resolves to the non-existent `sf2-production-deployment-v2`.
 
 ---
 
@@ -211,7 +221,7 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 | CodeBuild | Mobile APK build | Create `zappora-mobile-apk-build` CodeBuild project |
 | Bedrock | Supervisor agent | Create Bedrock Agent with ID; set `BEDROCK_AGENT_ID` env var on Lambdas |
 | Amazon Location | Place index | Create `zappora-tenant-places` place index |
-| EventBridge Pipe | SF2 trigger pipe | Wire `zappora-sf2-deploy-queue` → `zappora-sf2-production-v2` |
+| EventBridge + SQS | SF2 payment trigger | Deploy `infra/cdk/sf2-payment-trigger.yaml`, then set `zappora-sf2-trigger` handler to `sf2_queue_consumer.handler` (replaces the earlier EventBridge Pipe plan) |
 
 ---
 

@@ -406,9 +406,18 @@ def lambda_handler(event, context):  # noqa: C901
     )
     try:
         _save_pending_payment(ENV["PAYMENTS_TABLE"], payment_record)
-    except RuntimeError as exc:
-        # Non-fatal — order was created; log and continue so checkout can proceed
-        _log("error", "PAYMENT_RECORD_SAVE_FAILED", "Could not save pending payment to DynamoDB", error=str(exc))
+    except (RuntimeError, ClientError) as exc:
+        # Non-fatal — order was created; log server-side and continue so checkout can proceed.
+        # The AWS error text is never returned to the caller.
+        error_code = exc.response.get("Error", {}).get("Code", "") if isinstance(exc, ClientError) else ""
+        _log(
+            "error",
+            "PAYMENT_RECORD_SAVE_FAILED",
+            "Could not save pending payment to DynamoDB",
+            payment_id=payment_id,
+            error_type=type(exc).__name__,
+            error_code=error_code,
+        )
 
     # ── Return Razorpay order + key to frontend ───────────────────────────
     response_body = {

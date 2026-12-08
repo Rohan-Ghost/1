@@ -15,17 +15,23 @@ ACCOUNT = "343665659284"
 SF_ARN_V2 = f"arn:aws:states:{REGION}:{ACCOUNT}:stateMachine:sf2-production-deployment-v2"
 SF_ARN_V1 = f"arn:aws:states:{REGION}:{ACCOUNT}:stateMachine:sf2-production-deployment"
 PAYMENTS_TABLE = "zappora-payments"
+# Mirrors zappora-backend/services/payments_schema.py (live table is keyed pk/sk).
+PAYMENTS_GSI_BY_RAZORPAY_PAYMENT = "payment-id-index"
+
+
+def _payment_key(payment_id: str) -> dict:
+    return {"pk": f"PAYMENT#{payment_id}", "sk": "PAYMENT"}
 
 
 def _load_payment(ddb, *, payment_id: str = "", razorpay_payment_id: str = "") -> dict:
     table = ddb.Table(PAYMENTS_TABLE)
     if payment_id:
-        item = table.get_item(Key={"payment_id": payment_id}).get("Item")
+        item = table.get_item(Key=_payment_key(payment_id)).get("Item")
         if item:
             return item
     if razorpay_payment_id:
         resp = table.query(
-            IndexName="by-razorpay-payment",
+            IndexName=PAYMENTS_GSI_BY_RAZORPAY_PAYMENT,
             KeyConditionExpression="razorpay_payment_id = :pid",
             ExpressionAttributeValues={":pid": razorpay_payment_id},
             Limit=1,
@@ -133,7 +139,7 @@ def main() -> int:
     if payment_id:
         table = ddb.Table(PAYMENTS_TABLE)
         table.update_item(
-            Key={"payment_id": payment_id},
+            Key=_payment_key(payment_id),
             UpdateExpression=(
                 "SET execution_arn = :arn, deployment_id = :did, sf_triggered_at = :ts, sf_retry_of = :orig"
             ),

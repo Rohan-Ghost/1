@@ -38,12 +38,15 @@ Zappora uses **DynamoDB** for runtime data and maintains a **PostgreSQL referenc
 - **Env var:** `PLANS_TABLE`
 - **Purpose:** Pricing plans for Razorpay checkout
 
-### Payments (create_order.py)
+### Payments (`zappora-payments`, accessed only through `services/payment_store.py`)
 
 | Attribute | Type | Key |
 |-----------|------|-----|
-| payment_id | String | Partition key |
-| razorpay_order_id | String | — |
+| pk | String (`PAYMENT#<payment_id>`) | Partition key |
+| sk | String (`PAYMENT`) | Sort key |
+| payment_id | String (`pay_<hex>`) | — (plain attribute) |
+| razorpay_order_id | String | GSI `order-id-index` |
+| razorpay_payment_id | String | GSI `payment-id-index` |
 | user_sub | String | — |
 | plan_id | String | — |
 | amount | Number | — |

@@ -6,7 +6,7 @@
 
 | Table | PK Design | Hot Partition Risk | Verdict |
 |-------|-----------|-------------------|---------|
-| `zappora-payments` | `payment_id` (UUID) | Low on PK; GSIs need care | **Good** |
+| `zappora-payments` | `pk` = `PAYMENT#<payment_id>`, `sk` = `PAYMENT` | Low on PK; GSIs need care | **Good** |
 | `zappora-deployments` | `deployment_id` (unique per job) | Low | **Good** |
 
 Both tables use high-cardinality partition keys suitable for on-demand scaling to millions of items per [AWS partition key guidance](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html).
@@ -19,17 +19,20 @@ Both tables use high-cardinality partition keys suitable for on-demand scaling t
 
 | Key | Attribute | Type |
 |-----|-----------|------|
-| PK | `payment_id` | `pay_<hex>` — unique per checkout |
-| GSI `by-order` | `razorpay_order_id` | One order → one payment (cardinality = orders) |
-| GSI `by-razorpay-payment` | `razorpay_payment_id` | One payment id → one row (webhook idempotency) |
+| PK (HASH) | `pk` | `PAYMENT#<payment_id>` — `payment_id` is `pay_<hex>`, unique per checkout |
+| SK (RANGE) | `sk` | `PAYMENT` (one item per payment) |
+| GSI `order-id-index` | `razorpay_order_id` | One order → one payment (cardinality = orders) |
+| GSI `payment-id-index` | `razorpay_payment_id` | One payment id → one row (webhook idempotency) |
+
+`payment_id` is also stored as a plain attribute. Key construction lives in `services/payment_store.payment_key()`.
 
 ### Access patterns
 
 | Pattern | Index | Load distribution |
 |---------|-------|-------------------|
 | Create order | PK write | Uniform (new UUID each time) |
-| Webhook lookup | GSI `by-razorpay-payment` | Uniform per payment |
-| Checkout resume | GSI `by-order` | Uniform per order |
+| Webhook lookup | GSI `payment-id-index` | Uniform per payment |
+| Checkout resume | GSI `order-id-index` | Uniform per order |
 | sf2 trigger check | PK read | Uniform |
 
 ### Risks & mitigations
@@ -38,11 +41,11 @@ Both tables use high-cardinality partition keys suitable for on-demand scaling t
 
 2. **Status scans** — Do not add a GSI on `status` alone. Would create hot partitions during flash sales. Use SQS + stream filters instead.
 
-3. **Idempotency** — `payment_id` is the idempotency key for sf2 SQS enqueue. `razorpay_payment_id` deduplicates webhooks. **Implemented.**
+3. **Idempotency** — the SF2 execution name `pay-<razorpay_payment_id[-16:]>` is unique per state machine, so EventBridge retries and SQS redeliveries start at most one execution. `razorpay_payment_id` deduplicates webhooks. **Implemented.**
 
 ### Recommendations
 
-- [x] Keep PK as `payment_id`
+- [x] Keep `payment_id` as the identity, encoded in `pk`
 - [x] Use GSI for order/payment lookups only
 - [ ] Phase 2: Add GSI `by-user` (`user_id` + `created_at`) if billing history UI needs it
 - [ ] Enable Point-in-Time Recovery (PITR) for compliance

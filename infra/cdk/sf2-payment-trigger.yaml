@@ -1,0 +1,206 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Zappora SF2 payment trigger: after Razorpay payment confirmation the platform API
+  publishes SF2DeploymentRequested to EventBridge. A rule delivers it to SQS and a
+  consumer Lambda starts the SF2 production Step Function (idempotent per payment).
+  References existing bus, queues, Lambda and state machine (they are not recreated).
+
+# Deploy (requires approval; account 343665659284, us-east-1):
+#   aws cloudformation deploy --stack-name zappora-sf2-payment-trigger \
+#     --template-file infra/cdk/sf2-payment-trigger.yaml \
+#     --capabilities CAPABILITY_NAMED_IAM --region us-east-1
+# Then point the consumer at the new handler and least-privilege role:
+#   aws lambda update-function-configuration --function-name zappora-sf2-trigger \
+#     --handler sf2_queue_consumer.handler --timeout 30 \
+#     --role <ConsumerRoleArn output> --region us-east-1
+# The existing queue already has a redrive policy to zappora-sf2-deploy-dlq
+# (maxReceiveCount 3); no change is needed.
+
+Parameters:
+  EventBusName:
+    Type: String
+    Default: zappora-sf2-trigger
+  DeployQueueArn:
+    Type: String
+    Default: arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-queue
+  DeployQueueUrl:
+    Type: String
+    Default: https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy-queue
+  DeployDlqArn:
+    Type: String
+    Default: arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-dlq
+  DeployDlqUrl:
+    Type: String
+    Default: https://sqs.us-east-1.amazonaws.com/343665659284/zappora-sf2-deploy-dlq
+  ConsumerFunctionName:
+    Type: String
+    Default: zappora-sf2-trigger
+  StateMachineArn:
+    Type: String
+    Default: arn:aws:states:us-east-1:343665659284:stateMachine:zappora-sf2-production-v2
+  PaymentsTableArn:
+    Type: String
+    Default: arn:aws:dynamodb:us-east-1:343665659284:table/zappora-payments
+  AlarmTopicArn:
+    Type: String
+    Default: ""
+    Description: Optional SNS topic ARN for alarm notifications.
+
+Conditions:
+  HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, ""]]
+
+Resources:
+  PaymentCapturedRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: zappora-sf2-payment-captured
+      Description: Verified, captured payment requests an SF2 production deployment.
+      EventBusName: !Ref EventBusName
+      State: ENABLED
+      EventPattern:
+        source:
+          - zappora.payments
+        detail-type:
+          - SF2DeploymentRequested
+      Targets:
+        - Id: sf2-deploy-queue
+          Arn: !Ref DeployQueueArn
+          DeadLetterConfig:
+            Arn: !Ref DeployDlqArn
+          RetryPolicy:
+            MaximumRetryAttempts: 185
+            MaximumEventAgeInSeconds: 86400
+
+  # EventBridge may send to the deploy queue and, on delivery failure, to the DLQ.
+  # Both queues currently have no resource policy, so this does not replace one.
+  DeployQueuesPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref DeployQueueUrl
+        - !Ref DeployDlqUrl
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowPaymentCapturedRule
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource:
+              - !Ref DeployQueueArn
+              - !Ref DeployDlqArn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt PaymentCapturedRule.Arn
+
+  ConsumerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: zappora-sf2-consumer-role
+      Description: Least-privilege role for the SF2 deploy queue consumer.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: sf2-consumer
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ConsumerFunctionName}
+                  - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ConsumerFunctionName}:*
+              - Sid: ConsumeDeployQueue
+                Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:ChangeMessageVisibility
+                  - sqs:GetQueueAttributes
+                Resource: !Ref DeployQueueArn
+              - Sid: StartSf2
+                Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref StateMachineArn
+              - Sid: DescribeSf2Executions
+                Effect: Allow
+                Action: states:DescribeExecution
+                Resource: !Sub
+                  - arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:${MachineName}:*
+                  - MachineName: !Select [6, !Split [":", !Ref StateMachineArn]]
+              - Sid: PaymentRecord
+                Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:UpdateItem
+                Resource: !Ref PaymentsTableArn
+
+  # Requires the function's current role to allow SQS reads at creation time
+  # (the shared role does today). Switch to ConsumerRole after this stack is up.
+  DeployQueueMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !Ref DeployQueueArn
+      FunctionName: !Ref ConsumerFunctionName
+      Enabled: true
+      BatchSize: 5
+      MaximumBatchingWindowInSeconds: 0
+      FunctionResponseTypes:
+        - ReportBatchItemFailures
+      ScalingConfig:
+        MaximumConcurrency: 5
+
+  DeployDlqAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: zappora-sf2-deploy-dlq-not-empty
+      AlarmDescription: A paid deployment could not start SF2 and is in the DLQ. Investigate and redrive.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Select [5, !Split [":", !Ref DeployDlqArn]]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+  RuleFailedInvocationsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: PaymentCapturedRule
+    Properties:
+      AlarmName: zappora-sf2-payment-rule-failed-invocations
+      AlarmDescription: EventBridge could not deliver payment events to the SF2 deploy queue.
+      Namespace: AWS/Events
+      MetricName: FailedInvocations
+      Dimensions:
+        - Name: RuleName
+          Value: zappora-sf2-payment-captured
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref "AWS::NoValue"]
+
+Outputs:
+  RuleArn:
+    Value: !GetAtt PaymentCapturedRule.Arn
+  ConsumerRoleArn:
+    Value: !GetAtt ConsumerRole.Arn
+  EventSourceMappingId:
+    Value: !Ref DeployQueueMapping

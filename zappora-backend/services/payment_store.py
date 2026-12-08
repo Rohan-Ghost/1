@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
@@ -15,6 +16,8 @@ from services.aws_resources import table_name
 from services.payments_schema import (
     GSI_BY_ORDER,
     GSI_BY_RAZORPAY_PAYMENT,
+    PK_PREFIX,
+    SK_VALUE,
     STATUS_CAPTURED,
     STATUS_PENDING,
     STATUS_VERIFIED,
@@ -22,9 +25,23 @@ from services.payments_schema import (
 )
 from services.step_functions_service import resolve_execution_arn
 
+logger = logging.getLogger(__name__)
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def payment_key(payment_id: str) -> Dict[str, str]:
+    """Primary key for a payment item in the live pk/sk table schema."""
+    if not payment_id:
+        raise ValueError("payment_id is required.")
+    return {"pk": f"{PK_PREFIX}{payment_id}", "sk": SK_VALUE}
+
+
+def with_keys(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of ``item`` with pk/sk derived from its payment_id."""
+    return {**item, **payment_key(str(item.get("payment_id") or ""))}
 
 
 def _table_name() -> str:
@@ -84,7 +101,7 @@ def save_pending_payment(
         "created_at": now,
         "updated_at": now,
     }
-    _table().put_item(Item=item)
+    _table().put_item(Item=with_keys(item))
     return _normalize_record(item)
 
 
@@ -142,7 +159,7 @@ def update_payment(payment_id: str, updates: Dict[str, Any]) -> None:
         values[value_token] = value
         parts.append(f"{name_token} = {value_token}")
     _table().update_item(
-        Key={"payment_id": payment_id},
+        Key=payment_key(payment_id),
         UpdateExpression="SET " + ", ".join(parts),
         ExpressionAttributeNames=names,
         ExpressionAttributeValues=values,
@@ -196,7 +213,7 @@ def payment_already_deployed(razorpay_order_id: str) -> Optional[Dict[str, str]]
 def get_by_payment_id_internal(payment_id: str) -> Optional[Dict[str, Any]]:
     if not payment_id:
         return None
-    response = _table().get_item(Key={"payment_id": payment_id})
+    response = _table().get_item(Key=payment_key(payment_id))
     item = response.get("Item")
     return _normalize_record(item) if item else None
 
@@ -206,28 +223,45 @@ def _queue_sf2_deploy(
     razorpay_payment_id: str,
     deploy_payload: Dict[str, Any],
     trigger: str,
+    razorpay_order_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Enqueue sf2 job via SQS; fall back to direct trigger when queue is not configured."""
-    from services.sqs_service import enqueue_sf2_deploy
+    """
+    Request an sf2 deployment for a verified, captured payment.
 
-    queued = enqueue_sf2_deploy(
-        payment_id=payment_id,
-        razorpay_payment_id=razorpay_payment_id,
-        trigger=trigger,
-        deploy_payload=deploy_payload,
-    )
-    if queued.get("queued"):
-        from services.aws_resources import production_state_machine_arn
+    Production: publish SF2DeploymentRequested to the EventBridge bus. A rule
+    delivers it to SQS, and the queue consumer starts sf2 idempotently.
+    Fallback: start sf2 directly when no bus is configured (local dev) or when
+    PutEvents fails, so a paid customer is never left without a deployment.
 
-        execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
-        execution_arn = f"{production_state_machine_arn().replace(':stateMachine:', ':execution:')}:{execution_name}"
-        return {
-            "queued": True,
-            "deployment_id": execution_name,
-            "execution_arn": execution_arn,
-            "sqs_message_id": queued.get("message_id"),
-            "duplicate": queued.get("duplicate", False),
-        }
+    The returned execution_arn is None until sf2 has actually started; callers
+    poll by deployment_id (the deterministic execution name).
+    """
+    execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
+
+    if os.environ.get("SF2_TRIGGER_BUS_NAME", "").strip():
+        from services.eventbridge_service import emit_sf2_deployment_requested
+
+        try:
+            event = emit_sf2_deployment_requested(
+                _event_payload_summary(deploy_payload),
+                execution_name,
+                payment_id=payment_id,
+                razorpay_order_id=razorpay_order_id,
+                razorpay_payment_id=razorpay_payment_id,
+            )
+        except RuntimeError:
+            logger.exception(
+                "SF2 event publish failed; starting sf2 directly",
+                extra={"payment_id": payment_id, "execution_name": execution_name},
+            )
+        else:
+            return {
+                "queued": True,
+                "deployment_id": execution_name,
+                "execution_arn": None,
+                "event_id": event.get("eventId"),
+                "duplicate": False,
+            }
 
     from services.sf2_trigger_service import trigger_sf2_for_payment
 
@@ -239,14 +273,22 @@ def _queue_sf2_deploy(
             "deployment_id": execution["deploymentId"],
             "execution_arn": execution["executionArn"],
         }
-    from services.aws_resources import production_state_machine_arn
-
-    execution_name = f"pay-{razorpay_payment_id[-16:]}" if razorpay_payment_id else payment_id
-    execution_arn = f"{production_state_machine_arn().replace(':stateMachine:', ':execution:')}:{execution_name}"
     return {
         "queued": True,
         "deployment_id": execution_name,
-        "execution_arn": execution_arn,
+        "execution_arn": None,
+    }
+
+
+def _event_payload_summary(deploy_payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Small, non-sensitive summary for the event (full payload stays in DynamoDB)."""
+    workspace = deploy_payload.get("workspace") or {}
+    plan = deploy_payload.get("plan") or {}
+    return {
+        "projectId": deploy_payload.get("projectId") or deploy_payload.get("project_id"),
+        "planId": deploy_payload.get("planId") or plan.get("planId"),
+        "workspaceId": workspace.get("workspaceId"),
+        "source": deploy_payload.get("source"),
     }
 
 
@@ -256,8 +298,8 @@ def confirm_and_queue_deploy(
     deploy_payload: Dict[str, Any],
 ) -> Dict[str, Any]:
     """
-    Write payment as captured with deploy_payload to DynamoDB.
-    EventBridge Pipe (DynamoDB stream) starts sf2 after this write.
+    Write payment as captured with deploy_payload to DynamoDB, then publish
+    SF2DeploymentRequested (EventBridge → SQS → consumer → sf2).
     """
     if not razorpay_order_id or not razorpay_payment_id:
         raise ValueError("razorpay_order_id and razorpay_payment_id are required.")
@@ -312,7 +354,13 @@ def confirm_and_queue_deploy(
             }
         )
 
-    queued = _queue_sf2_deploy(payment_id, razorpay_payment_id, deploy_payload, trigger="api_deploy")
+    queued = _queue_sf2_deploy(
+        payment_id,
+        razorpay_payment_id,
+        deploy_payload,
+        trigger="api_deploy",
+        razorpay_order_id=razorpay_order_id,
+    )
     return {
         "payment_id": payment_id,
         "deployment_id": queued["deployment_id"],
@@ -373,7 +421,7 @@ def capture_with_deploy_payload(
     amount_paise: Optional[int] = None,
     currency: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Webhook path: captured + deploy_payload in one write (triggers pipe)."""
+    """Webhook path: captured + deploy_payload in one write, then publish the sf2 event."""
     existing = get_by_order_id(razorpay_order_id) or get_by_razorpay_payment_id(razorpay_payment_id)
     if existing and existing.get("deployment_id"):
         return existing
@@ -421,6 +469,7 @@ def capture_with_deploy_payload(
         razorpay_payment_id,
         deploy_payload,
         trigger=source,
+        razorpay_order_id=razorpay_order_id,
     )
     return record
 
@@ -498,4 +547,4 @@ def build_pending_payment_record(
 
 
 def put_payment(item: Dict[str, Any]) -> None:
-    _table().put_item(Item=item)
+    _table().put_item(Item=with_keys(item))
