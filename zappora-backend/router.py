@@ -8,6 +8,7 @@ and allowed route prefixes so blast radius stays bounded per function.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from decimal import Decimal
@@ -145,8 +146,9 @@ def dispatch(
         result = response(400, {"error": str(exc)}, event)
     except KeyError as exc:
         result = response(404, {"error": str(exc)}, event)
-    except Exception as exc:
-        result = response(500, {"error": str(exc)}, event)
+    except Exception:  # noqa: BLE001 - never leak internal/AWS error text to callers
+        logging.getLogger(__name__).exception("UNHANDLED_ROUTE_ERROR %s %s", method, route_key)
+        result = response(500, {"error": "Internal server error. Please try again or contact support."}, event)
 
     from services.metrics_service import emit_request_metric
 

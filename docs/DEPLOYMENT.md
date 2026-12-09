@@ -53,6 +53,24 @@ Code.fromAsset("zappora-backend")
 
 Changes to Python files require redeployment of the Amplify stack.
 
+### Platform API Lambda (`zappora-platform-api`)
+
+Pushing to git does not deploy. There is no CI/CD, so a fix is live only after this runs:
+
+```powershell
+$env:AWS_PROFILE = "zappora"; powershell -File scripts\deploy-lambda-umb7hbo965.ps1
+```
+
+The script stops before changing anything in AWS if a check fails:
+
+1. Confirms account `343665659284`.
+2. `scripts/check_dynamodb_key_schema.py` compares live table keys with `config/aws-production.json` → `dynamodb.keySchemas`. Writers are unit-tested against the same config (`tests/test_dynamodb_key_schema.py`).
+3. `scripts/build_lambda_package.py` builds for python3.12 / manylinux x86_64, applies `scripts/lambda_patches/razorpay_1.4.1_client.py`, and rejects packages with Windows binaries, a `pkg_resources` import, or missing handlers. Never package with plain `pip install -t` on Windows.
+4. Prints each target's previous `CodeSha256` (rollback), updates only Lambdas that exist, and checks that the deployed `CodeSha256` matches the local package.
+5. Smoke-tests OPTIONS on `/payments/create-order` and `/api/v1/onboarding`.
+
+If you change a table's key schema, update `dynamodb.keySchemas` and the writer in the same change.
+
 ## Customer App Deployment (Target Flow)
 
 Documented in `deployment-onboarding-architecture.md`:

@@ -47,7 +47,17 @@
     "plansTable": "zappora-plans",
     "plansTableArn": "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-plans",
     "earlyAccessTable": "zappora-early-access",
-    "earlyAccessTableArn": "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-early-access"
+    "earlyAccessTableArn": "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-early-access",
+    "keySchemas": {
+      "zappora-projects": ["user_id", "project_id"],
+      "zappora-payments": ["pk", "sk"],
+      "zappora-tenants": ["tenant_id"],
+      "zappora-tenant-data": ["tenant_id", "entity_id"],
+      "zappora-deployments": ["deployment_id"],
+      "zappora-onboarding": ["user_id"],
+      "zappora-plans": ["plan_id"],
+      "zappora-early-access": ["email"]
+    }
   },
 
   "s3": {
