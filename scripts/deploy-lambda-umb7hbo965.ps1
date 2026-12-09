@@ -20,14 +20,16 @@ $Bucket = "cdk-hnb659fds-assets-343665659284-us-east-1"
 $Zip = Join-Path $Root "build\zappora-platform-api.zip"
 
 function Invoke-Aws([string[]]$AwsArgs) {
-    $out = & aws @AwsArgs --region $Region --profile $Profile
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $out = & aws @AwsArgs --region $Region --profile $Profile 2>$null } finally { $ErrorActionPreference = $prev }
     if ($LASTEXITCODE -ne 0) { throw "aws $($AwsArgs[0..1] -join ' ') failed (exit $LASTEXITCODE)" }
     return $out
 }
 
 function Test-LambdaExists([string]$Name) {
-    & aws lambda get-function --function-name $Name --region $Region --profile $Profile --query "Configuration.FunctionName" --output text 2>$null | Out-Null
-    return ($LASTEXITCODE -eq 0)
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { & aws lambda get-function --function-name $Name --region $Region --profile $Profile --query "Configuration.FunctionName" --output text 2>$null | Out-Null; $ok = ($LASTEXITCODE -eq 0) } finally { $ErrorActionPreference = $prev }
+    return $ok
 }
 
 # 0. Confirm account
