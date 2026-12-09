@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Sf2DeployWebAmplifyHosting",
+      "Effect": "Allow",
+      "Action": [
+        "amplify:ListApps",
+        "amplify:GetApp",
+        "amplify:CreateApp",
+        "amplify:CreateBranch",
+        "amplify:GetBranch",
+        "amplify:CreateDeployment",
+        "amplify:StartDeployment",
+        "amplify:GetJob"
+      ],
+      "Resource": [
+        "arn:aws:amplify:us-east-1:343665659284:apps/*",
+        "arn:aws:amplify:us-east-1:343665659284:apps/*/branches/*",
+        "arn:aws:amplify:us-east-1:343665659284:apps/*/branches/*/jobs/*"
+      ]
+    }
+  ]
+}
