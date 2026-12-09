@@ -118,10 +118,37 @@ def _resolve_deployment_artifacts(stored: Dict[str, Any] | None, deployment: Dic
     )
 
 
+def _verified_user_id(event: Dict[str, Any]) -> str:
+    """Cognito ``sub`` from a valid Bearer token, or "" when absent or invalid."""
+    headers = event.get("headers") or {}
+    auth = headers.get("authorization") or headers.get("Authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return ""
+    try:
+        from api.create_order import _validate_token
+
+        claims = _validate_token(
+            auth[7:].strip(),
+            {
+                "COGNITO_REGION": os.environ.get("COGNITO_REGION", "us-east-1"),
+                "COGNITO_USER_POOL_ID": os.environ.get("COGNITO_USER_POOL_ID", ""),
+                "COGNITO_APP_CLIENT_ID": os.environ.get("COGNITO_APP_CLIENT_ID", ""),
+            },
+        )
+    except Exception:  # noqa: BLE001 - an unverifiable token means "no user"
+        return ""
+    return str(claims.get("sub") or "").strip()
+
+
 def _handle_onboarding(event: Dict[str, Any], context) -> Dict[str, Any]:
     body = parse_body(event)
     result = create_workspace(body)
-    save_onboarding(result.get("workspace", {}).get("workspaceId"), body, result)
+    save_onboarding(
+        result.get("workspace", {}).get("workspaceId"),
+        body,
+        result,
+        user_id=_verified_user_id(event),
+    )
     return response(200, result)
 
 
