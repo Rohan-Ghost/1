@@ -80,11 +80,29 @@ def run_agent(
     result: Dict[str, Any] = {"role": config.role, "source": source, "raw": raw}
     if parse_json:
         try:
-            result["data"] = extract_json(raw)
+            parsed: Any = extract_json(raw)
         except (json.JSONDecodeError, ValueError):
-            result["data"] = _fallback_json_from_text(raw)
+            parsed = _fallback_json_from_text(raw)
             result["parseWarning"] = "JSON parse degraded"
+        result["data"] = _as_dict(parsed)
+        if not isinstance(parsed, dict):
+            result["parseWarning"] = f"Agent JSON was {type(parsed).__name__}, normalized to object"
     return result
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    """Callers mutate agent data as a dict; never hand them a str/list (pay-y_UA0sD85lFJ2y0l)."""
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            decoded = json.loads(value)
+        except (json.JSONDecodeError, ValueError):
+            return {"rawText": value[:2000]}
+        return decoded if isinstance(decoded, dict) else {"items": decoded}
+    if isinstance(value, list):
+        return {"items": value}
+    return {}
 
 
 def _fallback_json_from_text(text: str) -> Dict[str, Any]:

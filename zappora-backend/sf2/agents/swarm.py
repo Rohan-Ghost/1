@@ -47,7 +47,7 @@ def _normalize_security_approval(
     """Align Bedrock security verdict with validator + score policy."""
     passed = bool(data.get("passed", True))
     score = int(data.get("score") or 0)
-    issues = data.get("issues") or []
+    issues = [i for i in (data.get("issues") or []) if isinstance(i, dict)]
     blocking = [
         issue
         for issue in issues
@@ -61,7 +61,7 @@ def _normalize_security_approval(
             for issue in mfa_blockers:
                 if isinstance(issue, dict):
                     issue["severity"] = "medium"
-            data.setdefault("warnings", []).extend(
+            data.setdefault("warnings", []).append(
                 "MFA optional on Launch/Zone A — enable for Growth/Scale tiers"
             )
     approved = data.get("approved")
