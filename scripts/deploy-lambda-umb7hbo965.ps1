@@ -60,9 +60,17 @@ foreach ($name in $OptionalLambdas + @($ConsumerLambda)) {
     if (Test-LambdaExists $name) { $Targets += $name } else { Write-Warning "Skipping $name (does not exist)" }
 }
 if (-not (Test-LambdaExists $LambdaFunctionName)) { throw "$LambdaFunctionName does not exist. Aborting." }
-Write-Host "Rollback info (previous CodeSha256):"
-foreach ($fn in $Targets) {
-    $prev = Invoke-Aws @("lambda", "get-function-configuration", "--function-name", $fn, "--query", "CodeSha256", "--output", "text")
+# SF2 stage Lambdas share this package but MUST run their own handler (never index.handler).
+$StageHandlers = @{}
+((Get-Content (Join-Path $Root "config\aws-production.json") -Raw -Encoding UTF8) | ConvertFrom-Json).sf2StageHandlers.PSObject.Properties |
+    Where-Object { -not $_.Name.StartsWith("_") } | ForEach-Object { $StageHandlers[$_.Name] = $_.Value }
+$StageTargets = @()
+foreach ($name in $StageHandlers.Keys) {
+    if (Test-LambdaExists $name) { $StageTargets += $name } else { Write-Warning "Skipping stage $name (does not exist)" }
+}
+Write-Host "Rollback info (previous CodeSha256 / Handler):"
+foreach ($fn in $Targets + $StageTargets) {
+    $prev = Invoke-Aws @("lambda", "get-function-configuration", "--function-name", $fn, "--query", "[CodeSha256,Handler]", "--output", "text")
     Write-Host "  $fn = $prev"
 }
 
@@ -70,12 +78,17 @@ foreach ($fn in $Targets) {
 $Key = "lambda/zappora-unified-$(Get-Date -Format 'yyyyMMddHHmmss').zip"
 Write-Host "Uploading to s3://$Bucket/$Key ..."
 Invoke-Aws @("s3", "cp", $Zip, "s3://$Bucket/$Key") | Out-Null
-foreach ($fn in $Targets) {
+foreach ($fn in $Targets + $StageTargets) {
     Write-Host "Updating code: $fn"
     Invoke-Aws @("lambda", "update-function-code", "--function-name", $fn, "--s3-bucket", $Bucket, "--s3-key", $Key) | Out-Null
     Invoke-Aws @("lambda", "wait", "function-updated", "--function-name", $fn) | Out-Null
     $deployed = (Invoke-Aws @("lambda", "get-function-configuration", "--function-name", $fn, "--query", "CodeSha256", "--output", "text")).Trim()
     if ($deployed -ne $LocalSha) { throw "$fn CodeSha256 $deployed != local $LocalSha" }
+}
+foreach ($fn in $StageTargets) {
+    Write-Host "Setting handler: $fn -> $($StageHandlers[$fn])"
+    Invoke-Aws @("lambda", "update-function-configuration", "--function-name", $fn, "--handler", $StageHandlers[$fn]) | Out-Null
+    Invoke-Aws @("lambda", "wait", "function-updated", "--function-name", $fn) | Out-Null
 }
 if ($Targets -contains $ConsumerLambda) {
     Invoke-Aws @("lambda", "update-function-configuration", "--function-name", $ConsumerLambda, "--handler", "sf2_queue_consumer.handler") | Out-Null
@@ -117,6 +130,8 @@ foreach ($fn in $Targets) {
 # 5. Smoke tests (fail loudly)
 Write-Host "Smoke tests ..."
 $failed = $false
+& $python (Join-Path $PSScriptRoot "check_sf2_stage_handlers.py") --profile $Profile
+if ($LASTEXITCODE -ne 0) { Write-Error "SF2 stage handler check failed."; $failed = $true }
 foreach ($path in @("/payments/create-order", "/api/v1/onboarding")) {
     try {
         $r = Invoke-WebRequest -Uri "$ApiBase$path" -Method Options -UseBasicParsing -Headers @{

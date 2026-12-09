@@ -1,15 +1,13 @@
-﻿{
+{
   "account": "343665659284",
   "region": "us-east-1",
   "productionUrl": "https://zappora.co",
-
   "iam": {
     "lambdaExecutionRole": "zappora-lambda-execution-role",
     "lambdaExecutionRoleArn": "arn:aws:iam::343665659284:role/zappora-lambda-execution-role",
     "stepFunctionsExecutionRole": "zappora-stepfunctions-execution-role",
     "stepFunctionsExecutionRoleArn": "arn:aws:iam::343665659284:role/zappora-stepfunctions-execution-role"
   },
-
   "cognito": {
     "region": "us-east-1",
     "platform": {
@@ -29,7 +27,6 @@
       "domain": "https://us-east-1ggmlq5bpf.auth.us-east-1.amazoncognito.com"
     }
   },
-
   "dynamodb": {
     "billingMode": "PAY_PER_REQUEST",
     "projectsTable": "zappora-projects",
@@ -49,17 +46,35 @@
     "earlyAccessTable": "zappora-early-access",
     "earlyAccessTableArn": "arn:aws:dynamodb:us-east-1:343665659284:table/zappora-early-access",
     "keySchemas": {
-      "zappora-projects": ["user_id", "project_id"],
-      "zappora-payments": ["pk", "sk"],
-      "zappora-tenants": ["tenant_id"],
-      "zappora-tenant-data": ["tenant_id", "entity_id"],
-      "zappora-deployments": ["deployment_id"],
-      "zappora-onboarding": ["user_id"],
-      "zappora-plans": ["plan_id"],
-      "zappora-early-access": ["email"]
+      "zappora-projects": [
+        "user_id",
+        "project_id"
+      ],
+      "zappora-payments": [
+        "pk",
+        "sk"
+      ],
+      "zappora-tenants": [
+        "tenant_id"
+      ],
+      "zappora-tenant-data": [
+        "tenant_id",
+        "entity_id"
+      ],
+      "zappora-deployments": [
+        "deployment_id"
+      ],
+      "zappora-onboarding": [
+        "user_id"
+      ],
+      "zappora-plans": [
+        "plan_id"
+      ],
+      "zappora-early-access": [
+        "email"
+      ]
     }
   },
-
   "s3": {
     "previewsBucket": "zappora-previews-343665659284",
     "previewsBucketArn": "arn:aws:s3:::zappora-previews-343665659284",
@@ -68,7 +83,6 @@
     "assetsBucket": "zappora-assets-343665659284",
     "assetsBucketArn": "arn:aws:s3:::zappora-assets-343665659284"
   },
-
   "apiGateway": {
     "platform": {
       "name": "zappora-platform-api-gw",
@@ -78,7 +92,6 @@
       "arn": "arn:aws:apigateway:us-east-1::/apis/6oz1e82lv9"
     }
   },
-
   "tenantApiGateways": {
     "launch": {
       "name": "zappora-launch-tenant-api",
@@ -108,7 +121,6 @@
       "apiIdEnvVar": "SCALE_TENANT_API_ID"
     }
   },
-
   "lambda": {
     "platformApi": {
       "name": "zappora-platform-api",
@@ -137,7 +149,6 @@
       "previewDeployer": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf1-preview-deployer"
     }
   },
-
   "stepFunctions": {
     "sf2ProductionV2": {
       "name": "zappora-sf2-production-v2",
@@ -152,7 +163,6 @@
       "logGroup": "/aws/states/zappora-sf1-preview-pipeline"
     }
   },
-
   "sqs": {
     "sf2DeployQueue": {
       "name": "zappora-sf2-deploy-queue",
@@ -165,20 +175,17 @@
       "arn": "arn:aws:sqs:us-east-1:343665659284:zappora-sf2-deploy-dlq"
     }
   },
-
   "eventBridge": {
     "sf2TriggerBus": {
       "name": "zappora-sf2-trigger",
       "arn": "arn:aws:events:us-east-1:343665659284:event-bus/zappora-sf2-trigger"
     }
   },
-
   "ses": {
     "fromEmail": "noreply@zappora.co",
     "region": "us-east-1",
     "status": "verification_pending"
   },
-
   "amplify": {
     "platformAppId": "d20ks08p3jxezc",
     "platformAppName": "zappora-saas",
@@ -187,8 +194,23 @@
     "cloudFrontDomain": "d3p5vf6z12dbka.cloudfront.net",
     "tenantHostingAppId": "PENDING_CREATE"
   },
-
   "cors": {
-    "allowedOrigins": ["https://zappora.co", "https://www.zappora.co"]
+    "allowedOrigins": [
+      "https://zappora.co",
+      "https://www.zappora.co"
+    ]
+  },
+  "sf2StageHandlers": {
+    "_comment": "Lambda -> handler for zappora-sf2-production-v2. Deploy sets these; tests assert each module exists. Never index.handler (HTTP router).",
+    "zappora-sf2-stage-planning": "sf2.handlers.planning.handler",
+    "zappora-sf2-qa-spec": "sf2.handlers.qa_spec.handler",
+    "zappora-sf2-stage-ir": "sf2.handlers.ir.handler",
+    "zappora-sf2-stage-backend": "sf2.handlers.backend.handler",
+    "zappora-sf2-qa-backend": "sf2.handlers.qa_backend.handler",
+    "zappora-sf2-stage-frontend": "sf2.handlers.frontend.handler",
+    "zappora-sf2-qa-frontend": "sf2.handlers.qa_frontend.handler",
+    "zappora-sf2-stage-deploy-web": "sf2.handlers.deploy_web.handler",
+    "zappora-sf2-stage-build-mobile": "sf2.handlers.deploy_mobile.handler",
+    "zappora-sf2-production-qa": "sf2.handlers.qa_production.handler"
   }
 }
