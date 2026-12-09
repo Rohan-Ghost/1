@@ -23,6 +23,10 @@
 - `AmazonSESFullAccess` — email sending
 - `AmazonBedrockFullAccess` — AI agent invocation
 
+**Lambda role inline policy** `zappora-sf2-amplify-hosting` (source: `infra/iam/zappora-sf2-amplify-hosting.json`, added 2026-12-09):
+- Amplify `ListApps, GetApp, CreateApp, CreateBranch, GetBranch, CreateDeployment, StartDeployment, GetJob` on `apps/*` (SF2 DeployWeb; one Amplify app per tenant)
+- `geo:SearchPlaceIndexForText` on `place-index/zappora-tenant-places` (tenant maps feature)
+
 ---
 
 ## Cognito User Pools
@@ -62,7 +66,7 @@ All tables use `PAY_PER_REQUEST` billing. All in `us-east-1`.
 | `zappora-projects` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-projects` | PK: `user_id`, SK: `project_id` | Platform project records |
 | `zappora-payments` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-payments` | PK: `pk`, SK: `sk` | Payment records + webhook events |
 | `zappora-tenants` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenants` | PK: `tenant_id` | Tenant configurations |
-| `zappora-tenant-data` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenant-data` | PK: `tenant_id`, SK: `entity_id` | Tenant business data (bookings, users, services) |
+| `zappora-tenant-data` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-tenant-data` | PK: `tenant_id`, SK: `entity_sk` (`TYPE#id`) | Tenant business data (bookings, users, services) |
 | `zappora-deployments` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-deployments` | PK: `deployment_id` | Deployment status records |
 | `zappora-onboarding` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-onboarding` | PK: `user_id` | Onboarding state |
 | `zappora-plans` | `arn:aws:dynamodb:us-east-1:343665659284:table/zappora-plans` | PK: `plan_id` | Plan catalog |
@@ -71,6 +75,11 @@ All tables use `PAY_PER_REQUEST` billing. All in `us-east-1`.
 **GSIs on `zappora-payments`:**
 - `order-id-index` — hash key: `razorpay_order_id`
 - `payment-id-index` — hash key: `razorpay_payment_id`
+
+**GSI on `zappora-tenant-data`:**
+- `by-type` — hash `tenant_id`, range `entity_type` (used by `tenant_runtime/repository.py::list_entities`)
+
+`zappora-tenant-data` was recreated on 2026-12-09 with the schema from `infra/cdk/tenant-runtime.yaml`; the hand-made table (SK `entity_id`, no GSI) broke every tenant read (SF2 `pay-y_UA0sD85lFJ2y0l-r3`). Deletion protection is on. Rollback copies: on-demand backup `zappora-tenant-data-pre-schema-fix-20261209` and `s3://zappora-artifacts-343665659284/backups/dynamodb/zappora-tenant-data-20261209-pre-schema-fix.json` (77 items). Key schemas and GSIs are checked against `config/aws-production.json` by `scripts/check_dynamodb_key_schema.py` before every deploy.
 
 ---
 
@@ -186,7 +195,10 @@ Required env on both Lambdas: `SF2_TRIGGER_BUS_NAME=zappora-sf2-trigger` and `SF
 
 | Identity | Region | Status |
 |----------|--------|--------|
-| `noreply@zappora.co` | `us-east-1` | Verification email sent — confirm in inbox |
+| `zappora.co` (domain, Easy DKIM) | `us-east-1` | Created 2026-12-09 — PENDING until the 3 DKIM CNAMEs are in DNS |
+| `noreply@zappora.co` | `us-east-1` | FAILED (link never confirmed) — superseded by the domain identity |
+
+Account is in the SES **sandbox**. The SF2 email QA gate sends to `success@simulator.amazonses.com` (override `SF2_QA_EMAIL_TO`). Request production access before real tenants send email.
 
 ---
 
@@ -215,12 +227,11 @@ Required env on both Lambdas: `SF2_TRIGGER_BUS_NAME=zappora-sf2-trigger` and `SF
 | Amplify | Tenant hosting app | Create a second Amplify app for tenant-deployed apps |
 | CloudFront | Preview CDN distribution | Create distribution in front of `zappora-previews-343665659284` |
 | CloudFront | Assets CDN distribution | Create distribution in front of `zappora-assets-343665659284` |
-| SES | Domain verification | Add DNS TXT record for `zappora.co` to complete SES verification |
+| SES | Domain verification | Add the 3 DKIM CNAMEs for `zappora.co` (see SES identity in console); then request production access |
 | Cognito | Google OAuth provider | Configure Google OAuth in both user pools |
 | Route53 | Hosted zone | Create if DNS managed in AWS; set `A` records for `zappora.co` |
 | CodeBuild | Mobile APK build | Create `zappora-mobile-apk-build` CodeBuild project |
 | Bedrock | Supervisor agent | Create Bedrock Agent with ID; set `BEDROCK_AGENT_ID` env var on Lambdas |
-| Amazon Location | Place index | Create `zappora-tenant-places` place index |
 | EventBridge + SQS | SF2 payment trigger | Deploy `infra/cdk/sf2-payment-trigger.yaml`, then set `zappora-sf2-trigger` handler to `sf2_queue_consumer.handler` (replaces the earlier EventBridge Pipe plan) |
 
 ---
