@@ -19,6 +19,14 @@
         "arn:aws:amplify:us-east-1:343665659284:apps/*/branches/*",
         "arn:aws:amplify:us-east-1:343665659284:apps/*/branches/*/jobs/*"
       ]
+    },
+    {
+      "Sid": "TenantMapsGeocode",
+      "Effect": "Allow",
+      "Action": [
+        "geo:SearchPlaceIndexForText"
+      ],
+      "Resource": "arn:aws:geo:us-east-1:343665659284:place-index/zappora-tenant-places"
     }
   ]
 }

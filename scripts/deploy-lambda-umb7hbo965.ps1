@@ -112,7 +112,8 @@ $IntegrationKeys = @(
 )
 $sourceVars = @{}
 (Invoke-Aws @("lambda", "get-function-configuration", "--function-name", $LambdaFunctionName, "--query", "Environment.Variables", "--output", "json") | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $sourceVars[$_.Name] = $_.Value }
-foreach ($fn in $Targets) {
+# Stage Lambdas run the feature quality gate (SES/WhatsApp/Location) and need the same flags + integration keys.
+foreach ($fn in $Targets + $StageTargets) {
     $vars = @{}
     (Invoke-Aws @("lambda", "get-function-configuration", "--function-name", $fn, "--query", "Environment.Variables", "--output", "json") | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $vars[$_.Name] = $_.Value }
     foreach ($k in $ProdEnvKeys.Keys) { $vars[$k] = $ProdEnvKeys[$k] }

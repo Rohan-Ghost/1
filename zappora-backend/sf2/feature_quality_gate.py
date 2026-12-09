@@ -173,9 +173,11 @@ def validate_email_feature(api_url: str, api_key: str, *, tenant: Dict[str, Any]
         (issues if _strict_mode() else warnings).append("Email feature enabled but SES_FROM_EMAIL is not configured")
         return issues, warnings
 
+    # SES mailbox simulator: accepted in sandbox, no real inbox, no reputation impact.
+    qa_recipient = os.environ.get("SF2_QA_EMAIL_TO", "success@simulator.amazonses.com")
     status, body = _post_json(
         f"{api_url.rstrip('/')}/email",
-        {"to": "quality-gate@zappora.co", "subject": "SF2 quality gate", "body": "Provider smoke test"},
+        {"to": qa_recipient, "subject": "SF2 quality gate", "body": "Provider smoke test"},
         headers={"X-Tenant-Api-Key": api_key} if api_key else {},
     )
     if status not in (200, 202):
