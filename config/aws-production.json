@@ -59,7 +59,7 @@
       ],
       "zappora-tenant-data": [
         "tenant_id",
-        "entity_id"
+        "entity_sk"
       ],
       "zappora-deployments": [
         "deployment_id"
@@ -73,6 +73,15 @@
       "zappora-early-access": [
         "email"
       ]
+    },
+    "globalSecondaryIndexes": {
+      "_comment": "table -> index -> [hash, range]. Checked against live by scripts/check_dynamodb_key_schema.py; code IndexName values are tested against this.",
+      "zappora-tenant-data": {
+        "by-type": [
+          "tenant_id",
+          "entity_type"
+        ]
+      }
     }
   },
   "s3": {

@@ -78,9 +78,47 @@ class TestWritersIncludeKeySchema(unittest.TestCase):
         item = _captured_item(repository, "_data_table", lambda: repository.put_entity("t1", "USER", {"email": "a@b.c"}))
         self.assert_keys("zappora-tenant-data", item)
 
+    def test_tenant_data_types_do_not_collide(self):
+        """USER#owner and STAFF#owner must be distinct items (sort key carries the type)."""
+        table = MagicMock()
+        with patch.object(repository, "_data_table", return_value=table):
+            repository.put_entity("t1", "USER", {}, entity_id="owner")
+            repository.put_entity("t1", "STAFF", {}, entity_id="owner")
+        keys = {tuple(c.kwargs["Item"][k] for k in KEY_SCHEMAS["zappora-tenant-data"]) for c in table.put_item.call_args_list}
+        self.assertEqual(len(keys), 2)
+
     def test_every_documented_table_has_keys(self):
         for table, keys in KEY_SCHEMAS.items():
             self.assertTrue(keys and all(isinstance(k, str) and k for k in keys), table)
+
+
+GSIS: Dict[str, Dict[str, list]] = {
+    k: v
+    for k, v in json.loads((ROOT / "config" / "aws-production.json").read_text(encoding="utf-8-sig"))["dynamodb"]
+    .get("globalSecondaryIndexes", {})
+    .items()
+    if not k.startswith("_")
+}
+
+
+class TestReadersMatchKeySchema(unittest.TestCase):
+    """r3 failed: list_entities queried GSI by-type and get_entity keyed entity_sk on a table that had neither."""
+
+    def test_get_entity_uses_table_key(self):
+        table = MagicMock()
+        table.get_item.return_value = {}
+        with patch.object(repository, "_data_table", return_value=table):
+            repository.get_entity("t1", "USER#owner")
+        self.assertEqual(sorted(table.get_item.call_args.kwargs["Key"]), sorted(KEY_SCHEMAS["zappora-tenant-data"]))
+
+    def test_list_entities_uses_documented_gsi(self):
+        table = MagicMock()
+        table.query.return_value = {"Items": []}
+        with patch.object(repository, "_data_table", return_value=table):
+            repository.list_entities("t1", "SERVICE")
+        index = table.query.call_args.kwargs["IndexName"]
+        self.assertIn(index, GSIS.get("zappora-tenant-data", {}), "IndexName not in config globalSecondaryIndexes")
+        self.assertEqual(GSIS["zappora-tenant-data"][index], ["tenant_id", "entity_type"])
 
 
 if __name__ == "__main__":

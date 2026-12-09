@@ -26,10 +26,35 @@ def expected_schemas() -> Dict[str, List[str]]:
     return json.loads(CONFIG.read_text(encoding="utf-8-sig"))["dynamodb"]["keySchemas"]
 
 
+def expected_indexes() -> Dict[str, Dict[str, List[str]]]:
+    """GSIs the code queries (table -> index -> [hash, range])."""
+    raw = json.loads(CONFIG.read_text(encoding="utf-8-sig"))["dynamodb"].get("globalSecondaryIndexes", {})
+    return {k: v for k, v in raw.items() if not k.startswith("_")}
+
+
+def _ordered(schema: List[Dict[str, str]]) -> List[str]:
+    return [k["AttributeName"] for k in sorted(schema, key=lambda k: 0 if k["KeyType"] == "HASH" else 1)]
+
+
 def live_key_names(client, table: str) -> List[str]:
-    schema = client.describe_table(TableName=table)["Table"]["KeySchema"]
-    ordered = sorted(schema, key=lambda k: 0 if k["KeyType"] == "HASH" else 1)
-    return [k["AttributeName"] for k in ordered]
+    return _ordered(client.describe_table(TableName=table)["Table"]["KeySchema"])
+
+
+def live_index_keys(client, table: str) -> Dict[str, List[str]]:
+    gsis = client.describe_table(TableName=table)["Table"].get("GlobalSecondaryIndexes", [])
+    return {g["IndexName"]: _ordered(g["KeySchema"]) for g in gsis}
+
+
+def index_drift(client, expected: Dict[str, Dict[str, List[str]]]) -> int:
+    """Print and count GSIs that are missing or keyed differently on the live table."""
+    drift = 0
+    for table, indexes in expected.items():
+        live = live_index_keys(client, table)
+        for name, keys in indexes.items():
+            ok = live.get(name) == keys
+            drift += 0 if ok else 1
+            print(f"{'OK      ' if ok else 'DRIFT   '}{table} GSI {name}: live={live.get(name)} config={keys}")
+    return drift
 
 
 def main() -> int:
@@ -51,6 +76,7 @@ def main() -> int:
         if live != expected:
             drift += 1
         print(f"{status}{table}: live={live} config={expected}")
+    drift += index_drift(client, expected_indexes())
     return 1 if drift else 0
 
 
