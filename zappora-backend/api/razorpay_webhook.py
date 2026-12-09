@@ -47,6 +47,7 @@ def _build_deployment_payload(event_payload: Dict[str, Any], payment_entity: Dic
         },
         "planId": notes.get("plan_id") or notes.get("planId"),
         "workspace": notes.get("workspace"),
+        "user_id": notes.get("user_id") or notes.get("userId"),
         "metadata": notes,
         "region": os.environ.get("AWS_REGION", "us-east-1"),
         "amplifyAppId": os.environ.get("AMPLIFY_APP_ID", "d20kfrefzf4l9a"),

@@ -1,0 +1,52 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Update `_build_deployment_payload` in `zappora-backend/api/razorpay_webhook.py`": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820095196
+      },
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820261572
+      }
+    ],
+    "2. Update `_tenant_id_from_project` in `zappora-backend/tenant_runtime/provisioner.py`": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820267928
+      }
+    ],
+    "3. Write `tests/test_razorpay_webhook.py::test_build_deployment_payload_includes_user_id`": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820297078
+      }
+    ],
+    "4. Update `tests/test_provisioner.py::test_tenant_id_from_project_prefers_user_id`": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820307678
+      }
+    ],
+    "5. Run existing tests to verify no regressions": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820318619
+      }
+    ],
+    "6. Deploy to staging and verify payment flow": [
+      {
+        "executionId": "5c1a8afa-db9c-42f4-89fe-e0713a4aabe3",
+        "chatSessionId": "sess_697922e6-fead-4223-99f4-155145d9f3de",
+        "timestamp": 1796820332791
+      }
+    ]
+  }
+}
