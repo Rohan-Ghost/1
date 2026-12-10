@@ -26,6 +26,27 @@ from sf2.web_deploy_state import normalize_web_deploy_artifact
 logger = logging.getLogger(__name__)
 
 
+def _safe_deployment_id(event: Dict[str, Any]) -> str:
+    """
+    Safely extract deployment ID from event, returning 'unknown' on any error.
+    
+    This function wraps parse_event and resolve_deployment_id to handle
+    any exceptions (invalid JSON, missing keys, etc.) gracefully.
+    
+    Args:
+        event: Lambda event dict
+        
+    Returns:
+        deployment_id string or 'unknown'
+    """
+    try:
+        payload = parse_event(event)
+        return resolve_deployment_id(payload)
+    except Exception:
+        logger.warning("Failed to resolve deployment ID from event")
+        return "unknown"
+
+
 def parse_event(event: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(event.get("body"), str):
         return json.loads(event["body"])
@@ -106,12 +127,12 @@ def run_stage_handler(
             )
         return stage_response(deployment_id, success=True, summary=result.get("summary"), artifact_keys=artifact_keys)
     except PermissionError as exc:
-        deployment_id = resolve_deployment_id(parse_event(event))
+        deployment_id = _safe_deployment_id(event)
         checkpoint(deployment_id, stage_name, {}, status="failed", error=str(exc), failed_stage=stage_name)
         return stage_response(deployment_id, success=False, error=str(exc))
     except Exception as exc:
         logger.exception("SF2_STAGE_FAILED %s", stage_name)
-        deployment_id = resolve_deployment_id(parse_event(event))
+        deployment_id = _safe_deployment_id(event)
         checkpoint(deployment_id, stage_name, {}, status="failed", error=str(exc), failed_stage=stage_name)
         return stage_response(deployment_id, success=False, error=str(exc))
     finally:
@@ -131,6 +152,11 @@ def run_qa_handler(
         deployment_id = resolve_deployment_id(payload)
         state = load_state(deployment_id)
         report = gate_fn(state)
+        
+        # Ensure gate_fn returns a dict
+        if not isinstance(report, dict):
+            raise TypeError(f"QA gate {gate_name} must return a dict, got {type(report).__name__}")
+        
         report_key = save_qa_report(deployment_id, gate_name, report)
         report["reportS3Key"] = report_key
 
@@ -149,7 +175,7 @@ def run_qa_handler(
         return stage_response(deployment_id, success=True, summary=report, artifact_keys=[f"qa-reports/{gate_name}.json"])
     except Exception as exc:
         logger.exception("SF2_QA_FAILED %s", gate_name)
-        deployment_id = resolve_deployment_id(parse_event(event))
+        deployment_id = _safe_deployment_id(event)
         return stage_response(deployment_id, success=False, error=str(exc))
     finally:
         clear_budget()

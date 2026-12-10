@@ -150,7 +150,19 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 | ARN | `arn:aws:states:us-east-1:343665659284:stateMachine:zappora-sf2-production-v2` |
 | Type | `STANDARD` |
 | Log group | `/aws/states/zappora-sf2-production-v2` |
+| Source ASL | `infra/step-functions/zappora-sf2-production-v2.asl.json` |
 | Stages | ValidatePaymentGate → Planning → IRCompile → BackendBuild → FrontendBuild → DeployWeb → ProductionQA → MarkSucceeded |
+| Error States | `PaymentGateFailed`, `MarkFailed`, `MarkMalformedStageResult` |
+
+**Error States:**
+- `PaymentGateFailed` (`Error: PaymentGateError`): Payment verification failed
+- `MarkFailed` (`Error: PipelineFailed`): Stage Lambda failed or returned `success: false`
+- `MarkMalformedStageResult` (`Error: StageResultMalformed`): Stage result missing or non-boolean `success` field
+
+**Deployment & Rollback:**
+- Deploy: `scripts/deploy-sf2-state-machine.ps1 -Approve` (requires explicit approval)
+- Rollback: Use `build/zappora-sf2-production-v2.rollback.json` saved before deployment
+- Drift check: `scripts/check_sf2_stage_handlers.py --check-definition`
 
 ### SF1 — Preview Pipeline
 | Property | Value |

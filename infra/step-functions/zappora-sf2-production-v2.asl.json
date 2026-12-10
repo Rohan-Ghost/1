@@ -1,0 +1,403 @@
+{
+  "Comment": "SF2 Production Pipeline v2 - Zappora account 343665659284",
+  "StartAt": "ValidatePaymentGate",
+  "States": {
+    "ValidatePaymentGate": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.source",
+          "StringEquals": "razorpay_webhook",
+          "Next": "AnnotateDeployment"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "api_deploy",
+          "Next": "AnnotateDeployment"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "billing_webhook",
+          "Next": "AnnotateDeployment"
+        },
+        {
+          "Variable": "$.source",
+          "StringEquals": "project_record",
+          "Next": "AnnotateDeployment"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.paymentVerified",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.paymentVerified",
+              "BooleanEquals": true
+            }
+          ],
+          "Next": "AnnotateDeployment"
+        }
+      ],
+      "Default": "PaymentGateFailed"
+    },
+    "PaymentGateFailed": {
+      "Type": "Fail",
+      "Error": "PaymentGateError",
+      "Cause": "SF2 requires verified payment"
+    },
+    "AnnotateDeployment": {
+      "Type": "Pass",
+      "Parameters": {
+        "deploymentId.$": "$$.Execution.Name",
+        "pipelineVersion": "v2",
+        "source.$": "$.source",
+        "project.$": "$"
+      },
+      "Next": "Planning"
+    },
+    "Planning": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-planning",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.stage",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckPlanning"
+    },
+    "CheckPlanning": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.stage.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "BooleanEquals": true,
+          "Next": "IRCompile"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "IRCompile": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 120,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-ir",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.stage",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckIR"
+    },
+    "CheckIR": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.stage.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "BooleanEquals": true,
+          "Next": "BackendBuild"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "BackendBuild": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 180,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-backend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.stage",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckBackend"
+    },
+    "CheckBackend": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.stage.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "BooleanEquals": true,
+          "Next": "FrontendBuild"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "FrontendBuild": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-frontend",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.stage",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckFrontend"
+    },
+    "CheckFrontend": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.stage.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "BooleanEquals": true,
+          "Next": "DeployWeb"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "DeployWeb": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-stage-deploy-web",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.stage",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckDeployWeb"
+    },
+    "CheckDeployWeb": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.stage.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.stage.result.success",
+          "BooleanEquals": true,
+          "Next": "ProductionQA"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "ProductionQA": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 300,
+      "Parameters": {
+        "FunctionName": "arn:aws:lambda:us-east-1:343665659284:function:zappora-sf2-production-qa",
+        "Payload.$": "$"
+      },
+      "ResultSelector": {
+        "result.$": "$.Payload"
+      },
+      "ResultPath": "$.qa",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "CheckProductionQA"
+    },
+    "CheckProductionQA": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.qa.result.success",
+          "IsPresent": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.qa.result.success",
+          "IsBoolean": false,
+          "Next": "MarkMalformedStageResult"
+        },
+        {
+          "Variable": "$.qa.result.success",
+          "BooleanEquals": true,
+          "Next": "MarkSucceeded"
+        }
+      ],
+      "Default": "MarkFailed"
+    },
+    "MarkMalformedStageResult": {
+      "Type": "Fail",
+      "Error": "StageResultMalformed",
+      "Cause": "A stage Lambda returned a payload without a boolean 'success'. Check the preceding Check* state in execution history and the stage Lambda handler (config/aws-production.json sf2StageHandlers)."
+    },
+    "MarkSucceeded": {
+      "Type": "Succeed"
+    },
+    "MarkFailed": {
+      "Type": "Fail",
+      "Error": "PipelineFailed",
+      "Cause": "One or more SF2 pipeline stages failed"
+    }
+  }
+}

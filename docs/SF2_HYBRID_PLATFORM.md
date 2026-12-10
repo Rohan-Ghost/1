@@ -4,7 +4,10 @@ Post-payment production pipeline for Zappora app-generation SaaS.
 
 ## Production default: SF2 v2 Distributed Pipeline
 
-**State machine:** `sf2-production-deployment-v2` (account `343665659284`, `us-east-1`)
+**Live state machine:** `zappora-sf2-production-v2` (account `343665659284`, `us-east-1`)
+**Source file:** `infra/step-functions/zappora-sf2-production-v2.asl.json`
+
+**Note:** `sf2-production-deployment-v2` (ASL file `infra/step-functions/sf2-production-deployment-v2.asl.json`) is a different definition used by test suites and local development — it is not the live machine.
 
 | | v2 (production) | v1 (fallback) |
 |--|-----------------|---------------|
@@ -16,7 +19,7 @@ Post-payment production pipeline for Zappora app-generation SaaS.
 
 Env: `SF2_PIPELINE_VERSION=v2` (default). Rollback: `SF2_PIPELINE_VERSION=v1`.
 
-Deploy: `scripts/deploy-sf2-distributed.ps1` · ASL: `infra/step-functions/sf2-production-deployment-v2.asl.json`
+Deploy: `scripts/deploy-sf2-distributed.ps1` · ASL: `infra/step-functions/sf2-production-deployment-v2.asl.json` (not the live machine — see `infra/step-functions/zappora-sf2-production-v2.asl.json`)
 
 ### v2 stage flow
 
