@@ -138,6 +138,95 @@ Add `--check-definition`. It loads the repo ASL file, fetches the live definitio
 - `docs/AWS_INFRASTRUCTURE.md`: point the `zappora-sf2-production-v2` entry at the new ASL file, document `StageResultMalformed`, and add a deploy/rollback SOP.
 - `docs/SF2_HYBRID_PLATFORM.md`: note that `sf2-production-deployment-v2.asl.json` is not the live machine.
 
+## Addendum: Deployment Artifact Defect (execution `10582f5b-…`)
+
+### Root cause (confirmed)
+
+Execution `10582f5b-16cb-4f56-aeae-bc69401243e6` reached `Planning`, which returned `success:false` with "plan-architecture.json not found". The ASL guards and the handler contract behaved correctly. The deployed zip was wrong:
+
+| Finding | Evidence | Effect on Lambda |
+|---------|----------|------------------|
+| No `config/plan-architecture.json` | zip has no such entry. `package\config` held only `zappora-platform-admin.json` | `FileNotFoundError` in `sf2/plan_architecture._resolve_config_path`, first reached by Planning |
+| Windows binaries only | 8 `.pyd`, 0 `.so`, including `cryptography/hazmat/bindings/_rust.pyd` (pip ran on the Windows host, Python 3.14) | `Runtime.ImportModuleError` in any stage that imports `cryptography`, `jose`, `_cffi_backend` (not yet reached) |
+| Nested `package\` prefix and backslash names | 3,021 entries under `package\` (old code); entry names use `\` | Dead weight, 138 MB against about 20 MB, and stale copies that can mask the live handler |
+| No post-deploy check | verification used mapping tests and code size only | Defect found by a real execution |
+| Static `MarkFailed` cause | console shows the generic text | Slow diagnosis |
+
+`scripts/build_lambda_package.py` already avoids the first three: it targets `manylinux2014_x86_64` / CPython 3.12 wheels, copies the repo-root `config/plan-architecture.json`, ignores `package` and `package-distributed`, and writes POSIX entry names. It was not used, and its `validate_package` does not assert any of those properties.
+
+### Key decisions
+
+| Decision | Chosen | Alternative | Reason |
+|----------|--------|-------------|--------|
+| Artifact source | One package from `build_lambda_package.py`, shared by the six stage Lambdas (they differ only in the `Handler` setting) | New SF2-specific builder | Rule 7 and 8: do not duplicate or fork existing functionality. The builder already includes `sf2/` and its handlers |
+| Prevention point | Extend `validate_package` so a bad tree never becomes a zip, plus a post-deploy verify script | Documentation only | A written rule was already in `deploy-sf2-distributed.ps1` and was bypassed. A failing check is not bypassed by accident |
+| Required handler list | Read `sf2StageHandlers` from `config/aws-production.json` | Hard-coded list in the validator | Single source of truth (engineering standard) |
+| Post-deploy invoke | `Invoke` each function with `{}` | Start a real execution | Costs nothing meaningful (no Bedrock, no Amplify) and proves import plus structured failure. A real execution stays optional (task 12.5) |
+| Failure cause | Route `success:false` with a string `error` to a Fail state using `CausePath` | Put the error into a CloudWatch alarm | Shows the reason in the console message the user already reads |
+
+### 1. `scripts/build_lambda_package.py` (extend `validate_package`)
+
+`validate_package(build_dir)` additionally raises `RuntimeError` when:
+
+- `config/plan-architecture.json` is missing.
+- Any module file for a handler in `sf2StageHandlers` is missing (for `sf2.handlers.planning.handler`, `sf2/handlers/planning.py`).
+- A top-level `package` or `package-distributed` directory exists.
+- No Linux native module exists for `cryptography` (`cryptography/hazmat/bindings/_rust*.so`).
+
+The existing checks (required files, `pkg_resources`, Windows binaries) are unchanged. `_write_zip` raises if any entry name contains `\`, using `Path.relative_to(...).as_posix()` as today, so the check guards future edits.
+
+### 2. `scripts/verify_sf2_stage_lambdas.py` (new, boto3, read plus Invoke only)
+
+```
+python scripts/verify_sf2_stage_lambdas.py --expected-sha <base64 sha256> [--region us-east-1]
+```
+
+For each of the six function names (read from `sf2StageHandlers` for the functions that the live machine invokes):
+
+1. `GetFunctionConfiguration`: assert `CodeSha256 == --expected-sha`, `LastUpdateStatus == "Successful"`, and `Handler == sf2StageHandlers[name]`.
+2. `Invoke` with `{}` (RequestResponse): fail on `FunctionError`; parse the payload, require a dict whose `success` is a `bool`.
+3. Print one line per function (`OK` or `FAIL <reason>`) and exit 1 if any fails.
+
+It asserts the account is `343665659284` before any call (`sts:GetCallerIdentity`). It never prints environment variables or payload bodies beyond `success` and a truncated `error`.
+
+### 3. ASL: show the stage error in the failure cause
+
+Each `Check*` state's `Default` changes from `MarkFailed` to a small router that exists only to protect `CausePath`:
+
+```json
+"StageFailureDetail": {
+  "Type": "Choice",
+  "Choices": [
+    { "Variable": "$.stage.result.error", "IsPresent": false, "Next": "MarkFailed" },
+    { "Variable": "$.stage.result.error", "IsString": false, "Next": "MarkFailed" },
+    { "Variable": "$.stage.result.error", "IsString": true, "Next": "MarkStageFailedWithCause" }
+  ],
+  "Default": "MarkFailed"
+},
+"MarkStageFailedWithCause": {
+  "Type": "Fail",
+  "Error": "PipelineFailed",
+  "CausePath": "$.stage.result.error"
+}
+```
+
+`QAFailureDetail` and `MarkQAFailedWithCause` are identical but read `$.qa.result.error`; `CheckProductionQA.Default` points to `QAFailureDetail`. `MarkFailed` keeps its static cause and remains the target for the Catch path, the missing-error path, and non-string errors, so `Error` stays `PipelineFailed` in every `success:false` case (bugfix 3.9). The ordered guard pattern matches the one already used for `success`. This change, like the earlier one, is approval-gated.
+
+### 4. `zappora-backend/sf2/handlers/base.py` (modify)
+
+Add `_bounded_error(exc: BaseException) -> str` returning `str(exc)` truncated to 1000 characters, and use it for every `error` value in `run_stage_handler` and `run_qa_handler`. `CausePath` accepts at most 32,768 characters, so the bound keeps the Fail state valid. Existing success paths and the `success` contract are unchanged. Error text stays internal (Step Functions history); it is never returned to external HTTP callers.
+
+### 5. Docs
+
+`docs/AWS_INFRASTRUCTURE.md`: SOP "Deploying SF2 stage Lambdas": build only with `build_lambda_package.py`, record the SHA256, update only the six functions, run `verify_sf2_stage_lambdas.py`, and the rollback (keep the previous S3 object and re-run `UpdateFunctionCode`). `docs/DEPLOYMENT.md`: reference the same SOP.
+
+### Cost and risk notes
+
+- Package shrinks from 138 MB to about 20 MB, which reduces cold-start download time and S3 storage. No new AWS resources.
+- The post-deploy `Invoke` is six short executions; the ASL change adds transitions only on failure paths.
+- Risk: the `Handler` setting for each function must stay the `sf2.handlers.*` value. The verify script checks it.
+- Out of scope, flagged: `scripts/deploy-sf2-distributed.ps1` still targets `sf2-stage-*` Lambda names and the bucket `zappora-tenant-artifacts-prod` (not in `config/aws-production.json`; the current identity gets 403 on it). This spec does not change that script.
+
 ## Data Models
 
 Stage result contract (unchanged; now enforced at both layers):
@@ -173,6 +262,12 @@ No DynamoDB or S3 schema changes.
 
 **Validates: Requirements 2.4, 1.4**
 
+### Property 2: Bounded stage error
+
+*For any* exception message string (including the empty string, non-ASCII text, and strings longer than 1000 characters) raised by `work`, `persist`, or `gate_fn`, `run_stage_handler` and `run_qa_handler` return a dict whose `success` is `False` and whose `error` is a `str` of at most 1000 characters. When the message is at most 1000 characters, `error` contains the full message.
+
+**Validates: Requirements 2.13, 3.10**
+
 ## Testing Strategy
 
 ### Exploratory (fails on unfixed code)
@@ -203,6 +298,33 @@ No DynamoDB or S3 schema changes.
 - Step Functions `TestState` (no execution, no cost) on each guarded Choice state with inputs `{stage:{result:{success:true}}}`, `{…false}`, the observed 404 body, `{stage:{result:null}}`, and `{stage:{result:{success:"true"}}}`. Expected next states: next stage / `MarkFailed` / `MarkMalformedStageResult` ×3.
 - After the ASL deploy, run `check_sf2_stage_handlers.py --check-definition`. Expect no drift.
 - A real verification execution (`pay-y_UA0sD85lFJ2y0l-r2`) only with separate user approval, because it invokes Bedrock and Amplify.
+
+### Addendum testing (packaging, verification, failure cause)
+
+Exploration (fails on current code):
+
+- `tests/test_build_lambda_package.py`: build a synthetic tree that passes today's checks, then remove or inject one defect at a time: no `config/plan-architecture.json`; one handler module from `sf2StageHandlers` removed; a top-level `package` directory; no `cryptography/hazmat/bindings/_rust*.so`. Each must raise `RuntimeError` naming the defect. They fail today because `validate_package` accepts all four (bugfix 1.7, 1.8, 1.9).
+- A zip-writer test: a tree that contains a file whose name includes a backslash must raise (1.8).
+
+Preservation (pass before and after):
+
+- Existing `TestValidatePackage` cases pass unchanged (3.8).
+- `_copy_sources` into a temporary directory produces `config/plan-architecture.json` and every `sf2/handlers/*.py` module (2.8 on the builder path).
+- ASL: both Fail states used for stage failure have `Error == "PipelineFailed"` (3.9).
+
+Fix checking:
+
+- `tests/test_verify_sf2_stage_lambdas.py` with a mocked boto3 client (no AWS calls): matching and non-matching `CodeSha256`; wrong `Handler`; `FunctionError` of `Unhandled` with `Runtime.ImportModuleError`; non-dict payload; non-boolean `success`; all-good. Exit code and per-function lines are asserted (2.11, 2.12).
+- ASL static tests: each `Check*` default points to a failure-detail router whose rules are ordered `IsPresent:false`, `IsString:false`, `IsString:true`; the router targets `MarkFailed` for the first two and the `CausePath` Fail state for the third; `CheckProductionQA` uses `$.qa.result.error` (2.13, 2.14).
+- Frozen-snapshot test is updated: allowed differences from the 2026-12-09 live snapshot are exactly the guard rules, `MarkMalformedStageResult`, the two router states, and the two `CausePath` Fail states.
+- Property 2 with Hypothesis (`max_examples=200`), tagged `Feature: sf2-choice-state-runtime-crash, Property 2: Bounded stage error`.
+
+Integration (manual, after approval):
+
+- Build with `python scripts/build_lambda_package.py --output build/zappora-sf2-stages.zip` (needs network for pip), confirm it prints `ZIP=` and `SHA256=`, and confirm `validate_package` passed.
+- After `UpdateFunctionCode` on the six functions, run `verify_sf2_stage_lambdas.py --expected-sha <SHA256>`; expect six `OK` lines.
+- Step Functions `TestState` on `StageFailureDetail` and `QAFailureDetail` with: string error, missing error, null error, numeric error. Expected: `MarkStageFailedWithCause`, `MarkFailed`, `MarkFailed`, `MarkFailed`.
+- A real verification execution only with separate approval (Bedrock and Amplify cost).
 
 ### Cost note
 
