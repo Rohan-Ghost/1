@@ -159,6 +159,15 @@ Runtime: `python3.12` · Execution role: `zappora-lambda-execution-role`
 - `MarkFailed` (`Error: PipelineFailed`): Stage Lambda failed or returned `success: false`
 - `MarkMalformedStageResult` (`Error: StageResultMalformed`): Stage result missing or non-boolean `success` field
 
+**Provider preflight (Planning stage, `sf2/provider_preflight.py`):**
+Before any Bedrock or Amplify work, Planning applies ProductionQA's email and WhatsApp rules to the plan's entitled features. Every plan (Launch, Growth, Scale) includes both. When `SF2_QUALITY_GATE_STRICT=true`, Planning returns `success: false` with `Provider preflight failed: …` if:
+- the SES sender (`SES_FROM_EMAIL`) and its domain are both unverified in `SES_REGION` (checked with `ses:GetIdentityVerificationAttributes`; if the role lacks that permission the check only warns), or
+- `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` are unset and `SF2_BYPASS_WHATSAPP_GATE` is not `true`.
+
+Prerequisites before running SF2: the SES domain identity `zappora.co` must show `SUCCESS` (publish its three DKIM CNAMEs in Route 53 zone `Z06225001QJDV9F0BX46X`), and WhatsApp credentials or an explicit bypass must be set on `zappora-sf2-stage-planning` and `zappora-sf2-production-qa`.
+
+The tenant `POST /email` route returns `503 {"error": "Email provider is temporarily unavailable."}` when SES refuses for sender or account reasons (`MessageRejected`, `MailFromDomainNotVerifiedException`, sending paused). Other SES errors are unchanged.
+
 **Deployment & Rollback:**
 - Deploy: `scripts/deploy-sf2-state-machine.ps1 -Approve` (requires explicit approval)
 - Rollback: Use `build/zappora-sf2-production-v2.rollback.json` saved before deployment

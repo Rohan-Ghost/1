@@ -16,6 +16,7 @@ from botocore.exceptions import ClientError
 from tenant_runtime import extended_api
 from tenant_runtime import ai_assistant, oauth_auth, role_management, vertical_modules
 from tenant_runtime.auth_rbac import normalize_role, role_allows
+from tenant_runtime.integrations.email_service import EmailProviderUnavailable
 from tenant_runtime.plan_gate import check_route_access
 from tenant_runtime.repository import get_entity, get_tenant, list_entities, put_entity
 
@@ -705,6 +706,14 @@ def _resolve_role_for_email(tenant_id: str, email: str) -> Optional[str]:
     return None
 
 
+def _send_email_response(tenant_id: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    """POST /email: provider-side SES refusals are 503, not an unhandled 500."""
+    try:
+        return 202, extended_api.send_email(tenant_id, body)
+    except EmailProviderUnavailable:
+        return 503, {"error": "Email provider is temporarily unavailable."}
+
+
 def signup(tenant_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
@@ -1068,7 +1077,7 @@ def dispatch_tenant_request(
             except PermissionError as exc:
                 return 401, {"error": str(exc)}
         if resource == "email" and method == "POST":
-            return 202, extended_api.send_email(tenant_id, body)
+            return _send_email_response(tenant_id, body)
         if resource == "whatsapp" and method == "POST":
             return 202, extended_api.send_whatsapp(tenant_id, body)
         if resource == "inventory":

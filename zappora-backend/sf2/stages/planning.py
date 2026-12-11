@@ -8,6 +8,7 @@ from sf2.agents.swarm import run_production_swarm
 from sf2.kiro.engine import run_kiro_spec_pipeline
 from sf2.orchestrator_legacy import load_project_config
 from sf2.plan_architecture import build_architecture_context
+from sf2.provider_preflight import enforce_provider_readiness
 from sf2.segregation import segregate_by_plan_and_features
 
 
@@ -18,6 +19,8 @@ def run_planning(project: Dict[str, Any]) -> Dict[str, Any]:
     segregation = segregate_by_plan_and_features(project)
     project["platforms"] = segregation["platforms"]
     project["features"] = segregation["features"]
+    # Fail before Kiro/Bedrock and Amplify spend if ProductionQA would block go-live.
+    provider_preflight = enforce_provider_readiness(segregation["features"])
 
     plan = segregation["plan"]
     plan_architecture = build_architecture_context(
@@ -51,4 +54,5 @@ def run_planning(project: Dict[str, Any]) -> Dict[str, Any]:
         "kiro_spec": kiro_spec,
         "agent_swarm": agent_swarm,
         "supervisor_plan": supervisor_plan,
+        "provider_preflight": provider_preflight,
     }

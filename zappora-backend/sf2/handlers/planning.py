@@ -26,6 +26,7 @@ def _persist(deployment_id, state, result):
         "kiro_spec": result["kiro_spec"],
         "agent_swarm": result["agent_swarm"],
         "supervisor_plan": result["supervisor_plan"],
+        "provider_preflight": result.get("provider_preflight"),
     })
     return ["planning.json", "project.json"]
 
