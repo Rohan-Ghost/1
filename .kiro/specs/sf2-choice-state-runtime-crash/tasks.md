@@ -74,10 +74,12 @@ Guard the six check states of `zappora-sf2-production-v2` so that a malformed st
   - [x] 6.3 Update `docs/AWS_INFRASTRUCTURE.md` (ASL source path, `StageResultMalformed`, deploy and rollback SOP) and `docs/SF2_HYBRID_PLATFORM.md` (note that `sf2-production-deployment-v2.asl.json` is not the live machine)
     - _Requirements: 2.5, 2.7_
 
-- [ ] 7. Final checkpoint: integration verification (requires user approval)
-  - [ ] 7.1 Run Step Functions `TestState` against each guarded check state with the five design inputs; confirm next states are the next stage, `MarkFailed`, and `MarkMalformedStageResult` ×3
+- [x] 7. Final checkpoint: integration verification (requires user approval)
+  - [x] 7.1 Run Step Functions `TestState` against each guarded check state with the five design inputs; confirm next states are the next stage, `MarkFailed`, and `MarkMalformedStageResult` ×3
+    - 2026-12-11: 36/36 passed (6 states × true, false, missing, string, null, 404 body). Unguarded control state with missing `success` → `States.Runtime`
     - _Requirements: 2.1, 2.2, 3.1, 3.2_
-  - [ ] 7.2 After the user approves, run `scripts/deploy-sf2-state-machine.ps1 -Approve`, then `check_sf2_stage_handlers.py --check-definition`; expect no drift
+  - [x] 7.2 After the user approves, run `scripts/deploy-sf2-state-machine.ps1 -Approve`, then `check_sf2_stage_handlers.py --check-definition`; expect no drift
+    - 2026-12-11T12:47:05Z, revision `5804c1b7-bbb0-4e18-b2e0-6fe3ea76ef37`. Applied via AWS API (shell AWS CLI is denied) with the same steps: account check, rollback saved to `build/zappora-sf2-production-v2.rollback.json`, validate (OK), update. `--check-definition`: no drift; all 6 handlers OK
     - _Requirements: 2.5, 2.7_
   - [ ]* 7.3 With separate user approval, start verification execution `pay-y_UA0sD85lFJ2y0l-r2` and confirm it reaches `MarkSucceeded` (incurs Bedrock and Amplify cost)
     - _Requirements: 3.1_

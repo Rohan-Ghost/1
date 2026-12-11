@@ -225,8 +225,8 @@ try {
     Write-Host "`n5. Verifying no drift..." -ForegroundColor Yellow
     Start-Sleep -Seconds 2  # Give AWS time to propagate
     
-    $verifyResult = .\scripts\check_sf2_stage_handlers.py --profile $Profile --region $Region --check-definition
-    if ($verifyResult -eq 0) {
+    python scripts/check_sf2_stage_handlers.py --profile $Profile --region $Region --check-definition
+    if ($LASTEXITCODE -eq 0) {
         Write-Host "   ✓ No drift detected" -ForegroundColor Green
     } else {
         Write-Host "   WARNING: Drift check failed after update" -ForegroundColor Red

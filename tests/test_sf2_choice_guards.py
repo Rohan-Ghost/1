@@ -31,47 +31,30 @@ def unguarded_success_paths(definition: dict) -> list[str]:
         List of state names with unguarded success paths
     """
     unguarded = []
-    
+
     for state_name, state_def in definition.get("States", {}).items():
         if state_def.get("Type") != "Choice":
             continue
-        
+
         choices = state_def.get("Choices", [])
-        success_rules = []
-        
-        # Find all rules that reference a success path
-        for choice in choices:
-            variable = choice.get("Variable", "")
-            if ".success" in variable:
-                success_rules.append((variable, choice))
-        
-        # For each success path in this Choice state
-        for success_path, success_rule in success_rules:
-            # Look for IsPresent:false guard before this rule
-            has_is_present_false = False
-            has_is_boolean_false = False
-            
-            for choice in choices:
-                variable = choice.get("Variable", "")
-                if variable != success_path:
-                    continue
-                
-                # Check if this is the success rule we're looking at
-                if choice == success_rule:
-                    break  # Stop when we reach the success rule
-                
-                # Check if it's an IsPresent:false guard targeting MarkMalformedStageResult
-                if choice.get("IsPresent") is False and choice.get("Next") == "MarkMalformedStageResult":
-                    has_is_present_false = True
-                
-                # Check if it's an IsBoolean:false guard targeting MarkMalformedStageResult
-                if choice.get("IsBoolean") is False and choice.get("Next") == "MarkMalformedStageResult":
-                    has_is_boolean_false = True
-            
-            if not (has_is_present_false and has_is_boolean_false):
+        for index, rule in enumerate(choices):
+            path = rule.get("Variable", "")
+            # Only comparison rules need guarding; the guards themselves are type tests.
+            if not path.endswith(".success") or "IsPresent" in rule or "IsBoolean" in rule:
+                continue
+            earlier = [c for c in choices[:index] if c.get("Variable") == path]
+            has_present = any(
+                c.get("IsPresent") is False and c.get("Next") == "MarkMalformedStageResult"
+                for c in earlier
+            )
+            has_boolean = any(
+                c.get("IsBoolean") is False and c.get("Next") == "MarkMalformedStageResult"
+                for c in earlier
+            )
+            if not (has_present and has_boolean):
                 unguarded.append(state_name)
-                break  # Only need to report this state once
-    
+                break
+
     return unguarded
 
 
@@ -257,26 +240,30 @@ class TestSF2ChoiceGuards(unittest.TestCase):
         self.assertIn(check_state, unguarded)
     
     def test_drift_check_mocked(self):
-        """Mocked test for drift check functionality (2.5)."""
-        # Create a simple definition for testing
-        test_def = {
-            "Comment": "Test",
-            "StartAt": "Start",
-            "States": {
-                "Start": {"Type": "Pass", "Next": "End"},
-                "End": {"Type": "Succeed"}
-            }
-        }
-        
-        # Test that identical definitions don't show drift
-        # (This is a unit test - doesn't call AWS)
-        self.assertTrue(isinstance(test_def, dict))
-        self.assertIn("States", test_def)
-        
-        # The actual drift check logic is in check_sf2_stage_handlers.py
-        # This test just verifies our test infrastructure works
-        print("Drift check mocked test passed - actual drift checking")
-        print("is implemented in scripts/check_sf2_stage_handlers.py")
+        """check_definition_drift reports DRIFT per differing state, using a mocked client (2.5)."""
+        import importlib.util
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import MagicMock
+
+        spec = importlib.util.spec_from_file_location(
+            "check_sf2_stage_handlers", REPO_ROOT / "scripts" / "check_sf2_stage_handlers.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        sfn = MagicMock()
+        sfn.describe_state_machine.return_value = {"definition": json.dumps(self.definition)}
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(module.check_definition_drift(sfn, "arn:test"), 0)
+
+        drifted = json.loads(json.dumps(self.definition))
+        drifted["States"]["CheckIR"]["Default"] = "MarkSucceeded"
+        sfn.describe_state_machine.return_value = {"definition": json.dumps(drifted)}
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertGreater(module.check_definition_drift(sfn, "arn:test"), 0)
+        self.assertIn("DRIFT CheckIR", out.getvalue())
 
 
 if __name__ == "__main__":

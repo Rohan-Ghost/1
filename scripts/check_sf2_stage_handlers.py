@@ -137,3 +137,7 @@ def main() -> int:
         print(f"{'OK      ' if ok else 'WRONG   '}{fn}: live={live} expected={want}")
     
     return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
